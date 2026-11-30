@@ -13,12 +13,17 @@ import RowDetail, { RowLink } from "../../components/shared/RowDetail.jsx";
 import { useRowDetail } from "../../components/shared/useRowDetail.js";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { flatten } from "../../utils/orgUnit.js";
-import { assignableRoles, canNow, currentUserId, isAdminLevelRoleName, isOrgWideNow } from "../../auth/access.js";
+import { assignableRoles, canNow, currentUserId, isOrgWideNow } from "../../auth/access.js";
+import Icon from "../../components/shared/Icon.jsx";
+import StatTile from "../../components/shared/StatTile.jsx";
+import { Avatar, Chip, SegTabs, StatusPill } from "../../components/shared/People.jsx";
+import { actionBtn, dangerAct, okAct } from "../../components/shared/peopleUi.js";
 
 const EMPTY = { name: "", email: "", password: "", orgUnitId: "" };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UNASSIGNED = "";
-const linkBtn = "whitespace-nowrap text-sm font-semibold text-brand-ink hover:underline disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline";
+// Only people whose role is exactly "Staff" can be deactivated or activated from this screen.
+const isStaffRole = (role) => /^staff$/i.test(String(role ?? "").trim());
 
 const unitLabel = (u) => `${"\u00A0\u00A0".repeat(u.depth - 1)}${u.name} (${u.kind})`;
 
@@ -153,6 +158,40 @@ function ChangeUnitForm({ person, units, onSaved, onClose }) {
     );
 }
 
+function StaffActions({ s, isMe, busy, canEdit, onEdit, onMove, onToggle }) {
+    if (!canEdit) return null;
+    return (
+        <div className="flex flex-wrap items-center gap-1.5">
+            <button type="button" onClick={() => onEdit(s)} disabled={busy} className={actionBtn}>Edit</button>
+            <button type="button" onClick={() => onMove(s)} disabled={busy} className={actionBtn}>Change unit</button>
+            {isStaffRole(s.role) && (
+                <button
+                    type="button"
+                    onClick={() => onToggle(s)}
+                    disabled={busy || isMe}
+                    title={isMe ? "You cannot deactivate your own account." : undefined}
+                    className={s.active ? dangerAct : okAct}
+                >
+                    {busy ? "Saving..." : s.active ? "Deactivate" : "Activate"}
+                </button>
+            )}
+        </div>
+    );
+}
+
+const detailOf = (s) => ({
+    title: s.name,
+    subtitle: s.email,
+    items: [
+        { label: "Name", value: s.name },
+        { label: "Email", value: s.email },
+        { label: "Phone", value: s.phone },
+        { label: "Role", value: s.role },
+        { label: "Org unit", value: s.orgUnitName },
+        { label: "Status", value: s.active ? "Active" : "Inactive" },
+    ],
+});
+
 export default function Staff() {
     const { query = "" } = useOutletContext() || {};
     const [detail, rowProps, closeDetail] = useRowDetail();
@@ -162,17 +201,20 @@ export default function Staff() {
     const [rolesError, setRolesError] = useState("");
     const [units, setUnits] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [open, setOpen] = useState(false);
     const [moving, setMoving] = useState(null);
     const [editing, setEditing] = useState(null);
     const [busyId, setBusyId] = useState(null);
+    const [status, setStatus] = useState("all");
 
     const canEdit = canNow(["Users.Edit"]);
     const me = currentUserId();
 
     const load = useCallback(async () => {
+        setRefreshing(true);
         const res = await getStaffList();
         if (res.ok) {
             setStaff(res.data);
@@ -180,6 +222,7 @@ export default function Staff() {
         } else {
             setError(res.error);
         }
+        setRefreshing(false);
         setLoading(false);
     }, []);
 
@@ -204,11 +247,17 @@ export default function Staff() {
         return () => clearTimeout(timer);
     }, [notice]);
 
+    const counts = useMemo(() => ({ all: staff.length, active: staff.filter((s) => s.active).length, inactive: staff.filter((s) => !s.active).length }), [staff]);
+
     const rows = useMemo(() => {
         const q = query.trim().toLowerCase();
-        if (!q) return staff;
-        return staff.filter((s) => [s.name, s.email, s.role, s.orgUnitName].some((v) => v.toLowerCase().includes(q)));
-    }, [staff, query]);
+        return staff.filter((s) => {
+            if (status === "active" && !s.active) return false;
+            if (status === "inactive" && s.active) return false;
+            if (!q) return true;
+            return [s.name, s.email, s.phone, s.role, s.orgUnitName].some((v) => String(v ?? "").toLowerCase().includes(q));
+        });
+    }, [staff, query, status]);
 
     // Non-super users cannot hand out (or take over) admin-level roles.
     const editRoles = useMemo(() => assignableRoles(roles), [roles]);
@@ -231,7 +280,7 @@ export default function Staff() {
         await load();
     };
 
-    const headers = ["Name", "Email", "Role", "Org unit", "Status", ...(canEdit ? ["Actions"] : [])];
+    const actionProps = (s) => ({ s, isMe: s.id.toLowerCase() === me, busy: busyId === s.id, canEdit, onEdit: setEditing, onMove: setMoving, onToggle: toggle });
 
     return (
         <>
@@ -241,65 +290,103 @@ export default function Staff() {
                         <h1 className="text-[26px] font-bold tracking-tight text-ink sm:text-[28px]">Staff</h1>
                         <p className="mt-1 text-sm text-ink-3">Branch staff of your organisation, with their role and office.</p>
                     </div>
-                    <div className="flex flex-wrap gap-3.5">
-                        <button type="button" onClick={load} className={ghostBtn}>Refresh</button>
-                        {canNow(["Users.Create"]) && <button type="button" onClick={() => setOpen(true)} className={primaryBtn}>Add staff</button>}
+                    <div className="flex flex-wrap gap-3">
+                        <button type="button" onClick={load} disabled={refreshing} className={ghostBtn}>
+                            <Icon name="refresh" className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+                            {refreshing ? "Refreshing..." : "Refresh"}
+                        </button>
+                        {canNow(["Users.Create"]) && <button type="button" onClick={() => setOpen(true)} className={primaryBtn}><Icon name="adduser" className="h-4 w-4" />Add staff</button>}
                     </div>
                 </div>
 
                 <Alert>{error}</Alert>
                 <Alert tone="success">{notice}</Alert>
 
-                <div className={`${panel} overflow-x-auto`}>
+                {!loading && staff.length > 0 && (
+                    <section aria-label="Summary" className="grid gap-4 sm:grid-cols-3">
+                        <StatTile label="All staff" value={counts.all} total={counts.all} icon="users" tone="info" hint="In your branch" />
+                        <StatTile label="Active" value={counts.active} total={counts.all} icon="check" tone="ok" colorValue hint="Can sign in" />
+                        <StatTile label="Inactive" value={counts.inactive} total={counts.all} icon="lock" tone="warn" colorValue hint="Cannot sign in" />
+                    </section>
+                )}
+
+                <div className={`${panel} overflow-hidden`}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
+                        <SegTabs
+                            label="Filter staff by status"
+                            value={status}
+                            onChange={setStatus}
+                            options={[
+                                { value: "all", label: "All", count: counts.all },
+                                { value: "active", label: "Active", count: counts.active },
+                                { value: "inactive", label: "Inactive", count: counts.inactive },
+                            ]}
+                        />
+                        <p className="text-xs text-muted">Showing {rows.length} of {staff.length}</p>
+                    </div>
+
                     {loading ? (
-                        <p className="px-5 py-6 text-sm text-ink-3">Loading staff...</p>
+                        <div className="space-y-3 p-5" aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="pg-shimmer h-12 rounded-lg" />)}</div>
                     ) : rows.length === 0 ? (
-                        <div className="px-5 py-6 text-sm text-ink-3">
-                            <p>{query ? "No staff match your search." : error ? "The staff list could not be loaded." : "No staff yet. Use \"Add staff\" to create the first one."}</p>
-                            {!query && !error && <BranchHint />}
+                        <div className="px-5 py-10 text-center text-sm text-ink-3">
+                            <p>{query || status !== "all" ? "No staff match your search or filter." : error ? "The staff list could not be loaded." : "No staff yet. Use \"Add staff\" to create the first one."}</p>
+                            {!query && !error && status === "all" && <BranchHint />}
                         </div>
                     ) : (
-                        <table className="w-full min-w-[640px] text-sm">
-                            <thead className="bg-soft text-left text-xs uppercase tracking-wide text-ink-3">
-                                <tr>{headers.map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr>
-                            </thead>
-                            <tbody className="divide-y divide-line">
-                                {rows.map((s) => {
-                                    const isMe = s.id.toLowerCase() === me;
-                                    const adminLevel = isAdminLevelRoleName(s.role);
-                                    return (
-                                        <tr key={s.id} {...rowProps(() => ({ title: s.name, subtitle: s.email, items: [{ label: "Name", value: s.name }, { label: "Email", value: s.email }, { label: "Role", value: s.role }, { label: "Org unit", value: s.orgUnitName }, { label: "Status", value: s.active ? "Active" : "Inactive" }] }))} className="cursor-pointer hover:bg-soft">
-                                            <td className="px-5 py-3"><RowLink>{s.name}</RowLink></td>
-                                            <td className="px-5 py-3 text-ink-2">{s.email}</td>
-                                            <td className="px-5 py-3 text-ink-2">{s.role}</td>
-                                            <td className="px-5 py-3 text-ink-2">{s.orgUnitName || <span className="text-muted">—</span>}</td>
-                                            <td className="px-5 py-3">
-                                                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${s.active ? "bg-ok/10 text-ok-ink ring-ok/25" : "bg-warn/10 text-warn-ink ring-warn/25"}`}>{s.active ? "Active" : "Inactive"}</span>
-                                            </td>
-                                            {canEdit && (
-                                                <td className="px-5 py-3" onClick={(e) => e.stopPropagation()}>
-                                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                                                        <button type="button" onClick={() => setEditing(s)} disabled={busyId === s.id} className={linkBtn}>Edit</button>
-                                                        <button type="button" onClick={() => setMoving(s)} disabled={busyId === s.id} className={linkBtn}>Change unit</button>
-                                                        {!adminLevel && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => toggle(s)}
-                                                                disabled={busyId === s.id || isMe}
-                                                                title={isMe ? "You cannot deactivate your own account." : undefined}
-                                                                className={linkBtn}
-                                                            >
-                                                                {busyId === s.id ? "Saving..." : s.active ? "Deactivate" : "Activate"}
-                                                            </button>
-                                                        )}
+                        <>
+                            <ul className="divide-y divide-line md:hidden" aria-label="Staff">
+                                {rows.map((s) => (
+                                    <li key={s.id} {...rowProps(() => detailOf(s))} className="cursor-pointer space-y-3 px-4 py-4 transition hover:bg-soft focus:bg-soft focus:outline-none">
+                                        <div className="flex items-start gap-3">
+                                            <Avatar name={s.name} dim={!s.active} />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate font-semibold text-ink">{s.name}</p>
+                                                <p className="truncate text-xs text-muted">{s.email}</p>
+                                            </div>
+                                            <StatusPill active={s.active} />
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                            <Chip icon={<Icon name="key" className="h-3 w-3" />}>{s.role || "No role"}</Chip>
+                                            <Chip icon={<Icon name="building" className="h-3 w-3" />}>{s.orgUnitName || "No unit"}</Chip>
+                                        </div>
+                                        <StaffActions {...actionProps(s)} />
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <div className="hidden overflow-x-auto md:block">
+                                <table className="w-full min-w-[760px] text-sm">
+                                    <thead className="bg-soft text-left text-xs uppercase tracking-wide text-ink-3">
+                                        <tr>
+                                            <th className="px-5 py-3 font-semibold">Name</th>
+                                            <th className="px-3 py-3 font-semibold">Role</th>
+                                            <th className="px-3 py-3 font-semibold">Org unit</th>
+                                            <th className="px-3 py-3 font-semibold">Status</th>
+                                            {canEdit && <th className="px-5 py-3 font-semibold">Actions</th>}
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-line">
+                                        {rows.map((s) => (
+                                            <tr key={s.id} {...rowProps(() => detailOf(s))} className="cursor-pointer transition hover:bg-soft focus:bg-soft focus:outline-none">
+                                                <td className="px-5 py-3">
+                                                    <div className="flex items-center gap-3">
+                                                        <Avatar name={s.name} dim={!s.active} />
+                                                        <div className="min-w-0">
+                                                            <RowLink>{s.name}</RowLink>
+                                                            <p className="max-w-[260px] truncate text-xs text-muted">{s.email}</p>
+                                                        </div>
                                                     </div>
                                                 </td>
-                                            )}
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+                                                <td className="px-3 py-3 text-ink-2">{s.role || <span className="text-muted">-</span>}</td>
+                                                <td className="px-3 py-3 text-ink-2">{s.orgUnitName || <span className="text-muted">-</span>}</td>
+                                                <td className="px-3 py-3"><StatusPill active={s.active} /></td>
+                                                {canEdit && <td className="px-5 py-3"><StaffActions {...actionProps(s)} /></td>}
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     )}
                 </div>
             </div>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { activateOrgUnit, getOrgHierarchy } from "../../api/orgUnit.js";
+import { getDataPrincipalCount } from "../../api/dataPrincipal.js";
 import DeactivateDialog from "../../components/admin/orgunit/DeactivateDialog.jsx";
 import DeleteOrgUnitDialog from "../../components/admin/orgunit/DeleteOrgUnitDialog.jsx";
 import EditOrgUnitForm from "../../components/admin/orgunit/EditOrgUnitForm.jsx";
@@ -11,7 +12,8 @@ import Modal from "../../components/shared/Modal.jsx";
 import { ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { flatten, summarize, visibleRows } from "../../utils/orgUnit.js";
 import { getToken, sessionFromToken } from "../../auth/tokenStorage.js";
-import { canNow } from "../../auth/access.js";
+import { canNow, isOrgWideNow } from "../../auth/access.js";
+import StatTile from "../../components/shared/StatTile.jsx";
 import BranchHint from "../../components/shared/BranchHint.jsx";
 
 export default function OrgUnits() {
@@ -23,15 +25,21 @@ export default function OrgUnits() {
     const [collapsed, setCollapsed] = useState(() => new Set());
     const [dialog, setDialog] = useState(null);
     const [busyId, setBusyId] = useState(null);
+    // Every customer in the organisation (from the count API). Used to show customers that sit in no unit.
+    const [orgCustomers, setOrgCustomers] = useState(null);
     const myOrgId = useMemo(() => sessionFromToken(getToken() || "")?.organizationId || "", []);
 
     const flat = useMemo(() => flatten(tree), [tree]);
     const stats = useMemo(() => summarize(flat), [flat]);
     const rows = useMemo(() => visibleRows(tree, collapsed, query), [tree, collapsed, query]);
+    // The backend counts customers per unit, but a customer added by someone with no unit belongs to no unit at all.
+    // Those only show up in the organisation-wide total, so the difference is shown here instead of a silent 0.
+    const unassigned = isOrgWideNow() && orgCustomers !== null ? Math.max(0, orgCustomers - stats.customers) : 0;
     const parents = useMemo(() => flat.filter((u) => u.children.length > 0).map((u) => u.id), [flat]);
 
     const load = useCallback(async () => {
-        const res = await getOrgHierarchy();
+        const [res, count] = await Promise.all([getOrgHierarchy(), getDataPrincipalCount()]);
+        setOrgCustomers(count.ok ? count.data : null);
         if (res.ok) {
             setTree(res.data);
             setError("");
@@ -43,8 +51,9 @@ export default function OrgUnits() {
 
     useEffect(() => {
         let active = true;
-        getOrgHierarchy().then((res) => {
+        Promise.all([getOrgHierarchy(), getDataPrincipalCount()]).then(([res, count]) => {
             if (!active) return;
+            setOrgCustomers(count.ok ? count.data : null);
             if (res.ok) setTree(res.data);
             else setError(res.error);
             setLoading(false);
@@ -111,14 +120,25 @@ export default function OrgUnits() {
                 <Alert>{error}</Alert>
                 <Alert tone="success">{notice}</Alert>
 
+                {!loading && flat.length > 0 && (
+                    <section aria-label="Summary" className={`grid gap-4 sm:grid-cols-2 ${unassigned > 0 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
+                        <StatTile label="Units" value={stats.units} icon="building" tone="info" hint="In the hierarchy" />
+                        <StatTile label="Active units" value={stats.active} total={stats.units} icon="check" tone="ok" colorValue hint="Open for assignment" />
+                        <StatTile label="Staff assigned" value={stats.staff} icon="users" tone="violet" hint="Active staff in units" />
+                        <StatTile label="Customers in units" value={stats.customers} icon="rights" tone="warn" hint="Data principals placed in a unit" />
+                        {unassigned > 0 && <StatTile label="Not in any unit" value={unassigned} icon="alert" tone="bad" colorValue hint="Customers saved without a unit" />}
+                    </section>
+                )}
+
+                {unassigned > 0 && (
+                    <Alert tone="warning">
+                        <b>{unassigned.toLocaleString()}</b> {unassigned === 1 ? "customer is" : "customers are"} not placed in any unit, so {unassigned === 1 ? "it does" : "they do"} not appear in the unit counts below. A new customer goes into the unit of the person who adds them. Assign that person to a unit (Staff → Change unit, or Users → Edit), have them sign in again, then add customers.
+                    </Alert>
+                )}
+
                 <div className={`${panel} overflow-hidden`}>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-                        <p className="text-sm text-ink-3">
-                            <span className="font-semibold text-ink">{stats.units}</span> units ·{" "}
-                            <span className="font-semibold text-ink">{stats.active}</span> active ·{" "}
-                            <span className="font-semibold text-ink">{stats.staff}</span> staff assigned ·{" "}
-                            <span className="font-semibold text-ink">{stats.customers}</span> customers
-                        </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
+                        <p className="text-sm text-ink-3">Expand a unit to see its sub-units. Counts include all sub-units.</p>
                         <div className="flex flex-wrap gap-2">
                             <button type="button" onClick={() => setCollapsed(new Set())} disabled={!collapsed.size} className={ghostBtn}>Expand all</button>
                             <button type="button" onClick={() => setCollapsed(new Set(parents))} disabled={!parents.length} className={ghostBtn}>Collapse all</button>

@@ -7,11 +7,15 @@ import Modal from "../../components/shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { formatDate } from "../../utils/breach.js";
 import { canNow, isOrgWideNow } from "../../auth/access.js";
+import { claimsFromToken, getToken } from "../../auth/tokenStorage.js";
+import { getOrgHierarchy } from "../../api/orgUnit.js";
+import { flatten, kindTone } from "../../utils/orgUnit.js";
 import BranchHint from "../../components/shared/BranchHint.jsx";
 import NewTag from "../../components/shared/NewTag.jsx";
 import { markSeen, useNewItems } from "../../utils/newItems.js";
 import { toDate, toTime } from "../../utils/audit.js";
 import { formatWhen } from "../../utils/bulkImport.js";
+import { cleanPhoneInput, phoneSubmitError } from "../../utils/phone.js";
 import { allowedClassValues, classDobError, classDobHint, classForDob } from "../../utils/dataPrincipals.js";
 
 const PAGE_SIZE = 10;
@@ -210,21 +214,96 @@ function View360({ principal, onClose }) {
     );
 }
 
+// The backend puts every new customer into the signed-in person's own org unit (taken from the login token),
+// so this shows which unit that is. Nothing here is sent to the server.
+function useMyUnit() {
+    const [unitId] = useState(() => {
+        const claims = claimsFromToken(getToken() || "");
+        const raw = String(claims.OrgUnitId ?? claims.orgUnitId ?? "").trim();
+        return !raw || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(raw) ? "" : raw;
+    });
+    const [unit, setUnit] = useState(null);
+    const [loaded, setLoaded] = useState(!unitId);
+    useEffect(() => {
+        if (!unitId) return undefined;
+        let active = true;
+        getOrgHierarchy().then((res) => {
+            if (!active) return;
+            setUnit(res.ok ? flatten(res.data).find((u) => u.id.toLowerCase() === unitId.toLowerCase()) || null : null);
+            setLoaded(true);
+        });
+        return () => {
+            active = false;
+        };
+    }, [unitId]);
+    return { loading: !loaded, unitId, unit };
+}
+
+function UnitNote({ mine }) {
+    return (
+        <div className="rounded-xl bg-soft p-3.5 ring-1 ring-line">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Organisation unit</p>
+            {mine.loading ? (
+                <div className="pg-shimmer mt-2 h-5 w-48 rounded" />
+            ) : mine.unitId ? (
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
+                    {mine.unit && <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${kindTone(mine.unit.kind)}`}>{mine.unit.kind}</span>}
+                    {mine.unit ? mine.unit.name : "Your assigned unit"}
+                    {mine.unit?.code && <span className="font-mono text-xs font-normal text-muted">{mine.unit.code}</span>}
+                </p>
+            ) : (
+                <p className="mt-1.5 text-sm font-semibold text-warn-ink">Not assigned to any unit</p>
+            )}
+            <p className="mt-1.5 text-xs text-ink-3">
+                {mine.unitId
+                    ? "This customer is added to your unit and is counted under it in the Organisation hierarchy."
+                    : "You are not assigned to an org unit, so this customer will be saved without one and will not be counted under any unit. Ask an admin to assign you to a unit (Staff → Change unit, or Users → Edit), then sign in again."}
+            </p>
+        </div>
+    );
+}
+
 const EMPTY = { fullName: "", mobile: "", email: "", consumerNo: "", dateOfBirth: "", class: "adult", preferredLocale: "en-IN", password: "", confirm: "" };
 
 function AddForm({ onClose, onAdded, editing = null }) {
     const isEdit = !!editing;
     const [form, setForm] = useState(() =>
         isEdit
-            ? { ...EMPTY, fullName: editing.name || "", class: String(editing.class || "adult").toLowerCase(), preferredLocale: editing.locale || "en-IN" }
+            ? { ...EMPTY, class: String(editing.class || "adult").toLowerCase(), preferredLocale: editing.locale || "en-IN" }
             : EMPTY,
     );
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    const mine = useMyUnit();
+    const [units, setUnits] = useState([]);
+    const [unitsLoading, setUnitsLoading] = useState(isEdit);
+    const [orgUnitId, setOrgUnitId] = useState(editing?.orgUnitId || "");
+    const claims = useMemo(() => claimsFromToken(getToken() || ""), []);
+    const organizationId = String(claims.OrganizationId ?? claims.organizationId ?? "");
+    useEffect(() => {
+        if (!isEdit) return;
+        let active = true;
+        getOrgHierarchy().then((res) => {
+            if (!active) return;
+            setUnits(res.ok ? flatten(res.data).filter((u) => u.active) : []);
+            setUnitsLoading(false);
+        });
+        return () => { active = false; };
+    }, [isEdit]);
     const set = (k) => (e) => {
         setForm((f) => ({ ...f, [k]: e.target.value }));
         setErrors((er) => ({ ...er, [k]: undefined }));
+    };
+    const setMobile = (e) => {
+        const { value, error } = cleanPhoneInput(e.target.value);
+        setForm((f) => ({ ...f, mobile: value }));
+        setErrors((er) => ({ ...er, mobile: error || undefined }));
+    };
+    const checkMobile = () => {
+        if (!form.mobile) return;
+        const error = phoneSubmitError(form.mobile, { required: false });
+        setErrors((er) => ({ ...er, mobile: error || undefined }));
     };
     const setDob = (e) => {
         const dateOfBirth = e.target.value;
@@ -238,15 +317,16 @@ function AddForm({ onClose, onAdded, editing = null }) {
         const f = form;
         const found = {};
         if (!isEdit && !f.mobile.trim() && !f.email.trim()) found.mobile = "Enter a mobile number or an email.";
-        if (f.mobile.trim() && !/^\d{10}$/.test(f.mobile.trim())) found.mobile = "Mobile number must be exactly 10 digits.";
+        const mobileError = phoneSubmitError(f.mobile, { required: false });
+        if (mobileError) found.mobile = mobileError;
         if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) found.email = "Enter a valid email.";
         if (f.dateOfBirth && new Date(f.dateOfBirth) > new Date()) found.dateOfBirth = "Date of birth cannot be in the future.";
         else if (f.dateOfBirth || !isEdit) {
             const mismatch = classDobError(f.dateOfBirth, f.class);
             if (mismatch) found.class = mismatch;
         }
-        if (f.password || f.confirm) {
-            if (!isEdit && !f.email.trim()) found.email = "Email is required so this person can sign in.";
+        if (!isEdit && (f.password || f.confirm)) {
+            if (!f.email.trim()) found.email = "Email is required so this person can sign in.";
             if (f.password.length < 8) found.password = "Use at least 8 characters.";
             else if (f.password !== f.confirm) found.confirm = "Passwords do not match.";
         }
@@ -254,10 +334,10 @@ function AddForm({ onClose, onAdded, editing = null }) {
         if (Object.keys(found).length) return;
         setBusy(true);
         setError("");
-        const res = isEdit ? await updateDataPrincipal(editing.id, f) : await addDataPrincipal(f);
+        const res = isEdit ? await updateDataPrincipal(editing.id, { ...f, orgUnitId }) : await addDataPrincipal(f);
         setBusy(false);
         if (!res.ok) return setError(res.error);
-        onAdded(isEdit ? `Data principal ${editing.referenceId} updated.` : `Data principal added. Reference ID: ${res.data.referenceId}`);
+        onAdded(isEdit ? `Data principal ${editing.referenceId} updated.${orgUnitId !== (editing.orgUnitId || "") ? " Branch change is sent to the server, but the server must support OrgUnitId updates for it to be saved." : ""}` : `Data principal added${mine.unit ? ` to ${mine.unit.name}` : ""}. Reference ID: ${res.data.referenceId}`);
     };
 
     const keep = (masked) => (isEdit ? { placeholder: masked ? `Leave blank to keep ${masked}` : "Leave blank to keep current" } : {});
@@ -274,10 +354,33 @@ function AddForm({ onClose, onAdded, editing = null }) {
             <form onSubmit={submit} noValidate className={`${panel} max-h-[88vh] space-y-3 overflow-y-auto p-5 sm:p-6`}>
                 <h2 className="pr-8 text-lg font-semibold">{isEdit ? "Edit data principal" : "Add data principal"}</h2>
                 {isEdit && <p className="-mt-2 font-mono text-xs text-muted">{editing.referenceId}</p>}
+                {isEdit && <section className="rounded-xl border border-line bg-soft p-3">
+                    <p className="text-sm font-semibold text-ink">Current details (masked)</p>
+                    <dl className="mt-2 grid gap-x-4 gap-y-1.5 text-xs sm:grid-cols-2">
+                        {[["Name", editing.name], ["Mobile", editing.mobile], ["Email", editing.email], ["Consumer no.", editing.consumerNo]].map(([k, v]) => (
+                            <div key={k}><dt className="text-muted">{k}</dt><dd className="font-mono font-medium text-ink">{v || "-"}</dd></div>
+                        ))}
+                    </dl>
+                    <p className="mt-2 text-xs text-muted">The server shows these details masked. Fill in only what you want to change; empty fields stay as they are.</p>
+                </section>}
+                {!isEdit && <UnitNote mine={mine} />}
+                {isEdit && <section className="rounded-xl border border-line bg-soft p-3">
+                    <p className="text-sm font-semibold text-ink">Organisation assignment</p>
+                    <label className="mt-2 block text-sm font-medium text-ink-2">Organisation ID
+                        <input value={organizationId || "Current organisation"} readOnly className={`${field} bg-subtle`} />
+                    </label>
+                    <label className="mt-3 block text-sm font-medium text-ink-2">Organisation unit / Branch
+                        <select value={orgUnitId} onChange={(e) => setOrgUnitId(e.target.value)} disabled={busy || unitsLoading} className={field}>
+                            <option value="">No unit assigned</option>
+                            {units.map((u) => <option key={u.id} value={u.id}>{"— ".repeat(Math.max(0, u.depth - 1))}{u.name} ({u.kind})</option>)}
+                        </select>
+                    </label>
+                    <p className="mt-1 text-xs text-muted">Pick a unit to move this customer to that branch.</p>
+                </section>}
                 <div className="grid gap-x-4 sm:grid-cols-2">
-                    {input("fullName", "Full name", { maxLength: 150 })}
+                    {input("fullName", "Full name", { maxLength: 150, ...keep(editing?.name) })}
                     {input("consumerNo", "Consumer number", { maxLength: 50, ...keep(editing?.consumerNo) })}
-                    {input("mobile", "Mobile", { inputMode: "numeric", maxLength: 10, placeholder: "10 digits", ...keep(editing?.mobile) })}
+                    {input("mobile", "Mobile", { type: "tel", inputMode: "numeric", autoComplete: "off", placeholder: "10 digits", onChange: setMobile, onBlur: checkMobile, ...keep(editing?.mobile) })}
                     {input("email", "Email", { type: "email", maxLength: 100, ...keep(editing?.email) })}
                     {input("dateOfBirth", "Date of birth", { type: "date", max: new Date().toISOString().slice(0, 10), onChange: setDob })}
                     <label className="block text-sm font-medium text-ink-2">
@@ -295,13 +398,13 @@ function AddForm({ onClose, onAdded, editing = null }) {
                         </select>
                         <span className={`mt-1 block text-xs ${errors.class ? "text-bad-ink" : "text-muted"}`}>{errors.class || (isEdit && !form.dateOfBirth ? "" : classDobHint(form.dateOfBirth))}</span>
                     </label>
-                    {input("password", isEdit ? "New password" : "Password", { type: "password", autoComplete: "new-password", placeholder: isEdit ? "Leave blank to keep current" : "At least 8 characters" })}
-                    {input("confirm", "Confirm password", { type: "password", autoComplete: "new-password" })}
+                    {!isEdit && input("password", "Password", { type: "password", autoComplete: "new-password", placeholder: "At least 8 characters" })}
+                    {!isEdit && input("confirm", "Confirm password", { type: "password", autoComplete: "new-password" })}
                 </div>
-                {!isEdit && <p className="text-xs text-muted">The customer is placed in your own branch and always gets the Data Principal role. If you are not assigned to a unit, the customer will have no branch.</p>}
+                {!isEdit && <p className="text-xs text-muted">The customer always gets the Data Principal role.</p>}
                 <p className="-mt-1 text-xs text-muted">
                     {isEdit
-                        ? "Only the fields you fill in are changed. Mobile, email and consumer number are masked, so type the full new value to change them."
+                        ? "Only the fields you fill in are changed. Passwords cannot be changed here."
                         : "Password is optional. Set it (with an email) so this person can sign in to the customer portal."}
                 </p>
                 <Alert>{error}</Alert>
@@ -413,7 +516,7 @@ export default function DataPrincipals() {
 
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
 
-            <div className={`${panel} grid gap-3 p-4 sm:grid-cols-[1fr_220px]`}>
+            <div className={`${panel} grid gap-3 p-4 sm:grid-cols-[1fr_220px]`} role="search">
                 <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, email, mobile or reference" aria-label="Search" className={`${field} mt-0`} />
                 <select value={classType} onChange={(e) => { setClassType(e.target.value); setPage(1); setState((s) => ({ ...s, loading: true })); }} aria-label="Class" className={`${field} mt-0`}>
                     {CLASSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -431,7 +534,41 @@ export default function DataPrincipals() {
                         {!query && !classType && <BranchHint className="mt-2 text-xs" />}
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
+                    <>
+                    <ul className="divide-y divide-line md:hidden" aria-label="Data principals">
+                        {state.rows.map((r) => {
+                            const added = dateParts(r.createdAt);
+                            return (
+                                <li key={r.id} className="space-y-3 px-4 py-4">
+                                    <div className="flex items-start gap-3">
+                                        <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink ring-1 ring-brand/20">{initials(r.name)}</span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate font-semibold text-ink">{r.name || "-"}</p>
+                                            <p className="font-mono text-[11px] text-muted">{r.referenceId}</p>
+                                        </div>
+                                        <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                                            <Pill tone={CLASS_TONE[String(r.class).toLowerCase()] || "slate"}>{classLabel(r.class)}</Pill>
+                                            {r.guardian && <Pill tone="amber">Guardian</Pill>}
+                                        </div>
+                                    </div>
+                                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                        <div className="min-w-0"><dt className="text-muted">Mobile</dt><dd className="truncate font-mono text-ink">{r.mobile || "-"}</dd></div>
+                                        <div className="min-w-0"><dt className="text-muted">Email</dt><dd className="truncate font-mono text-ink" title={r.email || undefined}>{r.email || "No email"}</dd></div>
+                                        <div><dt className="text-muted">Language</dt><dd className="text-ink">{LOCALES[r.locale] || r.locale || "-"}</dd></div>
+                                        <div><dt className="text-muted">Added</dt><dd className="text-ink">{added ? `${added.date}, ${added.time}` : "-"}</dd></div>
+                                    </dl>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <button type="button" onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">
+                                            <Icon name="eye" className="h-3.5 w-3.5" />360° view
+                                        </button>
+                                        {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setEditing(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">Edit</button>}
+                                        {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setDeleting(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-bad-ink transition hover:bg-bad-soft focus:outline-none focus-visible:ring-3 focus-visible:ring-bad/40">Anonymise</button>}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <div className="hidden overflow-x-auto md:block">
                         <table className="w-full min-w-[860px]">
                             <thead className="bg-soft">
                                 <tr><th className={`${th} pl-5`}>Principal</th><th className={th}>Contact</th><th className={th}>Class</th><th className={th}>Language</th><th className={th}>Added</th><th className={`${th} pr-5 text-right`}>Actions</th></tr>
@@ -484,6 +621,7 @@ export default function DataPrincipals() {
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
             </div>
 

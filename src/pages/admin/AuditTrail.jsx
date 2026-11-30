@@ -91,7 +91,7 @@ export default function AuditTrail() {
                 if (start !== null && (t === null || t < start)) return false;
                 if (end !== null && (t === null || t > end)) return false;
                 if (!q) return true;
-                return [l.entity, l.action, l.actorEmail, l.actorRole, l.outcome, l.hash, l.seq]
+                return [l.entity, l.action, l.actorEmail, l.actorRole, l.outcome, l.ip, l.hash, l.seq]
                     .some((v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q));
             })
             .sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0));
@@ -159,24 +159,24 @@ export default function AuditTrail() {
             </section>
 
             <div className={`${panel} overflow-hidden`}>
-                <div className="flex flex-wrap items-end gap-3 border-b border-line px-5 py-4">
+                <div className="grid grid-cols-2 items-end gap-3 border-b border-line px-4 py-4 sm:flex sm:flex-wrap sm:px-5">
                     <label className="text-xs font-medium text-ink-3">
                         Action
-                        <select value={action} onChange={reset(setAction)} className={`${field} mt-1 min-w-[140px] py-2`}>
+                        <select value={action} onChange={reset(setAction)} className={`${field} mt-1 w-full min-w-[140px] py-2 sm:w-auto`}>
                             <option value="">All actions</option>
                             {actions.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
                         </select>
                     </label>
                     <label className="text-xs font-medium text-ink-3">
                         Entity
-                        <select value={table} onChange={reset(setTable)} className={`${field} mt-1 min-w-[160px] py-2`}>
+                        <select value={table} onChange={reset(setTable)} className={`${field} mt-1 w-full min-w-[160px] py-2 sm:w-auto`}>
                             <option value="">All entities</option>
                             {tables.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                         </select>
                     </label>
                     <label className="text-xs font-medium text-ink-3">
                         Outcome
-                        <select value={outcome} onChange={reset(setOutcome)} className={`${field} mt-1 min-w-[140px] py-2`}>
+                        <select value={outcome} onChange={reset(setOutcome)} className={`${field} mt-1 w-full min-w-[140px] py-2 sm:w-auto`}>
                             <option value="">All outcomes</option>
                             {outcomes.map((o) => <option key={o} value={o}>{o}</option>)}
                         </select>
@@ -190,7 +190,7 @@ export default function AuditTrail() {
                         <input type="date" value={to} min={from || undefined} onChange={reset(setTo)} className={`${field} mt-1 py-2`} />
                     </label>
                     {filtering && <button type="button" onClick={clear} className="pb-2.5 text-sm font-semibold text-brand-ink hover:underline">Clear filters</button>}
-                    <p className="ml-auto pb-2.5 text-xs text-muted">Showing {filtered.length.toLocaleString()} of {logs.length.toLocaleString()}</p>
+                    <p className="pb-2.5 text-xs text-muted sm:ml-auto">Showing {filtered.length.toLocaleString()} of {logs.length.toLocaleString()}</p>
                 </div>
 
                 {error && (
@@ -208,8 +208,27 @@ export default function AuditTrail() {
                         <p className="mt-1 text-sm text-ink-3">{logs.length === 0 ? "Changes to your organisation's data will be recorded here." : "Try a different action, record type or date range."}</p>
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[920px] text-left text-sm">
+                    <>
+                    <ul className="divide-y divide-line md:hidden" aria-label="Audit events">
+                        {slice.map((l) => (
+                            <li key={l.id}>
+                                <button type="button" onClick={() => setOpen(l.id)} aria-haspopup="dialog" className="block w-full space-y-2 px-4 py-3.5 text-left transition hover:bg-soft focus:outline-none focus-visible:bg-soft">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <ActionBadge action={l.action} />
+                                        <OutcomeBadge outcome={l.outcome} />
+                                    </div>
+                                    <p className="text-sm font-semibold text-ink">{l.entityType || "-"}<span className="ml-2 font-mono text-[11px] font-normal text-muted">#{l.seq ?? "-"}</span></p>
+                                    <p className="text-xs text-ink-3">{l.actorEmail || "System"}{l.actorRole ? ` · ${l.actorRole}` : ""}</p>
+                                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted">
+                                        <span>{when(l.time)}</span>
+                                        <span className="font-mono">{l.ip || "IP not recorded"}</span>
+                                    </div>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="hidden overflow-x-auto md:block">
+                        <table className="w-full min-w-[1040px] text-left text-sm">
                             <thead className="bg-soft text-xs uppercase tracking-wider text-muted">
                                 <tr>
                                     <th className="px-5 py-3">Seq</th>
@@ -218,6 +237,7 @@ export default function AuditTrail() {
                                     <th className="px-3 py-3">Entity</th>
                                     <th className="px-3 py-3">Actor</th>
                                     <th className="px-3 py-3">Outcome</th>
+                                    <th className="px-3 py-3">IP address</th>
                                     <th className="px-3 py-3">Entry hash</th>
                                 </tr>
                             </thead>
@@ -240,12 +260,14 @@ export default function AuditTrail() {
                                             {l.actorRole && <p className="text-xs text-muted">{l.actorRole}</p>}
                                         </td>
                                         <td className="px-3 py-3"><OutcomeBadge outcome={l.outcome} /></td>
+                                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs text-ink-2">{l.ip || <span className="font-sans text-muted">-</span>}</td>
                                         <td className="px-3 py-3 font-mono text-xs text-ink-2" title={l.hash}>{shortHash(l.hash)}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
 
                 {!loading && filtered.length > PAGE_SIZE && (

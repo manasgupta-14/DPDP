@@ -102,6 +102,7 @@ export function normalizeLog(r, index = 0) {
         actorEmail: email,
         actorRole: role,
         outcome: String(pick(r, "outcome", "Outcome") ?? ""),
+        ip: String(pick(r, "ipAddress", "IpAddress") ?? "").trim(),
         hash: String(pick(r, "entryHash", "EntryHash") ?? ""),
     };
 }
@@ -160,9 +161,9 @@ export function countByKind(logs) {
 const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export function auditToCsv(logs) {
-    const rows = [["Seq", "When (UTC)", "Action", "Entity", "Actor", "Role", "Outcome", "Entry hash"]];
+    const rows = [["Seq", "When (UTC)", "Action", "Entity", "Actor", "Role", "Outcome", "IP address", "Entry hash"]];
     for (const l of logs) {
-        rows.push([l.seq ?? "", l.time ? l.time.toISOString() : "", l.action, l.entity, l.actorEmail, l.actorRole, l.outcome, l.hash]);
+        rows.push([l.seq ?? "", l.time ? l.time.toISOString() : "", l.action, l.entity, l.actorEmail, l.actorRole, l.outcome, l.ip, l.hash]);
     }
     return rows.map((r) => r.map(cell).join(",")).join("\n");
 }

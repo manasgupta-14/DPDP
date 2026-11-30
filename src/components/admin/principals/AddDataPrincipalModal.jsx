@@ -2,6 +2,7 @@ import { useState } from "react";
 import { addDataPrincipal } from "../../../api/dataPrincipals.js";
 import { GUARDIAN_CLASSES, PRINCIPAL_CLASSES, PRINCIPAL_LOCALES, allowedClassValues, classDobHint, classForDob, validatePrincipal } from "../../../utils/dataPrincipals.js";
 import Modal from "../../shared/Modal.jsx";
+import { cleanPhoneInput, phoneSubmitError } from "../../../utils/phone.js";
 import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
 
 const label = "block text-sm font-medium text-ink-2";
@@ -32,6 +33,16 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
     const [apiError, setApiError] = useState("");
     const [busy, setBusy] = useState(false);
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+    const setMobile = (e) => {
+        const { value, error } = cleanPhoneInput(e.target.value);
+        setForm((f) => ({ ...f, mobile: value }));
+        setErrors((er) => ({ ...er, mobile: error || undefined }));
+    };
+    const checkMobile = () => {
+        if (!form.mobile) return;
+        const error = phoneSubmitError(form.mobile, { required: false });
+        setErrors((er) => ({ ...er, mobile: error || undefined }));
+    };
     const setDob = (e) => {
         const dateOfBirth = e.target.value;
         setForm((f) => ({ ...f, dateOfBirth, cls: classForDob(dateOfBirth, f.cls) }));
@@ -77,7 +88,7 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
                 {errors.identifier && <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad-ink">{errors.identifier}</p>}
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <Row title="Mobile" error={errors.mobile} hint="10 digits"><input value={form.mobile} onChange={set("mobile")} inputMode="numeric" maxLength={10} placeholder="9876543210" disabled={busy} className={field} /></Row>
+                    <Row title="Mobile" error={errors.mobile} hint="10 digits"><input type="tel" value={form.mobile} onChange={setMobile} onBlur={checkMobile} inputMode="numeric" autoComplete="off" placeholder="9876543210" disabled={busy} aria-invalid={!!errors.mobile} className={field} /></Row>
                     <Row title="Email" error={errors.email}><input type="email" value={form.email} onChange={set("email")} placeholder="name@example.com" disabled={busy} className={field} /></Row>
                     <Row title="Consumer no."><input value={form.consumerNo} onChange={set("consumerNo")} maxLength={50} placeholder="CN-10021" disabled={busy} className={field} /></Row>
                     <Row title="Full name"><input value={form.fullName} onChange={set("fullName")} maxLength={150} placeholder="Jayesh Suresh Mane" disabled={busy} className={field} /></Row>
