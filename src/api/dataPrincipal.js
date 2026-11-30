@@ -91,7 +91,6 @@ export async function addDataPrincipal(form) {
             dateOfBirth: clean(form.dateOfBirth),
             class: form.class || "adult",
             preferredLocale: form.preferredLocale || "en-IN",
-            roleId: form.roleId || null,
             password: form.password || null,
         },
     });
@@ -109,8 +108,8 @@ export async function updateDataPrincipal(id, form) {
         dateOfBirth: clean(form.dateOfBirth),
         class: form.class || null,
         preferredLocale: form.preferredLocale || null,
-        roleId: form.roleId || null,
         password: form.password || null,
+        orgUnitId: form.orgUnitId || null,
     };
     const res = await apiFetch(`/api/dataprincipal/${encodeURIComponent(id)}`, { method: "PUT", body });
     if (res.ok) return res;
@@ -122,7 +121,7 @@ export async function updateDataPrincipal(id, form) {
 export async function deleteDataPrincipal(id) {
     const res = await apiFetch(`/api/dataprincipal/${encodeURIComponent(id)}`, { method: "DELETE" });
     if (res.ok) return res;
-    if ((res.status === 404 && !res.data) || res.status === 405) return { ...res, error: "Deleting customers is not available yet. Please contact your administrator." };
+    if ((res.status === 404 && !res.data) || res.status === 405) return { ...res, error: "Anonymising customers is not available yet. Please contact your administrator." };
     return res;
 }
 
@@ -133,7 +132,8 @@ export async function getDataPrincipalCount(orgUnitId = "") {
     return { ...res, data: Number(pick(res.data, "totalCount", "TotalCount") ?? 0) };
 }
 
-export async function bulkImportDataPrincipals(rows, { roleId = "", onProgress } = {}) {
+// The backend gives every customer the organisation's "DataPrincipal" role itself, so no roleId is sent.
+export async function bulkImportDataPrincipals(rows, { onProgress } = {}) {
     const CHUNK = 500;
     const clean = (v) => (v && String(v).trim() ? String(v).trim() : null);
     let imported = 0;
@@ -146,7 +146,6 @@ export async function bulkImportDataPrincipals(rows, { roleId = "", onProgress }
             dateOfBirth: clean(r.dateOfBirth),
             class: r.class || "adult",
             preferredLocale: r.preferredLocale || "en-IN",
-            roleId: roleId || null,
             password: clean(r.password),
         }));
         const res = await apiFetch("/api/dataprincipal/bulk-import", { method: "POST", body });

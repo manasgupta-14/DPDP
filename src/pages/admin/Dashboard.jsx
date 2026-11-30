@@ -2,12 +2,13 @@ import { startTransition, useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { loadExecutiveData, takeExecutive } from "../../api/executive.js";
 import { getProfile, roleInfo } from "../../auth/authStore.js";
-import { useAccess } from "../../auth/access.js";
+import { isOrgWideNow, useAccess } from "../../auth/access.js";
 import { permissionForPath } from "../../config/navigation.js";
 import { AreaChart, BAR3D, C, ColumnChart, CountUp, Donut, HBars, Legend, Progress, Ring, fmtNum } from "../../components/charts/kit.jsx";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
 import WelcomeHero from "../../components/shared/WelcomeHero.jsx";
+import LiveClock, { LiveGreeting, UpdatedAgo } from "../../components/shared/LiveClock.jsx";
 import Defer from "../../components/shared/Defer.jsx";
 import Modal from "../../components/shared/Modal.jsx";
 import { buildExecutive, executiveToCsv } from "../../utils/executive.js";
@@ -16,10 +17,8 @@ import { buildExecutive, executiveToCsv } from "../../utils/executive.js";
 const TONE_TEXT = { ok: "text-ok-ink", warn: "text-warn-ink", bad: "text-bad-ink", info: "text-brand-ink", muted: "text-muted" };
 const TONE_ICON_BG = { ok: "bg-ok-soft text-ok-ink", warn: "bg-warn-soft text-warn-ink", bad: "bg-bad-soft text-bad-ink", info: "bg-brand-soft text-brand-ink", muted: "bg-subtle text-muted", violet: "bg-violet/12 text-violet-ink" };
 
-function greeting() {
-    const h = new Date().getHours();
-    return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-}
+// Silent background refresh while the tab is open. Change this one number to refresh faster or slower.
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
 function rise(i) {
     return { animation: `pg-rise .55s cubic-bezier(.22,1,.36,1) ${i * 60}ms both` };
@@ -225,6 +224,26 @@ export default function Dashboard() {
         };
     }, []);
 
+    // Keep the numbers fresh without the person pressing Refresh. Skipped while the tab is hidden or a load is running.
+    useEffect(() => {
+        let running = false;
+        const quietLoad = async () => {
+            if (running || document.visibilityState !== "visible") return;
+            running = true;
+            try {
+                const model = buildExecutive(await loadExecutiveData());
+                // A failed background refresh must never replace good numbers with an error screen.
+                if (!model.error) startTransition(() => setState({ loading: false, model, error: "" }));
+            } catch {
+                // keep showing the last good data
+            } finally {
+                running = false;
+            }
+        };
+        const id = setInterval(quietLoad, AUTO_REFRESH_MS);
+        return () => clearInterval(id);
+    }, []);
+
     const refresh = async () => {
         setRefreshing(true);
         await load();
@@ -235,8 +254,6 @@ export default function Dashboard() {
     const m = state.model;
     const healthTiles = m ? m.health.filter((h) => can(permissionForPath(h.to))) : [];
     const moduleTiles = m ? m.modules.filter((x) => can(permissionForPath(x.to))) : [];
-    const updated = m?.loadedAt ? m.loadedAt.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-    const metaNote = updated ? `· Last updated ${updated}` : "· Loading latest data…";
 
     return (
         <div className="space-y-5">
@@ -248,7 +265,7 @@ export default function Dashboard() {
 
             <WelcomeHero
                 style={rise(0)}
-                greeting={greeting()}
+                greeting={<LiveGreeting />}
                 name={firstName}
                 sub="Your privacy work at a glance."
                 meta={
@@ -258,7 +275,10 @@ export default function Dashboard() {
                         <span className="inline-flex items-center gap-1.5">
                             <span className="kv-live-dot" /> Live
                         </span>
-                        <span>{metaNote}</span>
+                        <span aria-hidden>·</span>
+                        <LiveClock />
+                        <span aria-hidden>·</span>
+                        <UpdatedAgo at={m?.loadedAt} />
                     </>
                 }
                 actions={
@@ -627,7 +647,7 @@ export default function Dashboard() {
 <Kpi i={1} label="Staff users" icon="users" tone="info" value={m.kpi.users} note="Accounts in your organisation" to="/dashboard/add-users" />
 )}
                             {can(["DataPrincipal.View"]) && (
-<Kpi i={2} label="Data principals" icon="adduser" tone="violet" value={m.kpi.principals} note="Customers on record" to="/dashboard/data-principals" />
+<Kpi i={2} label="Data principals" icon="adduser" tone="violet" value={m.kpi.principals} note={isOrgWideNow() ? "Customers on record" : "Customers in your branch"} to="/dashboard/data-principals" />
 )}
                             {can(["Consent.View"]) && (
 <Kpi
