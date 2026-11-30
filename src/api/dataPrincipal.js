@@ -109,6 +109,7 @@ export async function updateDataPrincipal(id, form) {
         class: form.class || null,
         preferredLocale: form.preferredLocale || null,
         password: form.password || null,
+        orgUnitId: form.orgUnitId || null,
     };
     const res = await apiFetch(`/api/dataprincipal/${encodeURIComponent(id)}`, { method: "PUT", body });
     if (res.ok) return res;

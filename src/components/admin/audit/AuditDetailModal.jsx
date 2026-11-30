@@ -7,7 +7,7 @@ const when = (d) => (d ? d.toLocaleString(undefined, { dateStyle: "medium", time
 
 function Row({ label, children, mono }) {
     return (
-        <div className="grid grid-cols-[130px_1fr] gap-3 py-2 text-xs">
+        <div className="grid grid-cols-1 gap-0.5 py-2 text-xs sm:grid-cols-[130px_1fr] sm:gap-3">
             <dt className="text-muted">{label}</dt>
             <dd className={`min-w-0 break-all text-ink ${mono ? "font-mono text-[11px]" : ""}`}>{children}</dd>
         </div>
@@ -20,7 +20,7 @@ export default function AuditDetailModal({ log, onClose }) {
 
     return (
         <Modal title={`Audit entry ${log.seq ?? ""}`} onClose={onClose}>
-            <div className="max-h-[85vh] overflow-y-auto rounded-xl border border-line bg-surface p-5 text-ink shadow-xl">
+            <div className="max-h-[88vh] overflow-y-auto rounded-xl border border-line bg-surface p-4 text-ink shadow-xl sm:p-5">
                 <h2 className="pr-10 text-base font-semibold">Audit entry {log.seq ?? "-"}</h2>
                 <p className="mt-0.5 text-xs text-muted">Who did what, and when, for this recorded change.</p>
 
@@ -50,7 +50,7 @@ export default function AuditDetailModal({ log, onClose }) {
                     </Row>
                     <Row label="Entry hash" mono>{log.hash || notInApi}</Row>
                     <Row label="Previous hash" mono>{notInApi}</Row>
-                    <Row label="IP address" mono>{notInApi}</Row>
+                    <Row label="IP address" mono>{log.ip || <span className="font-sans text-muted">Not recorded for this event</span>}</Row>
                 </dl>
 
                 <h3 className="mt-5 text-sm font-semibold">Payload</h3>

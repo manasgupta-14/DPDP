@@ -37,14 +37,16 @@ export default function OrgUnitRow({ unit, depth, collapsed, forceOpen, onToggle
                 <span className="break-all font-mono text-xs text-muted">{unit.code}</span>
             </div>
 
-            <span className="whitespace-nowrap text-sm text-ink-3" title="Active staff in this unit and all of its sub-units">
-                <span className="font-semibold text-ink">{unit.staff}</span> staff (incl. sub-units)
-            </span>
-            <span className="whitespace-nowrap text-sm text-ink-3" title="Customers (data principals) in this unit and all of its sub-units">
-                <span className="font-semibold text-ink">{unit.customers}</span> customers
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="whitespace-nowrap rounded-full bg-subtle px-2.5 py-1 text-xs text-ink-3 ring-1 ring-line" title="Active staff in this unit and all of its sub-units">
+                    <span className="font-semibold tabular-nums text-ink">{unit.staff}</span> staff
+                </span>
+                <span className="whitespace-nowrap rounded-full bg-subtle px-2.5 py-1 text-xs text-ink-3 ring-1 ring-line" title="Customers (data principals) in this unit and all of its sub-units">
+                    <span className="font-semibold tabular-nums text-ink">{unit.customers}</span> customers
+                </span>
+            </div>
 
-            {canNow(["OrgUnit.Manage"]) && <div className="flex min-w-[240px] flex-wrap items-center justify-end gap-2">
+            {canNow(["OrgUnit.Manage"]) && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:min-w-[240px] sm:justify-end">
                 <button type="button" onClick={onEdit} className={rowBtn}>Edit</button>
                 {unit.active ? (
                     <>
