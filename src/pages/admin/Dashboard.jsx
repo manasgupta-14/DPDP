@@ -172,12 +172,12 @@ function Skeleton() {
                     <div key={i} className="pg-shimmer h-[132px] rounded-[14px]" />
                 ))}
             </div>
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {[0, 1, 2].map((i) => (
                     <div key={i} className="pg-shimmer h-56 rounded-[14px]" />
                 ))}
             </div>
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
                 <div className="pg-shimmer h-72 rounded-[14px]" />
                 <div className="pg-shimmer h-72 rounded-[14px]" />
             </div>
@@ -337,7 +337,7 @@ export default function Dashboard() {
                     )}
 
                     <Defer height={560}>
-                        <div className="grid gap-4 lg:grid-cols-3">
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
                             {[
                                 {
                                     i: 15,
@@ -418,7 +418,7 @@ export default function Dashboard() {
                     </Defer>
 
                     <Defer height={700}>
-                        <div className="grid gap-4 lg:grid-cols-3">
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
                             {showCompliance && (
 <Card i={5} title="Compliance score" sub="Worked out live from your records">
                                 <div className="flex items-center gap-5">
@@ -526,7 +526,7 @@ export default function Dashboard() {
                     </Defer>
 
                     <Defer height={700}>
-                        <div className="grid gap-4 lg:grid-cols-5">
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                             {can(["PrivacyRequest.View"]) && (
 <Card i={8} className="lg:col-span-2" title="Rights request deadlines" sub="Open requests vs. the 30-day limit" action={<Link to="/dashboard/rights-requests" className="kd-link">View all</Link>}>
                                 {m.requests ? (
@@ -594,7 +594,7 @@ export default function Dashboard() {
                     </Defer>
 
                     <Defer height={600}>
-                        <div className="grid gap-4 lg:grid-cols-2">
+                        <div className="grid gap-4 md:grid-cols-2">
                             {can(["Consent.View"]) && (
 <Card i={12} title="Consent by purpose" sub="Share of people who allowed each purpose" action={<Link to="/dashboard/purposes" className="kd-link">Purposes</Link>}>
                                 {m.consent ? (
@@ -760,7 +760,7 @@ export default function Dashboard() {
                     </Defer>
 
                     <Defer height={520}>
-                        <div className="grid gap-4 lg:grid-cols-2">
+                        <div className="grid gap-4 md:grid-cols-2">
                             {can(["PrivacyRequest.View"]) && (
 <Card i={13} title="Rights requests by type" sub="Access, correction, erasure and more" action={<Link to="/dashboard/rights-requests" className="kd-link">View all</Link>}>
                                 {m.requests ? (
