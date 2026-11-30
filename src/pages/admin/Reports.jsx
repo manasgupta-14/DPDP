@@ -7,6 +7,7 @@ import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.j
 import { formatDate } from "../../utils/breach.js";
 import { sha256Hex } from "../../utils/notices.js";
 import { toDate } from "../../utils/audit.js";
+import { canNow } from "../../auth/access.js";
 
 const th = "px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted";
 const td = "px-3 py-3 text-sm text-ink-2";
@@ -20,7 +21,6 @@ function readLabels() {
         return {};
     }
 }
-// Purane entries sirf title (string) the; naye me { title, campaignId } taaki "Generate again" ho sake
 const labelTitle = (v) => (typeof v === "string" ? v : v?.title || "");
 const labelCampaign = (v) => (typeof v === "string" ? "" : v?.campaignId || "");
 function saveLabel(jobId, title, campaignId) {
@@ -123,7 +123,7 @@ export default function Reports() {
     const [now, setNow] = useState(() => Date.now());
     const [campaigns, setCampaigns] = useState({ loading: true, items: [], error: "" });
     const [regenerating, setRegenerating] = useState(null);
-    const [pickFor, setPickFor] = useState(null); // job jiske liye campaign chunna hai
+    const [pickFor, setPickFor] = useState(null);
     const [pickId, setPickId] = useState("");
 
     const apply = useCallback((res) => {
@@ -157,7 +157,6 @@ export default function Reports() {
         };
     }, []);
 
-    // Expired report ko wahi type + format me dobara banao
     const runRegenerate = async (job, campaignId = "") => {
         const option = REPORT_OPTIONS.find((o) => o.type === job.type);
         if (!option) return setDownloadError(`"${reportTypeLabel(job.type)}" cannot be generated again from here. Use the form above.`);
@@ -185,7 +184,6 @@ export default function Reports() {
         const byTitle = campaigns.items.find((c) => c.title && c.title === labelTitle(saved));
         const known = job.campaignId || labelCampaign(saved) || byTitle?.id || (campaigns.items.length === 1 ? campaigns.items[0].id : "");
         if (known && campaigns.items.some((c) => c.id === known)) return runRegenerate(job, known);
-        // Campaign pata nahi: row me hi campaign chunne do
         setDownloadError("");
         setPickId("");
         setPickFor(job.id);
@@ -215,7 +213,7 @@ export default function Reports() {
 
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
 
-            <GenerateCard campaigns={campaigns} onGenerated={(msg) => { setFlash(msg); load(); }} />
+            {canNow(["Audit.Manage"]) && <GenerateCard campaigns={campaigns} onGenerated={(msg) => { setFlash(msg); load(); }} />}
 
             <section className={`${panel} overflow-hidden`} aria-label="Report history">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
@@ -268,7 +266,7 @@ export default function Reports() {
                                                         <Icon name="download" className="h-4 w-4" />
                                                         {downloading === job.id ? "Downloading..." : `Download ${job.format.toUpperCase() === "PDF" ? "PDF" : "CSV"}`}
                                                     </button>
-                                                ) : expired || job.status.toLowerCase() === "failed" ? (
+                                                ) : (expired || job.status.toLowerCase() === "failed") && canNow(["Audit.Manage"]) ? (
                                                     pickFor === job.id ? (
                                                         <div className="ml-auto flex max-w-[280px] flex-col items-end gap-2">
                                                             <select

@@ -5,6 +5,7 @@ import { BASE_STATUSES, SEVERITIES, formatDate, isFinished, sameText, severityCo
 import Alert from "../../shared/Alert.jsx";
 import { SeverityBadge, StatusBadge } from "../../shared/Badge.jsx";
 import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
+import { canNow } from "../../../auth/access.js";
 
 function validate(form, original) {
     const errors = {};
@@ -127,8 +128,6 @@ export default function TriageDrawer({ incident, statuses, assigneeName, onClose
 
     const busy = saving || assigning;
 
-    // Portal: page ke animated (transform) parent ke andar fixed drawer poore page jitna lamba ho jata tha
-    // aur scroll nahi hota tha. Body par render karne se drawer screen ki height me rehta hai.
     return createPortal(
         <div className="fixed inset-0 z-50 overscroll-contain">
             <button type="button" tabIndex={-1} aria-label="Close triage drawer" onClick={onClose} className="pg-modal-backdrop absolute inset-0" />
@@ -149,16 +148,16 @@ export default function TriageDrawer({ incident, statuses, assigneeName, onClose
                 <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
                     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-5">
                         <section className="rounded-xl bg-soft p-4" aria-label="Incident details">
-                            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-ink-2">{incident.description || "No description provided."}</p>
+                            <p translate="no" className="whitespace-pre-wrap break-words text-sm leading-6 text-ink-2">{incident.description || "No description provided."}</p>
                             <dl className="mt-4 grid grid-cols-2 gap-3 text-xs text-ink-3">
                                 <div><dt className="font-semibold">Reported by</dt><dd className="mt-0.5 text-ink">{incident.reporterLabel}</dd></div>
                                 <div><dt className="font-semibold">Assigned to</dt><dd className="mt-0.5 text-ink">{assigneeName}</dd></div>
                                 <div><dt className="font-semibold">Discovered</dt><dd className="mt-0.5 text-ink">{formatDate(incident.discoveryDate)}</dd></div>
                                 <div><dt className="font-semibold">Reported</dt><dd className="mt-0.5 text-ink">{formatDate(incident.reportedAt)}</dd></div>
                             </dl>
-                            <button type="button" onClick={onAssign} disabled={busy} className={`${ghostBtn} mt-4 w-full py-2 text-xs`}>
+                            {canNow(["Breaches.Manage"]) && <button type="button" onClick={onAssign} disabled={busy} className={`${ghostBtn} mt-4 w-full py-2 text-xs`}>
                                 {assigning ? "Assigning..." : "Assign this incident to me"}
-                            </button>
+                            </button>}
                         </section>
 
                         <fieldset>
@@ -217,9 +216,9 @@ export default function TriageDrawer({ incident, statuses, assigneeName, onClose
 
                     <div className="flex gap-3 border-t border-line p-5">
                         <button type="button" onClick={onClose} className={`${ghostBtn} flex-1`}>Cancel</button>
-                        <button type="submit" disabled={busy} className={`${primaryBtn} flex-1`}>
+                        {canNow(["Breaches.Manage"]) && <button type="submit" disabled={busy} className={`${primaryBtn} flex-1`}>
                             {saving ? "Saving..." : confirming ? "Confirm and save" : "Save changes"}
-                        </button>
+                        </button>}
                     </div>
                 </form>
             </aside>

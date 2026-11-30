@@ -1,6 +1,3 @@
-// Backend ke [HasPermission] attributes ka map (Kavach backend se generate kiya).
-// 403 aane par user ko saaf batate hain ki kaunsi permission chahiye.
-// Backend me permission badle to ye list bhi update karni hogi.
 
 const RULES = [
     ["GET", "/api/Audit/logs", "Audit.View"],
@@ -99,6 +96,11 @@ const RULES = [
     ["DELETE", "/api/RetentionPolicy/{id}", "RetentionPolicy.Manage"],
     ["GET", "/api/RetentionPolicy/metrics", "RetentionPolicy.View"],
     ["GET", "/api/RetentionPolicy/queue", "RetentionPolicy.View"],
+    ["POST", "/api/RetentionPolicy/run", "RetentionPolicy.Manage"],
+    ["GET", "/api/RetentionPolicy/erased", "RetentionPolicy.View"],
+    ["PATCH", "/api/RetentionPolicy/legal-hold/{id}", "RetentionPolicy.Manage"],
+    ["POST", "/api/Roles/create", "Roles.Manage"],
+    ["GET", "/api/Roles/user-permissions/grouped/{userId}", "Users.View"],
     ["GET", "/api/Roles/{id}/edit", "Roles.Manage"],
     ["PUT", "/api/Roles/{id}/edit", "Roles.Manage"],
     ["POST", "/api/Staff/create", "Users.Create"],
@@ -107,9 +109,9 @@ const RULES = [
     ["GET", "/api/User/my-team", "Users.View"],
     ["PATCH", "/api/User/toggle-status/{userId}", "Users.Edit"],
     ["PUT", "/api/User/edit/{userId}", "Users.Edit"],
+    ["PUT", "/api/User/{userId:guid}/org-unit", "Users.Edit"],
 ];
 
-// "/api/Consent/history/{dataPrincipalId}" jaise route ko regex me badlo
 const escapeRx = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const COMPILED = RULES.map(([verb, route, perm]) => {
     const pattern = route

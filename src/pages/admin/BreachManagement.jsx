@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { getAllIncidents, getMyTeam } from "../../api/breach.js";
+import Icon from "../../components/shared/Icon.jsx";
 import Alert from "../../components/shared/Alert.jsx";
 import BreachCharts from "../../components/admin/breach/BreachCharts.jsx";
 import IncidentTable from "../../components/admin/breach/IncidentTable.jsx";
@@ -20,11 +21,9 @@ export default function BreachManagement() {
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [pickedId, setSelectedId] = useState(null);
     const [params, setParams] = useSearchParams();
-    // Bell notification "?incident=<id>" se seedha us incident ka drawer khulta hai.
     const linkedId = params.get("incident");
     const selectedId = pickedId ?? linkedId;
 
-    // Incident (card) khulte hi "seen": New tag hatega aur sidebar count 1 kam hoga
     useEffect(() => {
         if (selectedId) markSeen("breach", selectedId);
     }, [selectedId]);
@@ -115,6 +114,7 @@ export default function BreachManagement() {
                     <p className="mt-1 text-sm leading-relaxed text-muted">{headline}</p>
                 </div>
                 <button type="button" onClick={reload} disabled={loading} className={ghostBtn}>
+                    <Icon name="refresh" className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
                     {loading ? "Refreshing..." : "Refresh"}
                 </button>
             </header>

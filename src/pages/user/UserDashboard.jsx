@@ -3,9 +3,10 @@ import { Link, useOutletContext } from "react-router-dom";
 import { getMyReports } from "../../api/breach.js";
 import { getMyPendingCampaigns } from "../../api/campaign.js";
 import { getUserSummary } from "../../api/dashboard.js";
-import { isDataPrincipal, roleInfo } from "../../auth/authStore.js";
+import { getProfile, isDataPrincipal, roleInfo } from "../../auth/authStore.js";
 import { C, CountUp, Ring } from "../../components/charts/kit.jsx";
 import Icon from "../../components/shared/Icon.jsx";
+import LiveClock, { LiveGreeting, UpdatedAgo } from "../../components/shared/LiveClock.jsx";
 import WelcomeHero from "../../components/shared/WelcomeHero.jsx";
 import StatusBadge from "../../components/shared/StatusBadge.jsx";
 import { formatDay, typeLabel } from "../../utils/campaign.js";
@@ -13,7 +14,9 @@ import { band } from "../../utils/executive.js";
 import { dateText, typeLabel as requestTypeLabel } from "../../utils/privacyRequest.js";
 import { toDate } from "../../utils/audit.js";
 
-// User (customer ya employee) ka overview: pehle "aapka kaam", phir privacy health, phir haal ki gatividhi.
+// Silent background refresh while the tab is open. Change this one number to refresh faster or slower.
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
+
 const rise = (i) => ({ animation: `pg-rise .55s cubic-bezier(.22,1,.36,1) ${i * 60}ms both` });
 const TONE_BG = { info: "bg-brand-soft text-brand-ink", ok: "bg-ok-soft text-ok-ink", warn: "bg-warn-soft text-warn-ink", violet: "bg-violet/12 text-violet-ink" };
 
@@ -34,24 +37,47 @@ function Stat({ icon, tone, label, value, to, hint, i }) {
 
 
 export default function UserDashboard() {
-    const { profile } = useOutletContext();
+    const { profile: shellProfile } = useOutletContext() || {};
+    const profile = shellProfile || getProfile();
     const [tasks, setTasks] = useState({ loading: true, items: [], error: "" });
     const [reports, setReports] = useState({ loading: true, items: [] });
     const [summary, setSummary] = useState({ loading: true, data: null, error: "" });
 
+    const [loadedAt, setLoadedAt] = useState(null);
+
     useEffect(() => {
         let active = true;
-        getMyPendingCampaigns().then((res) => {
-            if (active) setTasks({ loading: false, items: res.ok ? res.data : [], error: res.ok ? "" : res.error });
-        });
-        (isDataPrincipal() ? Promise.resolve({ ok: true, data: [] }) : getMyReports()).then((res) => {
-            if (active) setReports({ loading: false, items: res.ok ? res.data : [] });
-        });
-        getUserSummary().then((res) => {
-            if (active) setSummary({ loading: false, data: res.ok ? res.data : null, error: res.ok ? "" : res.error });
-        });
+        let running = false;
+        // quiet = a timed refresh. It never replaces numbers already on screen with an empty or error state.
+        const run = (quiet) => {
+            if (running) return;
+            running = true;
+            const jobs = [
+                getMyPendingCampaigns().then((res) => {
+                    if (!active) return;
+                    setTasks((prev) => (res.ok || !quiet ? { loading: false, items: res.ok ? res.data : [], error: res.ok ? "" : res.error } : prev));
+                }),
+                (isDataPrincipal() ? Promise.resolve({ ok: true, data: [] }) : getMyReports()).then((res) => {
+                    if (!active) return;
+                    setReports((prev) => (res.ok || !quiet ? { loading: false, items: res.ok ? res.data : [] } : prev));
+                }),
+                getUserSummary().then((res) => {
+                    if (!active) return;
+                    setSummary((prev) => (res.ok || !quiet ? { loading: false, data: res.ok ? res.data : null, error: res.ok ? "" : res.error } : prev));
+                }),
+            ];
+            Promise.allSettled(jobs).then(() => {
+                running = false;
+                if (active) setLoadedAt(new Date());
+            });
+        };
+        run(false);
+        const id = setInterval(() => {
+            if (document.visibilityState === "visible") run(true);
+        }, AUTO_REFRESH_MS);
         return () => {
             active = false;
+            clearInterval(id);
         };
     }, []);
 
@@ -67,10 +93,21 @@ export default function UserDashboard() {
             <WelcomeHero
                 style={rise(0)}
                 eyebrow={customer ? "Customer portal" : `${info.label} portal`}
-                greeting="Welcome"
+                greeting={<LiveGreeting />}
                 name={firstName}
                 sub={customer ? "See and control how your data is used." : "Answer requests and report anything unusual."}
-                actions={
+                meta={
+                    <>
+                        <span className="inline-flex items-center gap-1.5">
+                            <span className="kv-live-dot" /> Live
+                        </span>
+                        <span aria-hidden>·</span>
+                        <LiveClock />
+                        <span aria-hidden>·</span>
+                        <UpdatedAgo at={loadedAt} />
+                    </>
+                }
+                                actions={
                     <>
                     {customer ? (
                         <Link to="/user/privacy" className="kd-btn">

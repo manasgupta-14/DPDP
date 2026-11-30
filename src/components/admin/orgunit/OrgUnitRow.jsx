@@ -1,5 +1,6 @@
 import { MAX_DEPTH, kindTone } from "../../../utils/orgUnit.js";
 import Icon from "../../shared/Icon.jsx";
+import { canNow } from "../../../auth/access.js";
 
 const rowBtn =
     "rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 transition-all duration-200 hover:border-brand hover:text-brand-ink hover:shadow-[0_4px_12px_-4px_rgba(43,89,195,0.3)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50";
@@ -36,11 +37,16 @@ export default function OrgUnitRow({ unit, depth, collapsed, forceOpen, onToggle
                 <span className="break-all font-mono text-xs text-muted">{unit.code}</span>
             </div>
 
-            <span className="whitespace-nowrap text-sm text-ink-3" title="Staff (users) assigned to this unit">
-                <span className="font-semibold text-ink">{unit.principals}</span> staff
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="whitespace-nowrap rounded-full bg-subtle px-2.5 py-1 text-xs text-ink-3 ring-1 ring-line" title="Active staff in this unit and all of its sub-units">
+                    <span className="font-semibold tabular-nums text-ink">{unit.staff}</span> staff
+                </span>
+                <span className="whitespace-nowrap rounded-full bg-subtle px-2.5 py-1 text-xs text-ink-3 ring-1 ring-line" title="Customers (data principals) in this unit and all of its sub-units">
+                    <span className="font-semibold tabular-nums text-ink">{unit.customers}</span> customers
+                </span>
+            </div>
 
-            <div className="flex min-w-[240px] flex-wrap items-center justify-end gap-2">
+            {canNow(["OrgUnit.Manage"]) && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:min-w-[240px] sm:justify-end">
                 <button type="button" onClick={onEdit} className={rowBtn}>Edit</button>
                 {unit.active ? (
                     <>
@@ -54,7 +60,7 @@ export default function OrgUnitRow({ unit, depth, collapsed, forceOpen, onToggle
                     </>
                 )}
                 <button type="button" onClick={onDelete} className={`${rowBtn} hover:!border-bad hover:!text-bad-ink`}>Delete</button>
-            </div>
+            </div>}
         </li>
     );
 }

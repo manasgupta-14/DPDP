@@ -3,9 +3,6 @@ const pick = (o, ...keys) => {
     return null;
 };
 
-// Poore app ki ek hi tareekh-padhne wali function.
-// Backend khaali tareekh ko C# default "0001-01-01" (ya SQL ki 1753/1900) bhejta hai: use "tareekh nahi hai" maano,
-// warna screen par "Jan 1, 1" ya "20776 days" jaisa galat data dikhta hai.
 const MIN_REAL_YEAR = 1971;
 export function toDate(value) {
     if (value === null || value === undefined || value === "") return null;
@@ -45,8 +42,6 @@ export function humanizeEntity(name) {
     return String(name ?? "").replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").trim();
 }
 
-// Backend action "campaignaudiencegroupmembers.added" jaise lowercase jude hue shabd bhejta hai.
-// In shabdon ki list se hum unhe "Campaign audience group members · added" bana dete hain.
 const WORDS = (
     "campaign audience group groups member members mapping mappings response responses data principal principals identifier identifiers " +
     "consent consents record records detail details purpose purposes category categories processor processors notice notices template templates " +
@@ -71,7 +66,6 @@ function segment(word) {
     return best[w.length] ? best[w.length].join(" ") : word;
 }
 
-/** "campaignaudiencegroupmembers.added" -> "Campaign audience group members · added" */
 export function humanizeAction(action) {
     const raw = String(action ?? "").trim();
     if (!raw) return "";
@@ -108,12 +102,21 @@ export function normalizeLog(r, index = 0) {
         actorEmail: email,
         actorRole: role,
         outcome: String(pick(r, "outcome", "Outcome") ?? ""),
+        ip: String(pick(r, "ipAddress", "IpAddress") ?? "").trim(),
         hash: String(pick(r, "entryHash", "EntryHash") ?? ""),
     };
 }
 
+export function actionVerb(action) {
+    const raw = String(action ?? "").trim();
+    if (!raw) return "";
+    const last = raw.split(".").pop() || raw;
+    const text = /[A-Z]/.test(last) ? humanizeEntity(last).toLowerCase() : last.replace(/[_-]+/g, " ");
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function actionKind(action) {
-    const a = String(action).toLowerCase();
+    const a = (String(action ?? "").split(".").pop() || "").toLowerCase();
     if (/creat|add|insert/.test(a)) return "create";
     if (/updat|modif|edit|chang/.test(a)) return "update";
     if (/delet|remov/.test(a)) return "delete";
@@ -125,6 +128,13 @@ export const ACTION_TONE = {
     update: "bg-warn/10 text-warn-ink ring-warn/25",
     delete: "bg-bad/10 text-bad-ink ring-bad/25",
     other: "bg-subtle text-ink-2 ring-line-strong",
+};
+
+export const ACTION_DOT = {
+    create: "bg-ok",
+    update: "bg-warn",
+    delete: "bg-bad",
+    other: "bg-faint",
 };
 
 export const isSuccess = (outcome) => /^success/i.test(String(outcome ?? "").trim());
@@ -151,9 +161,9 @@ export function countByKind(logs) {
 const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export function auditToCsv(logs) {
-    const rows = [["Seq", "When (UTC)", "Action", "Entity", "Actor", "Role", "Outcome", "Entry hash"]];
+    const rows = [["Seq", "When (UTC)", "Action", "Entity", "Actor", "Role", "Outcome", "IP address", "Entry hash"]];
     for (const l of logs) {
-        rows.push([l.seq ?? "", l.time ? l.time.toISOString() : "", l.action, l.entity, l.actorEmail, l.actorRole, l.outcome, l.hash]);
+        rows.push([l.seq ?? "", l.time ? l.time.toISOString() : "", l.action, l.entity, l.actorEmail, l.actorRole, l.outcome, l.ip, l.hash]);
     }
     return rows.map((r) => r.map(cell).join(",")).join("\n");
 }

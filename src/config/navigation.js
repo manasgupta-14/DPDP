@@ -3,52 +3,70 @@ const ALL_ADMIN_SECTIONS = [
         label: "Overview",
         items: [
             { to: "/dashboard", label: "Dashboard", icon: "grid", tone: "indigo", end: true },
-            { to: "/dashboard/my-tasks", label: "My Tasks", icon: "clipboardCheck", tone: "violet" },
-            { to: "/dashboard/reports", label: "Reports", icon: "barChart", tone: "teal" },
+            { to: "/dashboard/my-tasks", label: "My Tasks", icon: "clipboardCheck", tone: "violet", alert: "task" },
+            { to: "/dashboard/reports", label: "Reports", icon: "barChart", tone: "teal", perm: ["Audit.View"] },
         ],
     },
     {
         label: "Consent",
         items: [
-            { to: "/dashboard/consent", label: "Consent records", icon: "consent", tone: "blue" },
-            { to: "/dashboard/data-principals", label: "Data principals", icon: "userCheck", tone: "violet" },
-            { to: "/dashboard/purposes", label: "Purposes", icon: "target", tone: "teal" },
+            { to: "/dashboard/consent", label: "Consent records", icon: "consent", tone: "blue", perm: ["Consent.View"] },
+            { to: "/dashboard/data-principals", label: "Data principals", icon: "userCheck", tone: "violet", perm: ["DataPrincipal.View"] },
+            { to: "/dashboard/purposes", label: "Purposes", icon: "target", tone: "teal", perm: ["Consent.View"] },
             { to: "/dashboard/notices", label: "Notices", icon: "notice", tone: "orange" },
-            { to: "/dashboard/notice", label: "Notice templates", icon: "layout", tone: "pink" },
-            { to: "/dashboard/campaigns", label: "Campaigns", icon: "megaphone", tone: "sky" },
-            { to: "/dashboard/inventory", label: "Data inventory", icon: "database", tone: "indigo" },
+            { to: "/dashboard/notice", label: "Notice templates", icon: "layout", tone: "pink", perm: ["NoticeTemplates.View"] },
+            { to: "/dashboard/campaigns", label: "Campaigns", icon: "megaphone", tone: "sky", perm: ["Campaigns.View"] },
+            { to: "/dashboard/inventory", label: "Data inventory", icon: "database", tone: "indigo", perm: ["DataInventory.View"] },
         ],
     },
     {
         label: "Rights Requests",
-        items: [{ to: "/dashboard/rights-requests", label: "Rights Requests", icon: "inbox", tone: "blue", alert: "rights" }],
+        items: [{ to: "/dashboard/rights-requests", label: "Rights Requests", icon: "inbox", tone: "blue", alert: "rights", perm: ["PrivacyRequest.View"] }],
     },
     {
         label: "Governance",
         items: [
-            { to: "/dashboard/grievances", label: "Grievances", icon: "chat", tone: "amber", alert: "grievance" },
-            { to: "/dashboard/breach", label: "Breach management", icon: "shieldAlert", tone: "red", alert: "breach" },
-            { to: "/dashboard/dpia", label: "DPIA", icon: "fileSearch", tone: "violet", alert: "dpia" },
-            { to: "/dashboard/retention", label: "Retention & erasure", icon: "archive", tone: "orange" },
-            { to: "/dashboard/checklist", label: "Compliance checklist", icon: "checklist", tone: "green" },
+            { to: "/dashboard/grievances", label: "Grievances", icon: "chat", tone: "amber", alert: "grievance", perm: ["Grievances.View"] },
+            { to: "/dashboard/breach", label: "Breach management", icon: "shieldAlert", tone: "red", alert: "breach", perm: ["Breaches.View"] },
+            { to: "/dashboard/dpia", label: "DPIA", icon: "fileSearch", tone: "violet", alert: "dpia", perm: ["DPIA.View"] },
+            { to: "/dashboard/retention", label: "Retention & erasure", icon: "archive", tone: "orange", alert: "erasure", perm: ["RetentionPolicy.View"] },
+            { to: "/dashboard/checklist", label: "Compliance checklist", icon: "checklist", tone: "green", perm: ["Audit.View"] },
             { to: "/dashboard/rules", label: "Rules & Acts", icon: "book", tone: "indigo" },
-            { to: "/dashboard/audit", label: "Audit trail", icon: "history", tone: "teal" },
+            { to: "/dashboard/audit", label: "Audit trail", icon: "history", tone: "teal", perm: ["Audit.View"] },
         ],
     },
     {
         label: "Administration",
         items: [
-            { to: "/dashboard/add-users", label: "Users", icon: "adduser", tone: "blue" },
-            { to: "/dashboard/staff", label: "Staff", icon: "users", tone: "violet" },
-            { to: "/dashboard/organisation", label: "Organisation", icon: "building", tone: "sky" },
-            { to: "/dashboard/imports", label: "Bulk import", icon: "upload", tone: "teal" },
-            { to: "/dashboard/roles", label: "Roles & permissions", icon: "key", tone: "amber" },
+            { to: "/dashboard/add-users", label: "Users", icon: "adduser", tone: "blue", perm: ["Users.View"] },
+            { to: "/dashboard/staff", label: "Staff", icon: "users", tone: "violet", perm: ["Users.View"] },
+            { to: "/dashboard/organisation", label: "Organisation", icon: "building", tone: "sky", perm: ["OrgUnit.View"] },
+            { to: "/dashboard/imports", label: "Bulk import", icon: "upload", tone: "teal", alert: "import", perm: ["Import.View"] },
+            { to: "/dashboard/roles", label: "Roles & permissions", icon: "key", tone: "amber", perm: ["Roles.Manage", "Roles.View"] },
             { to: "/dashboard/admin", label: "My profile", icon: "user", tone: "pink", profile: true },
         ],
     },
 ];
 
 export const ADMIN_SECTIONS = ALL_ADMIN_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !i.hidden) }));
+
+const ADMIN_ROUTE_PERMS = ADMIN_SECTIONS.flatMap((s) => s.items)
+    .filter((i) => i.perm)
+    .map((i) => [i.to, i.perm])
+    .concat([["/dashboard/principals", ["DataPrincipal.View"]]])
+    .sort((a, b) => b[0].length - a[0].length);
+
+export function permissionForPath(pathname) {
+    const clean = String(pathname || "").replace(/\/+$/, "");
+    const hit = ADMIN_ROUTE_PERMS.find(([to]) => clean === to || clean.startsWith(`${to}/`));
+    return hit ? hit[1] : null;
+}
+
+export function visibleAdminSections(can) {
+    return ADMIN_SECTIONS
+        .map((s) => ({ ...s, items: s.items.filter((i) => !i.perm || can(i.perm)) }))
+        .filter((s) => s.items.length > 0);
+}
 
 export const USER_SECTIONS = [
     {
@@ -58,18 +76,19 @@ export const USER_SECTIONS = [
     {
         label: "My work",
         items: [
-            { to: "/user/tasks", label: "My Tasks", icon: "clipboardCheck", tone: "violet" },
+            { to: "/user/tasks", label: "My Tasks", icon: "clipboardCheck", tone: "violet", alert: "mytask" },
             { to: "/user/consent", label: "My Consents", icon: "consent", tone: "blue" },
-            { to: "/user/notices", label: "My notices", icon: "notice", tone: "orange" },
-            { to: "/user/reports", label: "My Security Reports", icon: "shieldAlert", tone: "red" },
+            { to: "/user/notices", label: "My notices", icon: "notice", tone: "orange", alert: "mynotice" },
+            { to: "/user/reports", label: "My Security Reports", icon: "shieldAlert", tone: "red", alert: "myreport" },
         ],
     },
     {
         label: "Help center",
         items: [
-            { to: "/user/grievance", label: "Grievance", icon: "chat", tone: "amber" },
-            { to: "/user/privacy", label: "Privacy settings", icon: "lock", tone: "teal" },
+            { to: "/user/grievance", label: "Grievance", icon: "chat", tone: "amber", alert: "mygrievance" },
+            { to: "/user/privacy", label: "Privacy settings", icon: "lock", tone: "teal", alert: "myrequest" },
             { to: "/user/privacy-notices", label: "Privacy notices", icon: "layout", tone: "pink" },
+            { to: "/user/rules", label: "Rules & Acts", icon: "book", tone: "indigo" },
         ],
     },
     {

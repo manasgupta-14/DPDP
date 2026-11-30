@@ -5,13 +5,15 @@ import { getProfile, roleInfo } from "../../auth/authStore.js";
 import { C, ColumnChart, CountUp, Donut, HBars, Legend, fmtNum } from "../../components/charts/kit.jsx";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
+import LiveClock, { LiveGreeting, UpdatedAgo } from "../../components/shared/LiveClock.jsx";
 import WelcomeHero from "../../components/shared/WelcomeHero.jsx";
 import { DPIA_CHANGED } from "../../config/dpia.js";
 import { RISKS, STATUS, displayStatus } from "../../utils/dpia.js";
 import { PHASES } from "../../utils/executive.js";
 import { toDate, toTime } from "../../utils/audit.js";
 
-// DPO ka dashboard: review ka kaam pehle (kitni DPIA intezaar me hain), phir risk aur trend.
+// Silent background refresh while the tab is open. Change this one number to refresh faster or slower.
+const AUTO_REFRESH_MS = 5 * 60 * 1000;
 const DAY = 86400000;
 const rise = (i) => ({ animation: `pg-rise .55s cubic-bezier(.22,1,.36,1) ${i * 60}ms both` });
 const dateText = (d) => {
@@ -43,19 +45,43 @@ export default function DpoDashboard() {
     const first = String(profile?.name || "").split(/\s+/)[0];
     const [state, setState] = useState({ loading: true, error: "", items: [] });
     const [round, setRound] = useState(0);
+    const [loadedAt, setLoadedAt] = useState(null);
 
     const load = useCallback(async () => {
         const res = await getAllDpia();
         setState(res.ok ? { loading: false, error: "", items: res.data } : { loading: false, error: res.error, items: [] });
+        setLoadedAt(new Date());
     }, []);
 
     useEffect(() => {
         let active = true;
-        getAllDpia().then((res) => active && setState(res.ok ? { loading: false, error: "", items: res.data } : { loading: false, error: res.error, items: [] }));
+        getAllDpia().then((res) => {
+            if (!active) return;
+            setState(res.ok ? { loading: false, error: "", items: res.data } : { loading: false, error: res.error, items: [] });
+            setLoadedAt(new Date());
+        });
         const onChange = () => load();
         window.addEventListener(DPIA_CHANGED, onChange);
+        // Timed refresh: a failed call keeps the numbers already on screen.
+        let running = false;
+        const id = setInterval(async () => {
+            if (running || document.visibilityState !== "visible") return;
+            running = true;
+            try {
+                const res = await getAllDpia();
+                if (active && res.ok) {
+                    setState({ loading: false, error: "", items: res.data });
+                    setLoadedAt(new Date());
+                }
+            } catch {
+                // keep showing the last good data
+            } finally {
+                running = false;
+            }
+        }, AUTO_REFRESH_MS);
         return () => {
             active = false;
+            clearInterval(id);
             window.removeEventListener(DPIA_CHANGED, onChange);
         };
     }, [load]);
@@ -88,7 +114,6 @@ export default function DpoDashboard() {
                 }
         });
         const risk = RISKS.map((r) => ({ label: `${r} risk`, value: items.filter((d) => String(d.residualRisk).toLowerCase() === r.toLowerCase()).length }));
-        // Jinki tareekh nahi pata, unhe "0 din" mat gino
         const waitingDays = pending.map((d) => toTime(d.createdAt)).filter(Boolean).map((t) => Math.max(0, Math.floor((now - t) / DAY)));
         const reviewDue = items.filter((d) => toTime(d.nextReviewDate) && toTime(d.nextReviewDate) - now < 30 * DAY);
         return {
@@ -111,10 +136,21 @@ export default function DpoDashboard() {
             <WelcomeHero
                 style={rise(0)}
                 eyebrow={info.long}
-                greeting="Welcome"
+                greeting={<LiveGreeting />}
                 name={first}
                 sub="Review risky data use before it starts."
-                actions={
+                meta={
+                    <>
+                        <span className="inline-flex items-center gap-1.5">
+                            <span className="kv-live-dot" /> Live
+                        </span>
+                        <span aria-hidden>·</span>
+                        <LiveClock />
+                        <span aria-hidden>·</span>
+                        <UpdatedAgo at={loadedAt} />
+                    </>
+                }
+                                actions={
                     <>
                         <button
                             type="button"

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { bulkImportDataPrincipals } from "../../../api/dataPrincipal.js";
-import { getRoleOptions } from "../../../api/roles.js";
 import { downloadText } from "../../../utils/bulkImport.js";
 import Alert from "../../shared/Alert.jsx";
 import { panel, primaryBtn } from "../../shared/ui.js";
+import { classDobError } from "../../../utils/dataPrincipals.js";
 
 const input = "mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-focus/40 disabled:bg-soft";
 const label = "block text-sm font-medium text-ink-2";
@@ -11,7 +11,6 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const TEMPLATE = "full_name,mobile,email,consumer_no,class,preferred_locale,date_of_birth\nRavi Kumar,9876543210,ravi@example.com,CN1001,adult,hi-IN,1990-05-14\n";
 const PLACEHOLDER = "full_name,mobile,email,consumer_no,class,preferred_locale\nRavi Kumar,9876543210,ravi@example.com,CN1001,adult,hi-IN";
 
-// CSV ke column naam alag-alag ho sakte hain, sabko ek naam par le aate hain.
 const HEADERS = {
     fullName: ["full_name", "fullname", "name", "display_name", "displayname"],
     mobile: ["mobile", "phone", "mobile_number", "phone_number"],
@@ -73,6 +72,10 @@ function parsePrincipals(text) {
         if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) problems.push("email is not valid");
         if (!CLASSES.has(r.class)) problems.push("class must be adult, child or person_with_disability");
         if (r.dateOfBirth && Number.isNaN(new Date(r.dateOfBirth).getTime())) problems.push("date of birth is not a date (use yyyy-mm-dd)");
+        else if (CLASSES.has(r.class) && (r.dateOfBirth || r.class === "child")) {
+            const mismatch = classDobError(r.dateOfBirth, r.class);
+            if (mismatch) problems.push(mismatch.charAt(0).toLowerCase() + mismatch.slice(1).replace(/\.$/, ""));
+        }
         if (r.password && r.password.length < 8) problems.push("password needs at least 8 characters");
         const keys = [r.mobile && `m:${r.mobile}`, r.email && `e:${r.email.toLowerCase()}`].filter(Boolean);
         if (!problems.length && keys.some((k) => seen.has(k))) problems.push("same mobile or email as an earlier row");
@@ -90,26 +93,9 @@ export default function QuickImportCard({ onImported }) {
     const [text, setText] = useState("");
     const [fileName, setFileName] = useState("");
     const [inputKey, setInputKey] = useState(0);
-    const [roles, setRoles] = useState({ loading: true, items: [] });
-    const [roleId, setRoleId] = useState("");
     const [busy, setBusy] = useState(false);
     const [progress, setProgress] = useState(0);
     const [error, setError] = useState("");
-
-    useEffect(() => {
-        if (!open || !roles.loading) return undefined;
-        let active = true;
-        getRoleOptions().then((res) => {
-            if (!active) return;
-            const items = res.ok ? res.data.filter((r) => !/admin|^dpo$/i.test(r.name)) : [];
-            setRoles({ loading: false, items });
-            const def = items.find((r) => /^data\s*principal$/i.test(r.name));
-            if (def) setRoleId((v) => v || def.id);
-        });
-        return () => {
-            active = false;
-        };
-    }, [open, roles.loading]);
 
     const parsed = useMemo(() => (text.trim() ? parsePrincipals(text) : null), [text]);
 
@@ -144,7 +130,7 @@ export default function QuickImportCard({ onImported }) {
         setBusy(true);
         setError("");
         setProgress(0);
-        const res = await bulkImportDataPrincipals(parsed.rows, { roleId, onProgress: setProgress });
+        const res = await bulkImportDataPrincipals(parsed.rows, { onProgress: setProgress });
         setBusy(false);
         if (!res.ok) {
             setError(res.error);
@@ -175,13 +161,9 @@ export default function QuickImportCard({ onImported }) {
                             <input key={inputKey} type="file" accept=".csv,text/csv" onChange={onFile} disabled={busy} className={`${input} py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1 file:text-sm file:font-semibold file:text-brand-ink`} />
                             {fileName && <span className="mt-1 block truncate text-xs text-muted">{fileName}</span>}
                         </label>
-                        <label className={label}>
-                            Role for everyone in this file
-                            <select value={roleId} onChange={(e) => setRoleId(e.target.value)} disabled={busy || roles.loading} className={input}>
-                                <option value="">{roles.loading ? "Loading roles..." : "No role"}</option>
-                                {roles.items.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                            </select>
-                        </label>
+                        <p className="self-end rounded-lg bg-soft px-3 py-2 text-xs text-ink-3 ring-1 ring-line">
+                            Everyone in the file gets the Data Principal role automatically and is placed in your own branch. If you are not assigned to a unit, the customers will have no branch, and a non-admin without a unit cannot import.
+                        </p>
                     </div>
 
                     <label className={label}>
