@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyConsent, getPurposes, recordConsent } from "../../api/consent.js";
+import { getMyNotices } from "../../api/userNotices.js";
 import { getProfile } from "../../auth/authStore.js";
 import Alert from "../shared/Alert.jsx";
 import Modal from "../shared/Modal.jsx";
 import { ghostBtn, panel, primaryBtn } from "../shared/ui.js";
-import { NOTICE_LOCALE, NOTICE_TEXT, NOTICE_VERSION } from "../../config/consentNotice.js";
+import { NOTICE_LOCALE, NOTICE_TEXT } from "../../config/consentNotice.js";
 import { CONSENT_STATUS, questionFor } from "../../utils/consent.js";
 
 function Choice({ active, tone, onClick, children }) {
@@ -40,6 +41,7 @@ export default function ConsentGate() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const saving = useRef(false);
+    const [notice, setNotice] = useState(null);
     const t = NOTICE_TEXT[lang];
 
     useEffect(() => {
@@ -63,6 +65,20 @@ export default function ConsentGate() {
             active = false;
         };
     }, [userId]);
+
+    // Published privacy notice (version, title, summary) comes from the backend, not from code.
+    useEffect(() => {
+        if (!open) return undefined;
+        let active = true;
+        getMyNotices(lang).then((res) => {
+            if (!active) return;
+            const list = res.ok ? res.data : [];
+            setNotice(list.length ? [...list].sort((a, b) => b.version - a.version)[0] : null);
+        });
+        return () => {
+            active = false;
+        };
+    }, [open, lang]);
 
     if (!open || purposes.length === 0) return null;
 
@@ -107,7 +123,7 @@ export default function ConsentGate() {
                 <div className="flex flex-wrap items-start justify-between gap-3 pr-8">
                     <div>
                         <h2 className="text-xl font-semibold">{t.title}</h2>
-                        <p className="mt-0.5 text-xs text-muted">{t.version(NOTICE_VERSION)}</p>
+                        {notice && <p className="mt-0.5 text-xs text-muted">{t.version(notice.version)}</p>}
                     </div>
                     <div className="flex gap-1.5" role="group" aria-label="Language">
                         {Object.entries(NOTICE_TEXT).map(([code, v]) => (
@@ -123,6 +139,13 @@ export default function ConsentGate() {
                         ))}
                     </div>
                 </div>
+
+                {notice && (notice.title || notice.summary) && (
+                    <div className="rounded-xl border border-line bg-soft p-4">
+                        {notice.title && <p className="font-semibold text-ink">{notice.title}</p>}
+                        {notice.summary && <p className="mt-1 text-sm text-ink-2">{notice.summary}</p>}
+                    </div>
+                )}
 
                 <p className="text-sm text-ink-2">{t.intro}</p>
 
