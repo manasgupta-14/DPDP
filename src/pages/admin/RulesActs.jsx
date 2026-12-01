@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { RULE_CATEGORIES, RULE_LIMITS, createRule, deleteRule, getRule, getRules, linkHost, ruleCategory, safeUrl } from "../../api/rulesAndActs.js";
-import { getProfile, isDataPrincipal } from "../../auth/authStore.js";
+import { getProfile, isDataPrincipal, isDpo } from "../../auth/authStore.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
 import Modal from "../../components/shared/Modal.jsx";
@@ -191,7 +191,8 @@ function RuleDetail({ rule: initial, onDeleted, onClose, readOnly }) {
 
 export default function RulesActs() {
     const { query } = useOutletContext() || { query: "" };
-    const readOnly = isDataPrincipal(getProfile());
+    // Customers and the DPO only read the library; adding or removing rules is an admin task.
+    const readOnly = isDataPrincipal(getProfile()) || isDpo(getProfile());
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");

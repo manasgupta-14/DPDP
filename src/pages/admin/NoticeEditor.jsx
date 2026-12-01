@@ -141,6 +141,7 @@ export default function NoticeEditor() {
     const publish = async () => {
         const problem = validate();
         if (problem) return setError(problem);
+        if (merged.length === 0) return setError("Select at least one purpose before publishing this notice.");
         if (!window.confirm(PUBLISH_WARNING)) return;
         setBusy("publish");
         setError("");
