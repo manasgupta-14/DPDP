@@ -1,6 +1,7 @@
 import { SEVERITIES, formatDate, severityColor, timeAgo, timeOf } from "../../../utils/breach.js";
 import { SeverityBadge, StatusBadge } from "../../shared/Badge.jsx";
 import NewTag from "../../shared/NewTag.jsx";
+import BoardClock from "./BoardClock.jsx";
 import { useNewItems } from "../../../utils/newItems.js";
 import { field, ghostBtn, panel } from "../../shared/ui.js";
 
@@ -107,6 +108,7 @@ export default function IncidentTable({ rows, total, filters, onFilters, onOpen,
                                 <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end lg:justify-start">
                                     <SeverityPill severity={x.severity} />
                                     <StatusBadge status={x.status} />
+                                    <BoardClock incident={x} />
                                 </div>
 
                                 <div className="min-w-0 lg:w-36">

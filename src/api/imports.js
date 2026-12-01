@@ -7,7 +7,7 @@ export async function stageImport({ importType, fileName, file, rawCsv }) {
     form.append("ImportType", importType);
     if (fileName) form.append("FileName", fileName);
     if (file) form.append("CsvFile", file);
-    else form.append("RawCsvData", rawCsv);
+    else form.append("RawCsvText", rawCsv);
 
     const res = await apiFetch("/api/Import/stage", { method: "POST", body: form });
     if (!res.ok) return res;
