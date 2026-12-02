@@ -1,96 +1,133 @@
+// Cookie-based session.
+// The JWT now lives in an HttpOnly cookie (kavach_auth_token) that JavaScript cannot read.
+// So nothing is saved in localStorage / sessionStorage. The signed-in person's details come from
+// GET /api/Auth/me and are kept in memory only; a page reload asks /me again (see restoreSession in authStore.js).
 
+const EXPIRED_KEY = "pg_session_expired";
+const RETURN_KEY = "pg_return_to";
+const RETURN_MAX_AGE_MS = 30 * 60 * 1000;
 
-const TOKEN_KEY = "pg_auth_token";
-const SIGNED_IN_KEY = "pg_signed_in_at";
-const CLAIM = {
-    id: "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier",
-    email: "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
-    role: "http://schemas.microsoft.com/ws/2008/06/identity/claims/role",
+let current = null;
+
+const pick = (o, ...keys) => {
+    for (const k of keys) {
+        const v = o?.[k] ?? o?.[k.charAt(0).toUpperCase() + k.slice(1)];
+        if (v !== undefined && v !== null && v !== "") return v;
+    }
+    return undefined;
 };
 
-function base64UrlDecode(part) {
-    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "=");
-    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-}
+const toDate = (v) => {
+    if (v === undefined || v === null || v === "") return null;
+    const n = Number(v);
+    const d = Number.isFinite(n) && n > 0 ? new Date(n < 1e12 ? n * 1000 : n) : new Date(String(v));
+    return Number.isNaN(d.getTime()) ? null : d;
+};
 
-export function decodeJwt(token) {
-    try {
-        const parts = token.split(".");
-        if (parts.length !== 3) return null;
-        return JSON.parse(base64UrlDecode(parts[1]));
-    } catch {
-        return null;
-    }
-}
+const list = (v) => (v === undefined || v === null ? [] : [].concat(v)).map(String).filter(Boolean);
 
-export function isTokenExpired(token) {
-    const payload = decodeJwt(token);
-    if (!payload || !payload.exp) return true;
-    return payload.exp * 1000 <= Date.now() + 5000;
-}
-
-export function saveToken(token, remember) {
-    clearToken();
-    const store = remember ? localStorage : sessionStorage;
-    store.setItem(TOKEN_KEY, token);
-    try {
-        store.setItem(SIGNED_IN_KEY, String(Date.now()));
-    } catch {
-        return;
-    }
-}
-
-export function getSignedInAt() {
-    try {
-        const raw = sessionStorage.getItem(SIGNED_IN_KEY) || localStorage.getItem(SIGNED_IN_KEY);
-        const ms = Number(raw);
-        return ms > 0 ? new Date(ms) : null;
-    } catch {
-        return null;
-    }
-}
-
-export function clearToken() {
-    try {
-        sessionStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(SIGNED_IN_KEY);
-        localStorage.removeItem(SIGNED_IN_KEY);
-    } catch {
-        return;
-    }
-}
-
-export function getToken() {
-    try {
-        const token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY);
-        if (!token) return null;
-        if (isTokenExpired(token)) {
-            clearToken();
-            return null;
-        }
-        return token;
-    } catch {
-        return null;
-    }
-}
-
-export function sessionFromToken(token) {
-    const p = decodeJwt(token);
-    if (!p) return null;
+// Turns the /api/Auth/me answer into the one session shape the app uses.
+export function normalizeMe(raw) {
+    const r = raw?.data && typeof raw.data === "object" && !Array.isArray(raw.data) ? raw.data : raw;
+    if (!r || typeof r !== "object") return null;
+    const userId = pick(r, "userId", "id", "nameid");
+    const email = pick(r, "email");
+    if (!userId && !email) return null;
+    const role = pick(r, "role", "roles");
+    const userType = pick(r, "userType") ?? (String(role ?? "") === "DataPrincipal" ? "DataPrincipal" : "InternalUser");
     return {
-        userId: p[CLAIM.id] ?? p.nameid ?? p.sub ?? null,
-        email: p[CLAIM.email] ?? p.email ?? null,
-        role: p[CLAIM.role] ?? p.role ?? null,
-        organizationId: p.OrganizationId ?? p.organizationId ?? null,
-        userType: p.UserType ?? p.userType ?? (String(p[CLAIM.role] ?? p.role ?? "") === "DataPrincipal" ? "DataPrincipal" : "InternalUser"),
-        permissions: [].concat(p.Permission ?? p.permission ?? []).map(String),
-        expiresAt: p.exp ? new Date(p.exp * 1000) : null,
+        userId: userId ? String(userId) : null,
+        email: email ? String(email) : null,
+        role: role ?? null,
+        userType: String(userType),
+        organizationId: pick(r, "organizationId", "organisationId") ?? null,
+        organizationName: pick(r, "organizationName", "organisationName") ?? null,
+        orgUnitId: pick(r, "orgUnitId") ?? null,
+        fullName: pick(r, "fullName", "name") ?? null,
+        permissions: list(pick(r, "permissions", "permission")),
+        expiresAt: toDate(pick(r, "expiresAt", "expiry", "exp")),
+        issuedAt: toDate(pick(r, "issuedAt", "iat")) ?? new Date(),
     };
 }
 
-export function claimsFromToken(token) {
-    return decodeJwt(token) || {};
+export function setSession(me) {
+    current = normalizeMe(me);
+    if (current) clearSessionExpired();
+    return current;
+}
+
+export function clearSession() {
+    current = null;
+}
+
+// The signed-in person, or null. A session whose time is up counts as signed out (and remembers why).
+export function getSessionData() {
+    if (!current) return null;
+    if (current.expiresAt && current.expiresAt.getTime() <= Date.now()) {
+        current = null;
+        markSessionExpired();
+        return null;
+    }
+    return current;
+}
+
+export const hasSession = () => !!getSessionData();
+
+// Remembers that the last session ended because it ran out, so /login can say why.
+export function markSessionExpired() {
+    try {
+        sessionStorage.setItem(EXPIRED_KEY, "1");
+    } catch {
+        return;
+    }
+}
+
+export function wasSessionExpired() {
+    try {
+        return sessionStorage.getItem(EXPIRED_KEY) === "1";
+    } catch {
+        return false;
+    }
+}
+
+export function clearSessionExpired() {
+    try {
+        sessionStorage.removeItem(EXPIRED_KEY);
+    } catch {
+        return;
+    }
+}
+
+// Page the user wanted before a full-page redirect to /login (router state cannot survive window.location.assign).
+// Only a path is stored here, never a token or any personal data.
+export function rememberReturnTo(path) {
+    try {
+        sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() }));
+    } catch {
+        return;
+    }
+}
+
+export function takeReturnTo() {
+    try {
+        const raw = sessionStorage.getItem(RETURN_KEY);
+        sessionStorage.removeItem(RETURN_KEY);
+        if (!raw) return null;
+        const { path, at } = JSON.parse(raw);
+        return typeof path === "string" && Date.now() - Number(at) < RETURN_MAX_AGE_MS ? path : null;
+    } catch {
+        return null;
+    }
+}
+
+// Old builds saved the token in the browser. Remove those leftovers once so nothing readable stays behind.
+export function purgeLegacyTokens() {
+    try {
+        ["pg_auth_token", "pg_signed_in_at"].forEach((k) => {
+            sessionStorage.removeItem(k);
+            localStorage.removeItem(k);
+        });
+    } catch {
+        return;
+    }
 }

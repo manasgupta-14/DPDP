@@ -3,7 +3,6 @@
 //
 // Opt out of translation for any element (names, ticket text, free-form user content):
 //   <p translate="no">...</p>   or   <p data-no-translate>...</p>   or   className="notranslate"
-import { getToken } from "../auth/tokenStorage.js";
 import { PERSIST_MAX_CHARS, readMany, writeMany } from "./cache.js";
 import { LANG_STORAGE_KEY, RTL_LANGS, SOURCE_LANG, isSupported } from "./languages.js";
 
@@ -252,10 +251,11 @@ function pump() {
 
 async function run({ lang, texts }) {
     try {
-        const token = getToken();
+        // Same-origin call: the browser sends the session cookie itself.
         const res = await fetch(ENDPOINT, {
             method: "POST",
-            headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ target: lang, texts }),
         });
         if (res.status === 429) {

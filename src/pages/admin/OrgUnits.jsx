@@ -11,7 +11,7 @@ import Alert from "../../components/shared/Alert.jsx";
 import Modal from "../../components/shared/Modal.jsx";
 import { ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { flatten, summarize, visibleRows } from "../../utils/orgUnit.js";
-import { getToken, sessionFromToken } from "../../auth/tokenStorage.js";
+import { getSession } from "../../auth/authStore.js";
 import { canNow, isOrgWideNow } from "../../auth/access.js";
 import StatTile from "../../components/shared/StatTile.jsx";
 import BranchHint from "../../components/shared/BranchHint.jsx";
@@ -27,7 +27,7 @@ export default function OrgUnits() {
     const [busyId, setBusyId] = useState(null);
     // Every customer in the organisation (from the count API). Used to show customers that sit in no unit.
     const [orgCustomers, setOrgCustomers] = useState(null);
-    const myOrgId = useMemo(() => sessionFromToken(getToken() || "")?.organizationId || "", []);
+    const myOrgId = useMemo(() => String(getSession()?.organizationId || ""), []);
 
     const flat = useMemo(() => flatten(tree), [tree]);
     const stats = useMemo(() => summarize(flat), [flat]);

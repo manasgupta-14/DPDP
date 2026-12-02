@@ -153,7 +153,7 @@ export default function TriageDrawer({ incident, statuses, assigneeName, onClose
                             <dl className="mt-4 grid grid-cols-2 gap-3 text-xs text-ink-3">
                                 <div><dt className="font-semibold">Reported by</dt><dd className="mt-0.5 text-ink">{incident.reporterLabel}</dd></div>
                                 <div><dt className="font-semibold">Assigned to</dt><dd className="mt-0.5 text-ink">{assigneeName}</dd></div>
-                                <div><dt className="font-semibold">Discovered</dt><dd className="mt-0.5 text-ink">{formatDate(incident.discoveryDate)}</dd></div>
+                                <div><dt className="font-semibold">Discovered</dt><dd className="mt-0.5 text-ink">{formatDate(incident.discoveryDate) !== "-" ? formatDate(incident.discoveryDate) : `${formatDate(incident.reportedAt)} (not recorded)`}</dd></div>
                                 <div><dt className="font-semibold">Reported</dt><dd className="mt-0.5 text-ink">{formatDate(incident.reportedAt)}</dd></div>
                             </dl>
                             <div className="mt-3"><BoardClock incident={incident} block /></div>

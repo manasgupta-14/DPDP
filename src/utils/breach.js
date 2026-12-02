@@ -147,5 +147,12 @@ export function boardWindow(incident, nowMs = Date.now()) {
         urgent: msLeft >= 0 && msLeft < 12 * 3600000,
         label: msLeft < 0 ? `Board notice overdue by ${span}` : `${span} left to notify the Board`,
         fromReport: !discovered,
+        pct: Math.min(100, Math.max(0, ((nowMs - start.getTime()) / (BOARD_WINDOW_HOURS * 3600000)) * 100)),
     };
+}
+
+// Deadline as a number so incidents can be sorted by urgency. Finished or undated incidents go last.
+export function boardDeadlineMs(incident) {
+    const w = boardWindow(incident);
+    return w ? w.deadline.getTime() : Number.MAX_SAFE_INTEGER;
 }
