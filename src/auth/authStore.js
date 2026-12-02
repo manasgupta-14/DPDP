@@ -1,5 +1,5 @@
 import { apiFetch } from "../api/client.js";
-import { claimsFromToken, clearToken, getSignedInAt, getToken, saveToken, sessionFromToken, isTokenExpired } from "./tokenStorage.js";
+import { clearSession, getSessionData, hasSession, purgeLegacyTokens, setSession } from "./tokenStorage.js";
 
 export async function registerUser({ name, email, organisation, phone, password }) {
     const res = await apiFetch("/api/Auth/register-tenant", {
@@ -27,12 +27,15 @@ export async function registerUser({ name, email, organisation, phone, password 
 // Login is two steps now (the backend sends a 6-digit OTP to the user's email):
 // 1) POST /api/Auth/login        -> { otpRequired: true, message }  (401 { message } for a wrong password / disabled account)
 // 2) POST /api/Auth/verify-otp   -> { token }                       (401 { message: "Invalid or expired OTP" })
+// The backend sends the OTP e-mail (SMTP) before it answers /login, so allow more than the default 15 s.
+const AUTH_TIMEOUT_MS = 45000;
 const apiMessage = (data) => String(data?.message ?? data?.Message ?? data?.error ?? data?.Error ?? "").trim();
 
 export async function requestLoginOtp({ email, password }) {
     const res = await apiFetch("/api/Auth/login", {
         method: "POST",
         auth: false,
+        timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase(), password },
     });
 
@@ -52,10 +55,12 @@ export async function requestLoginOtp({ email, password }) {
     return { ok: true, message: apiMessage(res.data) || "OTP sent to your email address. Valid for 5 minutes." };
 }
 
-export async function verifyLoginOtp({ email, otp, remember }) {
+export async function verifyLoginOtp({ email, otp }) {
+    // The backend answers with a Set-Cookie (HttpOnly) - the browser keeps it, JavaScript never sees the token.
     const res = await apiFetch("/api/Auth/verify-otp", {
         method: "POST",
         auth: false,
+        timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase(), otp: String(otp).trim() },
     });
 
@@ -64,48 +69,41 @@ export async function verifyLoginOtp({ email, otp, remember }) {
         return { ok: false, error: apiMessage(res.data) || res.error };
     }
 
-    const token = res.data?.token ?? res.data?.Token;
-    if (!token || isTokenExpired(token)) {
-        return { ok: false, error: "Login succeeded but the server returned an invalid token." };
-    }
-
-    try {
-        saveToken(token, !!remember);
-    } catch {
-        return { ok: false, error: "Could not start a session in this browser." };
+    // Ask the server who we are now that the cookie is set.
+    const me = await restoreSession();
+    if (!me) {
+        return { ok: false, error: "Login succeeded but the session could not be started. Check that cookies are allowed for this site and the backend allows this origin (CORS with credentials)." };
     }
     return { ok: true };
 }
 
-export function getSession() {
-    const token = getToken();
-    return token ? sessionFromToken(token) : null;
+// Called once when the app opens (and again after login): GET /api/Auth/me reads the cookie on the server
+// and tells us who is signed in. 401 means "not signed in" - that is normal, not an error.
+export async function restoreSession() {
+    purgeLegacyTokens();
+    const res = await apiFetch("/api/Auth/me", { auth: false, timeoutMs: 10000 });
+    if (!res.ok) {
+        clearSession();
+        return null;
+    }
+    return setSession(res.data?.raw ?? res.data);
 }
 
-const NAME_CLAIMS = [
-    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name",
-    "unique_name",
-    "name",
-    "given_name",
-    "fullName",
-    "AdminFullName",
-];
+export function getSession() {
+    return getSessionData();
+}
 
 export function getProfile() {
-    const token = getToken();
-    if (!token) return null;
-    const session = sessionFromToken(token);
+    const session = getSessionData();
     if (!session) return null;
-    const claims = claimsFromToken(token);
-    const claimName = NAME_CLAIMS.map((k) => claims[k]).find((v) => typeof v === "string" && v.trim());
     const fallback = (session.email || "Admin").split("@")[0];
-    const name = claimName || fallback.charAt(0).toUpperCase() + fallback.slice(1);
+    const name = session.fullName || fallback.charAt(0).toUpperCase() + fallback.slice(1);
     return {
         ...session,
         name,
         initials: name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(),
-        issuedAt: claims.iat ? new Date(claims.iat * 1000) : claims.nbf ? new Date(claims.nbf * 1000) : getSignedInAt(),
-        claims,
+        issuedAt: session.issuedAt,
+        claims: {},
     };
 }
 
@@ -158,13 +156,12 @@ export function homePath(session = getSession()) {
 export const ADMIN_REGISTER_ENABLED = import.meta.env.VITE_ENABLE_ADMIN_REGISTER !== "false";
 
 export function isAuthenticated() {
-    return !!getToken();
+    return hasSession();
 }
 
 export async function logout() {
-    const token = getToken();
-    clearToken();
-    if (token) await apiFetch("/api/Auth/logout", { method: "POST", token });
+    const wasSignedIn = hasSession();
+    clearSession();
+    // The server deletes the cookie (and writes the audit entry). Even if this call fails we are signed out locally.
+    if (wasSignedIn) await apiFetch("/api/Auth/logout", { method: "POST" });
 }
-
-export { getToken };

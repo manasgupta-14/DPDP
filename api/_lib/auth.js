@@ -35,7 +35,23 @@ export function verifyJwt(token, { secret, issuer, audience }) {
     }
 }
 
+export const SESSION_COOKIE = "kavach_auth_token";
+
+// The browser now sends the session as an HttpOnly cookie (same origin), so read it from there.
+// A Bearer header is still accepted for server-to-server calls and tests.
 export function bearer(req) {
     const h = req.headers.authorization || "";
-    return /^Bearer\s+/i.test(h) ? h.replace(/^Bearer\s+/i, "").trim() : "";
+    if (/^Bearer\s+/i.test(h)) return h.replace(/^Bearer\s+/i, "").trim();
+    const cookies = String(req.headers.cookie || "").split(";");
+    for (const part of cookies) {
+        const i = part.indexOf("=");
+        if (i > 0 && part.slice(0, i).trim() === SESSION_COOKIE) {
+            try {
+                return decodeURIComponent(part.slice(i + 1).trim());
+            } catch {
+                return "";
+            }
+        }
+    }
+    return "";
 }

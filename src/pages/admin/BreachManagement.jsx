@@ -8,7 +8,7 @@ import IncidentTable from "../../components/admin/breach/IncidentTable.jsx";
 import SummaryCards from "../../components/admin/breach/SummaryCards.jsx";
 import TriageDrawer from "../../components/admin/breach/TriageDrawer.jsx";
 import { ghostBtn } from "../../components/shared/ui.js";
-import { isFinished, sameText, severityRank, statusList, timeOf } from "../../utils/breach.js";
+import { boardDeadlineMs, isFinished, sameText, severityRank, statusList, timeOf } from "../../utils/breach.js";
 import { markSeen } from "../../utils/newItems.js";
 
 const DEFAULT_FILTERS = { search: "", status: "All", severity: "All", sort: "newest" };
@@ -87,8 +87,9 @@ export default function BreachManagement() {
         const newest = (a, b) => timeOf(b.reportedAt) - timeOf(a.reportedAt);
         const order =
             filters.sort === "oldest" ? (a, b) => -newest(a, b)
-            : filters.sort === "severity" ? (a, b) => severityRank(b.severity) - severityRank(a.severity) || newest(a, b)
-            : newest;
+                : filters.sort === "deadline" ? (a, b) => boardDeadlineMs(a) - boardDeadlineMs(b) || newest(a, b)
+                    : filters.sort === "severity" ? (a, b) => severityRank(b.severity) - severityRank(a.severity) || newest(a, b)
+                        : newest;
         return filtered.sort(order);
     }, [incidents, filters, nameOf]);
 

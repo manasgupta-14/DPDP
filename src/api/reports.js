@@ -1,5 +1,5 @@
 import { BASE_URL, apiFetch } from "./client.js";
-import { clearToken, getToken } from "../auth/tokenStorage.js";
+import { clearSession, markSessionExpired } from "../auth/tokenStorage.js";
 import { asArray } from "../utils/breach.js";
 
 
@@ -85,11 +85,11 @@ export function kavachFileName(job, serverName, isPdf) {
 }
 
 export async function downloadReport(jobId, job = null) {
-    const token = getToken();
     let res;
     try {
         res = await fetch(`${BASE_URL}/api/Reports/download/${encodeURIComponent(jobId)}`, {
-            headers: { Authorization: token ? `Bearer ${token}` : "", Accept: "application/pdf, text/csv, application/json" },
+            credentials: "include",
+            headers: { Accept: "application/pdf, text/csv, application/json" },
         });
     } catch {
         return { ok: false, error: "Cannot reach the server. Make sure the backend is running and VITE_API_BASE_URL points to it." };
@@ -97,7 +97,8 @@ export async function downloadReport(jobId, job = null) {
 
     if (!res.ok) {
         if (res.status === 401) {
-            clearToken();
+            clearSession();
+            markSessionExpired();
             window.location.assign("/login?expired=1");
             return { ok: false, error: "Your session has expired. Please sign in again." };
         }
