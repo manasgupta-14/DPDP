@@ -1,5 +1,3 @@
-export const NOTICE_VERSION = "1.0";
-
 export const NOTICE_LOCALE = { en: "en-IN", hi: "hi-IN" };
 
 export const NOTICE_TEXT = {
@@ -48,14 +46,6 @@ export const NOTICE_TEXT = {
         version: (v) => `गोपनीयता सूचना v${v}`,
     },
 };
-
-// Temporary: consent records do not carry the notice text yet, so the admin
-// screens show this built-in notice (in the record's language) until the API provides it.
-export function noticeFor(record) {
-    const lang = String(record?.language || "").toLowerCase().startsWith("hi") ? "hi" : "en";
-    const text = NOTICE_TEXT[lang];
-    return { lang, text, version: NOTICE_VERSION, versionLabel: text.version(NOTICE_VERSION) };
-}
 
 export function languageLabel(code) {
     if (!code) return "";

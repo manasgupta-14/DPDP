@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { assignIncident, updateIncident } from "../../../api/breach.js";
 import { BASE_STATUSES, SEVERITIES, formatDate, isFinished, sameText, severityColor } from "../../../utils/breach.js";
 import Alert from "../../shared/Alert.jsx";
+import BoardClock from "./BoardClock.jsx";
 import { SeverityBadge, StatusBadge } from "../../shared/Badge.jsx";
 import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
 import { canNow } from "../../../auth/access.js";
@@ -155,6 +156,7 @@ export default function TriageDrawer({ incident, statuses, assigneeName, onClose
                                 <div><dt className="font-semibold">Discovered</dt><dd className="mt-0.5 text-ink">{formatDate(incident.discoveryDate)}</dd></div>
                                 <div><dt className="font-semibold">Reported</dt><dd className="mt-0.5 text-ink">{formatDate(incident.reportedAt)}</dd></div>
                             </dl>
+                            <div className="mt-3"><BoardClock incident={incident} block /></div>
                             {canNow(["Breaches.Manage"]) && <button type="button" onClick={onAssign} disabled={busy} className={`${ghostBtn} mt-4 w-full py-2 text-xs`}>
                                 {assigning ? "Assigning..." : "Assign this incident to me"}
                             </button>}

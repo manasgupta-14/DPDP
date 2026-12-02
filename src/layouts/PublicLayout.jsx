@@ -8,7 +8,7 @@ export default function PublicLayout() {
     const { pathname } = useLocation();
     return (
         <>
-            {pathname === "/" ? <Navbar /> : <LanguageSwitcher className="fixed right-4 top-4 z-50" />}
+            {pathname === "/" ? <Navbar /> : <LanguageSwitcher className="pg-lang-float" />}
             <Suspense fallback={<PageLoader />}>
                 <Outlet />
             </Suspense>

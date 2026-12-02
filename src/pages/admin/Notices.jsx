@@ -120,6 +120,10 @@ function EditorModal({ id, onClose, onChanged }) {
             setError("Add a title in at least one language.");
             return false;
         }
+        if (!templateId) {
+            setError("Select a template to save the notice.");
+            return false;
+        }
         setBusy("save");
         const res = await updateNotice(id, { templateId, purposes: picked, translations });
         setBusy("");
@@ -133,6 +137,11 @@ function EditorModal({ id, onClose, onChanged }) {
     };
 
     const publish = async () => {
+        const linked = new Set([...(template?.purposes || []), ...picked]);
+        if (linked.size === 0) {
+            setError("Select at least one purpose before publishing this notice.");
+            return;
+        }
         if (!(await save())) return;
         setBusy("publish");
         const res = await publishNotice(id);

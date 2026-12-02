@@ -9,6 +9,7 @@ import { installReveal } from "./utils/reveal.js";
 import { installScrollBorder } from "./utils/scrollBorder.js";
 import { installRipple } from "./utils/ripple.js";
 import "./styles/pro.css";
+import "./styles/responsive.css";
 import { preloadRoute } from "./utils/preloadRoute.js";
 import { initTranslator } from "./i18n/engine.js";
 
