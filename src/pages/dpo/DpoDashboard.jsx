@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAllDpia } from "../../api/dpia.js";
-import { getProfile, roleInfo } from "../../auth/authStore.js";
+import { getProfile, getSession, roleInfo } from "../../auth/authStore.js";
 import { C, ColumnChart, CountUp, Donut, HBars, Legend, fmtNum } from "../../components/charts/kit.jsx";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
@@ -49,8 +49,9 @@ export default function DpoDashboard() {
 
     const load = useCallback(async () => {
         const res = await getAllDpia();
-        setState(res.ok ? { loading: false, error: "", items: res.data } : { loading: false, error: res.error, items: [] });
-        setLoadedAt(new Date());
+        // A failed refresh keeps the numbers already on screen and only shows the error.
+        setState((s) => (res.ok ? { loading: false, error: "", items: res.data } : { loading: false, error: res.error, items: s.items }));
+        if (res.ok) setLoadedAt(new Date());
     }, []);
 
     useEffect(() => {
@@ -89,7 +90,9 @@ export default function DpoDashboard() {
     const m = useMemo(() => {
         const items = state.items;
         const by = (s) => items.filter((d) => displayStatus(d.status) === s);
-        const pending = by(STATUS.PENDING).sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt));
+        const meId = String(getSession()?.userId ?? "");
+        // The DPO cannot review a DPIA they prepared themselves, so it does not belong in their queue.
+        const pending = by(STATUS.PENDING).filter((d) => !meId || !d.createdByUserId || String(d.createdByUserId) !== meId).sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt));
         const now = Date.now();
         const months = [];
         for (let i = 5; i >= 0; i--) {
@@ -115,13 +118,14 @@ export default function DpoDashboard() {
         });
         const risk = RISKS.map((r) => ({ label: `${r} risk`, value: items.filter((d) => String(d.residualRisk).toLowerCase() === r.toLowerCase()).length }));
         const waitingDays = pending.map((d) => toTime(d.createdAt)).filter(Boolean).map((t) => Math.max(0, Math.floor((now - t) / DAY)));
-        const reviewDue = items.filter((d) => toTime(d.nextReviewDate) && toTime(d.nextReviewDate) - now < 30 * DAY);
+        const reviewDue = by(STATUS.APPROVED).filter((d) => toTime(d.nextReviewDate) && toTime(d.nextReviewDate) - now < 30 * DAY);
         return {
             total: items.length,
             pending,
             approved: by(STATUS.APPROVED).length,
             changes: by(STATUS.CHANGES).length,
             draft: by(STATUS.DRAFT).length,
+            waiting: by(STATUS.PENDING).length,
             months,
             risk,
             oldest: waitingDays.length ? Math.max(...waitingDays) : null,
@@ -150,7 +154,7 @@ export default function DpoDashboard() {
                         <UpdatedAgo at={loadedAt} />
                     </>
                 }
-                                actions={
+                actions={
                     <>
                         <button
                             type="button"
@@ -198,7 +202,7 @@ export default function DpoDashboard() {
                         <Kpi i={1} label="Waiting for review" value={m.pending.length} icon="clock" tone="warn" note={m.pending.length ? (m.oldest !== null ? `Oldest: ${m.oldest} day${m.oldest === 1 ? "" : "s"}` : "Waiting for review") : "Queue is clear"} />
                         <Kpi i={2} label="Approved" value={m.approved} icon="check" tone="ok" note="Processing can start" />
                         <Kpi i={3} label="Needs changes" value={m.changes} icon="refresh" tone="info" note="Sent back to the team" />
-                        <Kpi i={4} label="Due for re-review" value={m.reviewDue.length} icon="calendar" tone="bad" note={`${fmtNum(m.total)} DPIAs in total`} />
+                        <Kpi i={4} label="Due for re-review" value={m.reviewDue.length} icon="calendar" tone={m.reviewDue.length ? "bad" : "ok"} note={`${fmtNum(m.total)} DPIAs in total`} />
                     </section>
 
                     <div className="grid gap-4 lg:grid-cols-5">
@@ -210,13 +214,13 @@ export default function DpoDashboard() {
                                     name="DPIA reviews"
                                     parts={[
                                         { label: "Approved", value: m.approved, color: C.ok },
-                                        { label: "Waiting", value: m.pending.length, color: C.amber },
+                                        { label: "Waiting", value: m.waiting, color: C.amber },
                                         { label: "Needs changes", value: m.changes, color: C.brand },
                                     ]}
                                 >
                                     <div>
                                         <p className="kd-big text-[28px]">
-                                            <CountUp value={m.total} />
+                                            <CountUp value={m.approved + m.waiting + m.changes} />
                                         </p>
                                         <p className="text-[11px] text-muted">DPIAs</p>
                                     </div>
@@ -224,7 +228,7 @@ export default function DpoDashboard() {
                                 <div className="w-full flex-1 space-y-2">
                                     {[
                                         ["Approved", m.approved, C.ok],
-                                        ["Waiting", m.pending.length, C.amber],
+                                        ["Waiting", m.waiting, C.amber],
                                         ["Needs changes", m.changes, C.brand],
                                     ].map(([l, v, c]) => (
                                         <div key={l} className="flex items-center justify-between rounded-lg bg-soft px-3 py-2 text-sm">
