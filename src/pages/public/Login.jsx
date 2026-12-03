@@ -1,4 +1,4 @@
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components/public/Authui.jsx";
 import { inputClass } from "../../components/public/authStyles.js";
@@ -179,6 +179,12 @@ export default function Login() {
                         </div>
                     )}
 
+                    {location.state?.passwordReset && !formError && !sessionExpired && (
+                        <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-3.5 py-2.5 text-sm text-ok-ink">
+                            Your password has been reset. Sign in with your new password.
+                        </div>
+                    )}
+
                     {formError && (
                         <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">
                             {formError}
@@ -204,9 +210,9 @@ export default function Login() {
                     </Field>
 
                     <div className="flex items-center justify-end">
-                        <a href="/forgot-password" className="text-sm font-medium text-brand-ink hover:text-brand-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                        <Link to="/forgot-password" className="text-sm font-medium text-brand-ink hover:text-brand-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
                             Forgot password?
-                        </a>
+                        </Link>
                     </div>
 
                     <SubmitButton loading={loading}>{loading ? "Sending OTP" : "Continue"}</SubmitButton>

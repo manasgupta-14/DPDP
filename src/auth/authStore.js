@@ -1,5 +1,6 @@
 import { apiFetch } from "../api/client.js";
 import { clearSession, getSessionData, hasSession, purgeLegacyTokens, setSession } from "./tokenStorage.js";
+import { toSystemName } from "./permissionNames.js";
 
 export async function registerUser({ name, email, organisation, phone, password }) {
     const res = await apiFetch("/api/Auth/register-tenant", {
@@ -77,6 +78,32 @@ export async function verifyLoginOtp({ email, otp }) {
     return { ok: true };
 }
 
+// Forgot password is two steps too (POST /api/Auth/forgot-password, then POST /api/Auth/reset-password):
+// 1) forgot-password -> 200 { otpRequired: true, message } | 400 { message: "No account found with this email address." | "Account is disabled." | ... }
+// 2) reset-password  -> 200 { success: true, message }     | 400 { message: "Invalid or expired OTP." | ... }
+// The reset OTP is valid for 10 minutes and is separate from the login OTP.
+export async function requestPasswordResetOtp({ email }) {
+    const res = await apiFetch("/api/Auth/forgot-password", {
+        method: "POST",
+        auth: false,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        body: { email: email.trim().toLowerCase() },
+    });
+    if (!res.ok) return { ok: false, error: apiMessage(res.data) || res.error };
+    return { ok: true, message: apiMessage(res.data) || "Password reset OTP sent to your email address. Valid for 10 minutes." };
+}
+
+export async function resetPassword({ email, otp, newPassword, confirmPassword }) {
+    const res = await apiFetch("/api/Auth/reset-password", {
+        method: "POST",
+        auth: false,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        body: { email: email.trim().toLowerCase(), otp: String(otp).trim(), newPassword, confirmPassword },
+    });
+    if (!res.ok) return { ok: false, error: apiMessage(res.data) || res.error };
+    return { ok: true, message: apiMessage(res.data) || "Password reset successful. You can now log in with your new password." };
+}
+
 // Called once when the app opens (and again after login): GET /api/Auth/me reads the cookie on the server
 // and tells us who is signed in. 401 means "not signed in" - that is normal, not an error.
 export async function restoreSession() {
@@ -86,7 +113,29 @@ export async function restoreSession() {
         clearSession();
         return null;
     }
-    return setSession(res.data?.raw ?? res.data);
+    const me = res.data?.raw ?? res.data;
+    const session = setSession(me);
+    if (!session || session.userType === "DataPrincipal" || session.permissions.length > 0) return session;
+    // /api/Auth/me carries no permissions, so the menu would hide every page that needs one.
+    // Ask for them here, before the app opens, so the menu is complete on the first paint.
+    const permissions = await loadMyPermissions();
+    return permissions.length > 0 ? setSession({ ...me, permissions }) : session;
+}
+
+async function loadMyPermissions() {
+    const res = await apiFetch("/api/Roles/my-permissions/grouped", { auth: false, timeoutMs: 10000 });
+    if (!res.ok) return [];
+    const modules = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.$values) ? res.data.$values : [];
+    const names = new Set();
+    for (const m of modules) {
+        const moduleName = m?.moduleName ?? m?.ModuleName;
+        const actions = m?.actions ?? m?.Actions;
+        for (const a of Array.isArray(actions) ? actions : actions?.$values ?? []) {
+            const name = toSystemName(moduleName, a?.actionName ?? a?.ActionName);
+            if (name) names.add(name);
+        }
+    }
+    return [...names];
 }
 
 export function getSession() {
