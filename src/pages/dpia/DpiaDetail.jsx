@@ -50,8 +50,7 @@ function Meta({ label, children }) {
     );
 }
 
-export default function DpiaDetail() {
-    const { id } = useParams();
+function DpiaDetailInner({ id }) {
     const base = useDpiaBase();
     const { can } = usePermissions();
     const me = getSession();
@@ -101,7 +100,7 @@ export default function DpiaDetail() {
     const isPending = status === STATUS.PENDING;
     const isMaker = !!me?.userId && String(record.createdByUserId) === String(me.userId);
     const canReview = isPending && can(PERM.approve);
-    const canRevise = status === STATUS.CHANGES && can(PERM.create);
+    const canRevise = status === STATUS.CHANGES && can(PERM.create) && !base.startsWith("/dpo");
     const compact = !decoded.structured && String(decoded.text || "").length < 700;
 
     const choose = (action) => {
@@ -237,4 +236,9 @@ export default function DpiaDetail() {
             )}
         </div>
     );
+}
+
+export default function DpiaDetail() {
+    const { id } = useParams();
+    return <DpiaDetailInner key={id} id={id} />;
 }

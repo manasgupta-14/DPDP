@@ -6,7 +6,7 @@ import { ADMIN_REGISTER_ENABLED } from "../auth/authStore.js";
 import adminRoutes from "./AdminRoutes.jsx";
 import dpoRoutes from "./DpoRoutes.jsx";
 import userRoutes from "./UserRoutes.jsx";
-import { Home, Login, PublicLayout, Register } from "./lazyPages.js";
+import { ForgotPassword, Home, Login, PublicLayout, Register } from "./lazyPages.js";
 
 export default function AppRoutes() {
     const { pathname } = useLocation();
@@ -20,6 +20,7 @@ export default function AppRoutes() {
             <Route element={<PublicLayout />}>
                 <Route path="/" element={<Home />} />
                 <Route path="/login" element={<Login />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/register" element={<Navigate to="/login" replace />} />
                 {ADMIN_REGISTER_ENABLED && <Route path="/admin/register" element={<Register />} />}
             </Route>

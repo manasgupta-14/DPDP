@@ -1,5 +1,5 @@
 import { apiFetch } from "./client.js";
-import { getToken, sessionFromToken } from "../auth/tokenStorage.js";
+import { getSession } from "../auth/authStore.js";
 
 const BASE = "/api/v1/RulesAndActs";
 
@@ -53,7 +53,7 @@ export function normalizeRule(r) {
     };
 }
 
-const myOrgId = () => sessionFromToken(getToken() || "")?.organizationId || null;
+const myOrgId = () => getSession()?.organizationId || null;
 
 export async function getRules() {
     const orgId = myOrgId();

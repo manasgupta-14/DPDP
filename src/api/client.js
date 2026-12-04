@@ -1,4 +1,4 @@
-import { clearToken, getToken } from "../auth/tokenStorage.js";
+import { clearSession, hasSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
 import { permissionMessage } from "./permissionMap.js";
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
@@ -51,21 +51,20 @@ function extractError(data, status, method, path) {
     return "Something went wrong. Please try again.";
 }
 
-export async function apiFetch(path, { method = "GET", body, auth = true, token } = {}) {
+export async function apiFetch(path, { method = "GET", body, auth = true, timeoutMs = TIMEOUT_MS } = {}) {
     const headers = { Accept: "application/json" };
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
     if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
-    const jwt = auth ? token ?? getToken() : null;
-    if (jwt) headers.Authorization = `Bearer ${jwt}`;
-
+    // No Authorization header any more: the session is an HttpOnly cookie that the browser attaches by itself.
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
         const res = await fetch(`${BASE_URL}${path}`, {
             method,
             headers,
+            credentials: "include",
             body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
             signal: controller.signal,
         });
@@ -86,9 +85,12 @@ export async function apiFetch(path, { method = "GET", body, auth = true, token 
 
         if (res.ok) return { ok: true, status: res.status, data, error: null };
 
-        if (res.status === 401 && jwt) {
-            clearToken();
+        if (res.status === 401 && auth && hasSession()) {
+            clearSession();
+            markSessionExpired();
             if (!window.location.pathname.startsWith("/login")) {
+                const { pathname, search, hash } = window.location;
+                if (/^\/(dashboard|dpo|user)(\/|$)/.test(pathname)) rememberReturnTo(`${pathname}${search}${hash}`);
                 window.location.assign("/login?expired=1");
             }
         }
