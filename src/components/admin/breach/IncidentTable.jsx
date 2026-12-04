@@ -1,6 +1,7 @@
-import { SEVERITIES, formatDate, severityColor, timeAgo, timeOf } from "../../../utils/breach.js";
+import { SEVERITIES, boardWindow, formatDate, severityColor, timeAgo, timeOf } from "../../../utils/breach.js";
 import { SeverityBadge, StatusBadge } from "../../shared/Badge.jsx";
 import NewTag from "../../shared/NewTag.jsx";
+import BoardClock from "./BoardClock.jsx";
 import { useNewItems } from "../../../utils/newItems.js";
 import { field, ghostBtn, panel } from "../../shared/ui.js";
 
@@ -62,6 +63,7 @@ export default function IncidentTable({ rows, total, filters, onFilters, onOpen,
                         <option value="newest">Newest first</option>
                         <option value="oldest">Oldest first</option>
                         <option value="severity">Highest severity first</option>
+                        <option value="deadline">Board deadline (most urgent first)</option>
                     </select>
                 </label>
                 <button type="button" onClick={() => onFilters({ search: "", status: "All", severity: "All", sort: "newest" })} disabled={!dirty} className={`${ghostBtn} py-2`}>
@@ -79,11 +81,12 @@ export default function IncidentTable({ rows, total, filters, onFilters, onOpen,
                     {rows.map((x, i) => {
                         const reporter = nameOf(x.reportedBy, x.reportedById, "Reporter not recorded");
                         const discoveredEarlier = Math.abs(timeOf(x.discoveryDate) - timeOf(x.reportedAt)) > 5 * 60000;
+                        const overdue = boardWindow(x)?.overdue;
                         return (
                             <li
                                 key={x.id ?? i}
                                 onClick={() => onOpen(x)}
-                                className="group relative grid cursor-pointer grid-cols-1 items-center gap-3 py-4 pl-7 pr-5 transition hover:bg-soft sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_max-content_9rem_6.5rem] lg:gap-x-5"
+                                className={`${overdue ? "bg-bad/5 " : ""}group relative grid cursor-pointer grid-cols-1 items-center gap-3 py-4 pl-7 pr-5 transition hover:bg-soft sm:grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_max-content_9rem_6.5rem] lg:gap-x-5`}
                             >
                                 <span
                                     aria-hidden
@@ -107,6 +110,7 @@ export default function IncidentTable({ rows, total, filters, onFilters, onOpen,
                                 <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end lg:justify-start">
                                     <SeverityPill severity={x.severity} />
                                     <StatusBadge status={x.status} />
+                                    <BoardClock incident={x} />
                                 </div>
 
                                 <div className="min-w-0 lg:w-36">

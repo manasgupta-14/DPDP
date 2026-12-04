@@ -98,6 +98,7 @@ export default function AdminProfile() {
                         <Row icon="mail" label="Email" value={profile.email} />
                         <Row icon="key" label="Role" value={roles || info.label} copy={false} />
                         <Row icon="adduser" label="User ID" value={profile.userId} mono />
+                        <Row icon="building" label="Organisation" value={profile.organizationName} copy={false} />
                         <Row icon="building" label="Organisation ID" value={profile.organizationId} mono />
                     </div>
                 </section>

@@ -124,3 +124,35 @@ export function timeAgo(value) {
 }
 
 export const isUnassigned = (incident) => !incident.assignedTo && !incident.assignedToId;
+
+// DPDP Rules: the Board must be told within 72 hours of becoming aware of a breach.
+// The backend does not always store a discovery date (for example when a grievance is escalated),
+// so the clock starts from the discovery date when there is one, and otherwise from the time it was reported.
+export const BOARD_WINDOW_HOURS = 72;
+
+export function boardWindow(incident, nowMs = Date.now()) {
+    if (!incident || isFinished(incident.status)) return null;
+    const discovered = toDate(incident.discoveryDate);
+    const start = discovered || toDate(incident.reportedAt);
+    if (!start) return null;
+    const deadline = start.getTime() + BOARD_WINDOW_HOURS * 3600000;
+    const msLeft = deadline - nowMs;
+    const abs = Math.abs(msLeft);
+    const hours = Math.floor(abs / 3600000);
+    const minutes = Math.floor((abs % 3600000) / 60000);
+    const span = hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours}h ${minutes}m`;
+    return {
+        deadline: new Date(deadline),
+        overdue: msLeft < 0,
+        urgent: msLeft >= 0 && msLeft < 12 * 3600000,
+        label: msLeft < 0 ? `Board notice overdue by ${span}` : `${span} left to notify the Board`,
+        fromReport: !discovered,
+        pct: Math.min(100, Math.max(0, ((nowMs - start.getTime()) / (BOARD_WINDOW_HOURS * 3600000)) * 100)),
+    };
+}
+
+// Deadline as a number so incidents can be sorted by urgency. Finished or undated incidents go last.
+export function boardDeadlineMs(incident) {
+    const w = boardWindow(incident);
+    return w ? w.deadline.getTime() : Number.MAX_SAFE_INTEGER;
+}

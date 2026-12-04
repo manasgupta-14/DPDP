@@ -42,7 +42,7 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
     };
     const checkPhone = () => {
         if (!form.phone) return;
-        const error = phoneSubmitError(form.phone);
+        const error = phoneSubmitError(form.phone, { required: false });
         setErrors((current) => ({ ...current, phone: error || undefined }));
     };
 
@@ -63,7 +63,7 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
         const next = {};
         if (form.name.trim().length < 2) next.name = "Enter the full name.";
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Enter a valid email address.";
-        const phoneError = phoneSubmitError(form.phone);
+        const phoneError = phoneSubmitError(form.phone, { required: false });
         if (phoneError) next.phone = phoneError;
         if (!roleId) next.roleId = "Select a role for this user.";
         if (users.some((u) => u.id !== user.id && sameText(u.email, form.email))) next.email = "This email is already used by another user.";

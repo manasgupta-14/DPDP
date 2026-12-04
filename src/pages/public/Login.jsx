@@ -1,8 +1,9 @@
-import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components/public/Authui.jsx";
 import { inputClass } from "../../components/public/authStyles.js";
 import { getSession, homePath, isAuthenticated, requestLoginOtp, verifyLoginOtp } from "../../auth/authStore.js";
+import { clearSessionExpired, takeReturnTo } from "../../auth/tokenStorage.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_LENGTH = 6;
@@ -13,7 +14,7 @@ export default function Login() {
     const location = useLocation();
     const [params] = useSearchParams();
     const sessionExpired = params.get("expired") === "1";
-    const [form, setForm] = useState({ email: "", password: "", remember: false });
+    const [form, setForm] = useState({ email: "", password: "" });
     const [errors, setErrors] = useState({});
     const [formError, setFormError] = useState("");
     const [loading, setLoading] = useState(false);
@@ -24,6 +25,11 @@ export default function Login() {
     const [info, setInfo] = useState("");
     const [cooldown, setCooldown] = useState(0);
     const otpRef = useRef(null);
+
+    // The banner is already showing, so the "expired" memory is no longer needed.
+    useEffect(() => {
+        if (sessionExpired) clearSessionExpired();
+    }, [sessionExpired]);
 
     useEffect(() => {
         if (cooldown <= 0) return undefined;
@@ -53,7 +59,9 @@ export default function Login() {
 
     const goHome = () => {
         const fallback = homePath(getSession());
-        const from = location.state?.from;
+        const requested = location.state?.from || takeReturnTo();
+        // Only same-site paths ("/x", never "//host") are allowed, so the redirect cannot leave the app.
+        const from = typeof requested === "string" && requested.startsWith("/") && !requested.startsWith("//") ? requested : null;
         const allowedFrom = from && (from.startsWith(fallback) || !/^\/(dashboard|dpo|user)(\/|$)/.test(from));
         const target = allowedFrom ? from : fallback;
         navigate(target, { replace: true, state: { justLoggedIn: true } });
@@ -85,7 +93,7 @@ export default function Login() {
             return;
         }
         setLoading(true);
-        const result = await verifyLoginOtp({ email: form.email, otp, remember: form.remember });
+        const result = await verifyLoginOtp({ email: form.email, otp });
         if (!result.ok) {
             setLoading(false);
             setOtpError(result.error);
@@ -164,54 +172,51 @@ export default function Login() {
                     </div>
                 </form>
             ) : (
-            <form onSubmit={onSubmit} noValidate className="space-y-5">
-                {sessionExpired && !formError && (
-                    <div role="status" className="rounded-lg border border-warn/30 bg-warn/5 px-3.5 py-2.5 text-sm text-warn-ink">
-                        Your session has expired. Please sign in again.
-                    </div>
-                )}
+                <form onSubmit={onSubmit} noValidate className="space-y-5">
+                    {sessionExpired && !formError && (
+                        <div role="status" className="rounded-lg border border-warn/30 bg-warn/5 px-3.5 py-2.5 text-sm text-warn-ink">
+                            Your session has expired. Please sign in again.
+                        </div>
+                    )}
 
-                {formError && (
-                    <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">
-                        {formError}
-                    </div>
-                )}
+                    {location.state?.passwordReset && !formError && !sessionExpired && (
+                        <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-3.5 py-2.5 text-sm text-ok-ink">
+                            Your password has been reset. Sign in with your new password.
+                        </div>
+                    )}
 
-                <Field id="email" label="Work email" error={errors.email}>
-                    <input
-                        id="email"
-                        type="email"
-                        value={form.email}
-                        onChange={set("email")}
-                        placeholder="name@company.com"
-                        autoComplete="email"
-                        aria-invalid={!!errors.email}
-                        aria-describedby={errors.email ? "email-error" : undefined}
-                        className={inputClass(errors.email)}
-                    />
-                </Field>
+                    {formError && (
+                        <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">
+                            {formError}
+                        </div>
+                    )}
 
-                <Field id="password" label="Password" error={errors.password}>
-                    <PasswordInput id="password" value={form.password} onChange={set("password")} error={errors.password} placeholder="Enter your password" autoComplete="current-password" />
-                </Field>
-
-                <div className="flex items-center justify-between">
-                    <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+                    <Field id="email" label="Work email" error={errors.email}>
                         <input
-                            type="checkbox"
-                            checked={form.remember}
-                            onChange={set("remember")}
-                            className="h-4 w-4 rounded border-line-strong accent-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                            id="email"
+                            type="email"
+                            value={form.email}
+                            onChange={set("email")}
+                            placeholder="name@company.com"
+                            autoComplete="email"
+                            aria-invalid={!!errors.email}
+                            aria-describedby={errors.email ? "email-error" : undefined}
+                            className={inputClass(errors.email)}
                         />
-                        Keep me signed in
-                    </label>
-                    <a href="/forgot-password" className="text-sm font-medium text-brand-ink hover:text-brand-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
-                        Forgot password?
-                    </a>
-                </div>
+                    </Field>
 
-                <SubmitButton loading={loading}>{loading ? "Sending OTP" : "Continue"}</SubmitButton>
-            </form>
+                    <Field id="password" label="Password" error={errors.password}>
+                        <PasswordInput id="password" value={form.password} onChange={set("password")} error={errors.password} placeholder="Enter your password" autoComplete="current-password" />
+                    </Field>
+
+                    <div className="flex items-center justify-end">
+                        <Link to="/forgot-password" className="text-sm font-medium text-brand-ink hover:text-brand-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+                            Forgot password?
+                        </Link>
+                    </div>
+
+                    <SubmitButton loading={loading}>{loading ? "Sending OTP" : "Continue"}</SubmitButton>
+                </form>
             )}
         </AuthLayout>
     );

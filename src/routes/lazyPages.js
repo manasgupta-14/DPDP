@@ -36,6 +36,7 @@ export const PublicLayout = lazy(() => import("../layouts/PublicLayout.jsx"));
 export const Home = lazy(() => import("../pages/public/Home.jsx"));
 export const Login = lazy(() => import("../pages/public/Login.jsx"));
 export const Register = lazy(() => import("../pages/public/Register.jsx"));
+export const ForgotPassword = lazy(() => import("../pages/public/ForgotPassword.jsx"));
 export const GrievanceList = lazy(() => import("../pages/grievance/GrievanceList.jsx"));
 export const GrievanceDetail = lazy(() => import("../pages/grievance/GrievanceDetail.jsx"));
 export const PrivacyRequestDetail = lazy(() => import("../pages/admin/PrivacyRequestDetail.jsx"));export const Reports = lazy(() => import("../pages/admin/Reports.jsx"));

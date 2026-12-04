@@ -184,9 +184,9 @@ export function buildExecutive(data, now = new Date()) {
     }
     if (severity) {
         const penalty = severity.critical * 30 + severity.high * 18 + severity.medium * 10 + severity.low * 5 + severity.unset * 8;
-        sec.security = { score: clampScore(100 - penalty), detail: `${severity.open} open incident${severity.open === 1 ? "" : "s"}`, gap: severity.open ? `${plural(severity.open, "incident")} ${severity.open === 1 ? "is" : "are"} still open${severity.critical ? `, ${severity.critical} critical` : ""}.` : null };
+        sec.security = incidents && incidents.length === 0 ? { score: null, detail: "No incidents yet" } : { score: clampScore(100 - penalty), detail: `${severity.open} open incident${severity.open === 1 ? "" : "s"}`, gap: severity.open ? `${plural(severity.open, "incident")} ${severity.open === 1 ? "is" : "are"} still open${severity.critical ? `, ${severity.critical} critical` : ""}.` : null };
         const triaged = incidents.filter((i) => i.severity && !sameText(i.status, "open")).length;
-        sec.breachNotice = incidents.length === 0 ? { score: 100, detail: "No incidents" } : { score: clampScore(pct(triaged, incidents.length)), detail: `${triaged}/${incidents.length} triaged`, gap: triaged < incidents.length ? `${plural(incidents.length - triaged, "incident")} not yet triaged (no severity or status).` : null };
+        sec.breachNotice = incidents.length === 0 ? { score: null, detail: "No incidents yet" } : { score: clampScore(pct(triaged, incidents.length)), detail: `${triaged}/${incidents.length} triaged`, gap: triaged < incidents.length ? `${plural(incidents.length - triaged, "incident")} not yet triaged (no severity or status).` : null };
     }
     if (retention) {
         sec.retention = { score: clampScore(100 - retention.overdue * 10), detail: retention.overdue ? `${retention.overdue} overdue` : `${retention.activePolicies} active policies`, gap: retention.overdue ? `${plural(retention.overdue, "record")} ${retention.overdue === 1 ? "has" : "have"} passed their retention date.` : retention.activePolicies === 0 ? "No retention policy is active." : null };
@@ -196,11 +196,11 @@ export function buildExecutive(data, now = new Date()) {
         sec.retention = { score: clampScore(pct(withRet, inv.total)), detail: `${withRet}/${inv.total} with retention`, gap: withRet < inv.total ? `${plural(inv.total - withRet, "data point")} ${inv.total - withRet === 1 ? "has" : "have"} no retention period.` : null };
     }
     if (reqStats) {
-        sec.rights = reqStats.open === 0 ? { score: 100, detail: "No open requests" } : { score: clampScore(pct(reqStats.onTrack, reqStats.open)), detail: `${reqStats.onTrack}/${reqStats.open} on time`, gap: reqStats.overdue ? `${plural(reqStats.overdue, "rights request")} ${reqStats.overdue === 1 ? "is" : "are"} past the 30-day deadline.` : null };
+        sec.rights = reqStats.total === 0 ? { score: null, detail: "No requests yet" } : reqStats.open === 0 ? { score: 100, detail: "No open requests" } : { score: clampScore(pct(reqStats.onTrack, reqStats.open)), detail: `${reqStats.onTrack}/${reqStats.open} on time`, gap: reqStats.overdue ? `${plural(reqStats.overdue, "rights request")} ${reqStats.overdue === 1 ? "is" : "are"} past the 30-day deadline.` : null };
     }
     if (grievances) {
         const resolved = grievances.filter((g) => /resolved|closed/i.test(g.status)).length;
-        sec.grievance = grievances.length === 0 ? { score: 100, detail: "No grievances" } : { score: clampScore(pct(resolved, grievances.length)), detail: `${resolved}/${grievances.length} resolved`, gap: resolved < grievances.length ? `${plural(grievances.length - resolved, "grievance")} still open.` : null };
+        sec.grievance = grievances.length === 0 ? { score: null, detail: "No grievances yet" } : { score: clampScore(pct(resolved, grievances.length)), detail: `${resolved}/${grievances.length} resolved`, gap: resolved < grievances.length ? `${plural(grievances.length - resolved, "grievance")} still open.` : null };
     }
     if (dpias) {
         const approved = dpias.filter((d) => displayStatus(d.status) === DPIA_STATUS.APPROVED).length;
@@ -219,7 +219,8 @@ export function buildExecutive(data, now = new Date()) {
     const watch = known.filter((x) => x.score >= 60 && x.score < 80);
     const exposure = atRisk.reduce((t, x) => t + x.max, 0);
     const derived = avg(known.map((x) => x.score));
-    const score = s?.score ?? (generic?.score?.value ?? derived);
+    // Always worked out from the DPDP areas shown on the card, so the score never contradicts them. No data -> no score.
+    const score = known.length ? derived : null;
 
     const bySec = Object.fromEntries(sections.map((x) => [x.key, x]));
     const mod = (key, title, icon, keys, codes, max, to, recs, extra = []) => {
@@ -315,10 +316,10 @@ export function buildExecutive(data, now = new Date()) {
     }
     const health = [
         { key: "consent", label: "Consent active", value: consent ? consent.rate : camp && camp.accepted + camp.rejected ? pct(camp.accepted, camp.accepted + camp.rejected) : null, to: "/dashboard/consent" },
-        { key: "rights", label: "Requests on time", value: reqStats ? (reqStats.open ? pct(reqStats.onTrack, reqStats.open) : 100) : null, to: "/dashboard/rights-requests" },
+        { key: "rights", label: "Requests on time", value: reqStats ? (reqStats.open ? pct(reqStats.onTrack, reqStats.open) : reqStats.total ? 100 : null) : null, to: "/dashboard/rights-requests" },
         { key: "inventory", label: "Inventory documented", value: inv && inv.total ? inv.coverage : null, to: "/dashboard/inventory" },
-        { key: "breach", label: "Breaches triaged", value: incidents ? (incidents.length ? pct(incidents.filter((i) => i.severity && !sameText(i.status, "open")).length, incidents.length) : 100) : null, to: "/dashboard/breach" },
-        { key: "grievance", label: "Grievances resolved", value: grievanceMix ? (grievanceMix.total ? pct(grievanceMix.resolved, grievanceMix.total) : 100) : null, to: "/dashboard/grievances" },
+        { key: "breach", label: "Breaches triaged", value: incidents ? (incidents.length ? pct(incidents.filter((i) => i.severity && !sameText(i.status, "open")).length, incidents.length) : null) : null, to: "/dashboard/breach" },
+        { key: "grievance", label: "Grievances resolved", value: grievanceMix ? (grievanceMix.total ? pct(grievanceMix.resolved, grievanceMix.total) : null) : null, to: "/dashboard/grievances" },
         { key: "dpia", label: "DPIAs approved", value: dpiaMix && dpiaMix.total ? pct(dpiaMix.approved, dpiaMix.total) : null, to: "/dashboard/dpia" },
     ].map((h) => ({ ...h, band: band(h.value === null ? null : Math.round(h.value)) }));
 

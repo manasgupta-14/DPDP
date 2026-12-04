@@ -7,7 +7,7 @@ import Modal from "../../components/shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { formatDate } from "../../utils/breach.js";
 import { canNow, isOrgWideNow } from "../../auth/access.js";
-import { claimsFromToken, getToken } from "../../auth/tokenStorage.js";
+import { getSession } from "../../auth/authStore.js";
 import { getOrgHierarchy } from "../../api/orgUnit.js";
 import { flatten, kindTone } from "../../utils/orgUnit.js";
 import BranchHint from "../../components/shared/BranchHint.jsx";
@@ -16,7 +16,7 @@ import { markSeen, useNewItems } from "../../utils/newItems.js";
 import { toDate, toTime } from "../../utils/audit.js";
 import { formatWhen } from "../../utils/bulkImport.js";
 import { cleanPhoneInput, phoneSubmitError } from "../../utils/phone.js";
-import { allowedClassValues, classDobError, classDobHint, classForDob } from "../../utils/dataPrincipals.js";
+import { GUARDIAN_CLASSES, allowedClassValues, classDobError, classDobHint, classForDob } from "../../utils/dataPrincipals.js";
 
 const PAGE_SIZE = 10;
 const CLASSES = [
@@ -214,12 +214,11 @@ function View360({ principal, onClose }) {
     );
 }
 
-// The backend puts every new customer into the signed-in person's own org unit (taken from the login token),
+// The backend puts every new customer into the signed-in person's own org unit (taken from the signed-in session),
 // so this shows which unit that is. Nothing here is sent to the server.
 function useMyUnit() {
     const [unitId] = useState(() => {
-        const claims = claimsFromToken(getToken() || "");
-        const raw = String(claims.OrgUnitId ?? claims.orgUnitId ?? "").trim();
+        const raw = String(getSession()?.orgUnitId ?? "").trim();
         return !raw || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(raw) ? "" : raw;
     });
     const [unit, setUnit] = useState(null);
@@ -279,8 +278,7 @@ function AddForm({ onClose, onAdded, editing = null }) {
     const [units, setUnits] = useState([]);
     const [unitsLoading, setUnitsLoading] = useState(isEdit);
     const [orgUnitId, setOrgUnitId] = useState(editing?.orgUnitId || "");
-    const claims = useMemo(() => claimsFromToken(getToken() || ""), []);
-    const organizationId = String(claims.OrganizationId ?? claims.organizationId ?? "");
+    const organizationId = String(getSession()?.organizationId ?? "");
     useEffect(() => {
         if (!isEdit) return;
         let active = true;
@@ -396,7 +394,7 @@ function AddForm({ onClose, onAdded, editing = null }) {
                         <select value={form.class} onChange={set("class")} disabled={busy} className={field} aria-invalid={!!errors.class}>
                             {classOptions.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                         </select>
-                        <span className={`mt-1 block text-xs ${errors.class ? "text-bad-ink" : "text-muted"}`}>{errors.class || (isEdit && !form.dateOfBirth ? "" : classDobHint(form.dateOfBirth))}</span>
+                        <span className={`mt-1 block text-xs ${errors.class ? "text-bad-ink" : "text-muted"}`}>{errors.class || [isEdit && !form.dateOfBirth ? "" : classDobHint(form.dateOfBirth), GUARDIAN_CLASSES.includes(form.class) ? "Guardian consent will be required (DPDP rule)." : ""].filter(Boolean).join(" ")}</span>
                     </label>
                     {!isEdit && input("password", "Password", { type: "password", autoComplete: "new-password", placeholder: "At least 8 characters" })}
                     {!isEdit && input("confirm", "Confirm password", { type: "password", autoComplete: "new-password" })}
@@ -535,92 +533,92 @@ export default function DataPrincipals() {
                     </div>
                 ) : (
                     <>
-                    <ul className="divide-y divide-line md:hidden" aria-label="Data principals">
-                        {state.rows.map((r) => {
-                            const added = dateParts(r.createdAt);
-                            return (
-                                <li key={r.id} className="space-y-3 px-4 py-4">
-                                    <div className="flex items-start gap-3">
-                                        <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink ring-1 ring-brand/20">{initials(r.name)}</span>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate font-semibold text-ink">{r.name || "-"}</p>
-                                            <p className="font-mono text-[11px] text-muted">{r.referenceId}</p>
+                        <ul className="divide-y divide-line md:hidden" aria-label="Data principals">
+                            {state.rows.map((r) => {
+                                const added = dateParts(r.createdAt);
+                                return (
+                                    <li key={r.id} className="space-y-3 px-4 py-4">
+                                        <div className="flex items-start gap-3">
+                                            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink ring-1 ring-brand/20">{initials(r.name)}</span>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate font-semibold text-ink">{r.name || "-"}</p>
+                                                <p className="font-mono text-[11px] text-muted">{r.referenceId}</p>
+                                            </div>
+                                            <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                                                <Pill tone={CLASS_TONE[String(r.class).toLowerCase()] || "slate"}>{classLabel(r.class)}</Pill>
+                                                {r.guardian && <Pill tone="amber">Guardian</Pill>}
+                                            </div>
                                         </div>
-                                        <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                                            <Pill tone={CLASS_TONE[String(r.class).toLowerCase()] || "slate"}>{classLabel(r.class)}</Pill>
-                                            {r.guardian && <Pill tone="amber">Guardian</Pill>}
+                                        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                            <div className="min-w-0"><dt className="text-muted">Mobile</dt><dd className="truncate font-mono text-ink">{r.mobile || "-"}</dd></div>
+                                            <div className="min-w-0"><dt className="text-muted">Email</dt><dd className="truncate font-mono text-ink" title={r.email || undefined}>{r.email || "No email"}</dd></div>
+                                            <div><dt className="text-muted">Language</dt><dd className="text-ink">{LOCALES[r.locale] || r.locale || "-"}</dd></div>
+                                            <div><dt className="text-muted">Added</dt><dd className="text-ink">{added ? `${added.date}, ${added.time}` : "-"}</dd></div>
+                                        </dl>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <button type="button" onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">
+                                                <Icon name="eye" className="h-3.5 w-3.5" />360° view
+                                            </button>
+                                            {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setEditing(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">Edit</button>}
+                                            {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setDeleting(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-bad-ink transition hover:bg-bad-soft focus:outline-none focus-visible:ring-3 focus-visible:ring-bad/40">Anonymise</button>}
                                         </div>
-                                    </div>
-                                    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                                        <div className="min-w-0"><dt className="text-muted">Mobile</dt><dd className="truncate font-mono text-ink">{r.mobile || "-"}</dd></div>
-                                        <div className="min-w-0"><dt className="text-muted">Email</dt><dd className="truncate font-mono text-ink" title={r.email || undefined}>{r.email || "No email"}</dd></div>
-                                        <div><dt className="text-muted">Language</dt><dd className="text-ink">{LOCALES[r.locale] || r.locale || "-"}</dd></div>
-                                        <div><dt className="text-muted">Added</dt><dd className="text-ink">{added ? `${added.date}, ${added.time}` : "-"}</dd></div>
-                                    </dl>
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        <button type="button" onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">
-                                            <Icon name="eye" className="h-3.5 w-3.5" />360° view
-                                        </button>
-                                        {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setEditing(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">Edit</button>}
-                                        {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setDeleting(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-bad-ink transition hover:bg-bad-soft focus:outline-none focus-visible:ring-3 focus-visible:ring-bad/40">Anonymise</button>}
-                                    </div>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                    <div className="hidden overflow-x-auto md:block">
-                        <table className="w-full min-w-[860px]">
-                            <thead className="bg-soft">
-                                <tr><th className={`${th} pl-5`}>Principal</th><th className={th}>Contact</th><th className={th}>Class</th><th className={th}>Language</th><th className={th}>Added</th><th className={`${th} pr-5 text-right`}>Actions</th></tr>
-                            </thead>
-                            <tbody className="divide-y divide-line">
-                                {state.rows.map((r) => {
-                                    const added = dateParts(r.createdAt);
-                                    return (
-                                        <tr key={r.id} className="transition-colors hover:bg-soft">
-                                            <td className={`${td} pl-5`}>
-                                                <div className="flex items-center gap-3">
-                                                    <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink ring-1 ring-brand/20">{initials(r.name)}</span>
-                                                    <div className="min-w-0">
-                                                        <p className="truncate font-semibold text-ink">{r.name || "-"}</p>
-                                                        <p className="whitespace-nowrap font-mono text-[11px] text-muted">{r.referenceId}</p>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                        <div className="hidden overflow-x-auto md:block">
+                            <table className="w-full min-w-[860px]">
+                                <thead className="bg-soft">
+                                    <tr><th className={`${th} pl-5`}>Principal</th><th className={th}>Contact</th><th className={th}>Class</th><th className={th}>Language</th><th className={th}>Added</th><th className={`${th} pr-5 text-right`}>Actions</th></tr>
+                                </thead>
+                                <tbody className="divide-y divide-line">
+                                    {state.rows.map((r) => {
+                                        const added = dateParts(r.createdAt);
+                                        return (
+                                            <tr key={r.id} className="transition-colors hover:bg-soft">
+                                                <td className={`${td} pl-5`}>
+                                                    <div className="flex items-center gap-3">
+                                                        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-bold text-brand-ink ring-1 ring-brand/20">{initials(r.name)}</span>
+                                                        <div className="min-w-0">
+                                                            <p className="truncate font-semibold text-ink">{r.name || "-"}</p>
+                                                            <p className="whitespace-nowrap font-mono text-[11px] text-muted">{r.referenceId}</p>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            </td>
-                                            <td className={td}>
-                                                <p className="whitespace-nowrap font-mono text-xs text-ink">{r.mobile || "-"}</p>
-                                                <p className="mt-0.5 max-w-[220px] truncate font-mono text-[11px] text-muted" title={r.email || undefined}>{r.email || "No email"}</p>
-                                            </td>
-                                            <td className={td}>
-                                                <div className="flex flex-wrap items-center gap-1.5">
-                                                    <Pill tone={CLASS_TONE[String(r.class).toLowerCase()] || "slate"}>{classLabel(r.class)}</Pill>
-                                                    {r.guardian && <Pill tone="amber">Guardian</Pill>}
-                                                </div>
-                                            </td>
-                                            <td className={`${td} whitespace-nowrap`}>{LOCALES[r.locale] || r.locale || "-"}</td>
-                                            <td className={`${td} whitespace-nowrap`}>
-                                                {added ? (
-                                                    <>
-                                                        <p className="font-medium text-ink">{added.date}</p>
-                                                        <p className="mt-0.5 text-[11px] text-muted">{added.time}</p>
-                                                    </>
-                                                ) : "-"}
-                                            </td>
-                                            <td className={`${td} pr-5`}>
-                                                <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
-                                                    <button type="button" onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">
-                                                        <Icon name="eye" className="h-3.5 w-3.5" />360° view
-                                                    </button>
-                                                    {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setEditing(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">Edit</button>}
-                                                    {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setDeleting(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-bad-ink transition hover:bg-bad-soft focus:outline-none focus-visible:ring-3 focus-visible:ring-bad/40">Anonymise</button>}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                                                </td>
+                                                <td className={td}>
+                                                    <p className="whitespace-nowrap font-mono text-xs text-ink">{r.mobile || "-"}</p>
+                                                    <p className="mt-0.5 max-w-[220px] truncate font-mono text-[11px] text-muted" title={r.email || undefined}>{r.email || "No email"}</p>
+                                                </td>
+                                                <td className={td}>
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <Pill tone={CLASS_TONE[String(r.class).toLowerCase()] || "slate"}>{classLabel(r.class)}</Pill>
+                                                        {r.guardian && <Pill tone="amber">Guardian</Pill>}
+                                                    </div>
+                                                </td>
+                                                <td className={`${td} whitespace-nowrap`}>{LOCALES[r.locale] || r.locale || "-"}</td>
+                                                <td className={`${td} whitespace-nowrap`}>
+                                                    {added ? (
+                                                        <>
+                                                            <p className="font-medium text-ink">{added.date}</p>
+                                                            <p className="mt-0.5 text-[11px] text-muted">{added.time}</p>
+                                                        </>
+                                                    ) : "-"}
+                                                </td>
+                                                <td className={`${td} pr-5`}>
+                                                    <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                                        <button type="button" onClick={() => setViewing(r)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-soft px-2.5 py-1.5 text-xs font-semibold text-brand-ink transition hover:bg-brand hover:text-white focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">
+                                                            <Icon name="eye" className="h-3.5 w-3.5" />360° view
+                                                        </button>
+                                                        {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setEditing(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition hover:bg-subtle hover:text-ink focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40">Edit</button>}
+                                                        {canNow(["DataPrincipal.Manage"]) && <button type="button" onClick={() => { setFlash(""); setDeleting(r); }} className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-bad-ink transition hover:bg-bad-soft focus:outline-none focus-visible:ring-3 focus-visible:ring-bad/40">Anonymise</button>}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
                     </>
                 )}
             </div>

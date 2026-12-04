@@ -4,6 +4,15 @@ const pick = (o, ...keys) => {
 };
 
 const MIN_REAL_YEAR = 1971;
+// The server stores whatever address it saw. Show it the same way for every row:
+// "::ffff:10.1.2.3" is the same as "10.1.2.3", "::1" is this machine, "Unknown" means it was not recorded.
+export function cleanIp(raw) {
+    let ip = String(raw ?? "").trim();
+    if (!ip || /^unknown$/i.test(ip)) return "";
+    ip = ip.replace(/^::ffff:/i, "");
+    return ip === "::1" ? "127.0.0.1" : ip;
+}
+
 export function toDate(value) {
     if (value === null || value === undefined || value === "") return null;
     if (value instanceof Date) return Number.isNaN(value.getTime()) || value.getFullYear() < MIN_REAL_YEAR ? null : value;
@@ -102,7 +111,7 @@ export function normalizeLog(r, index = 0) {
         actorEmail: email,
         actorRole: role,
         outcome: String(pick(r, "outcome", "Outcome") ?? ""),
-        ip: String(pick(r, "ipAddress", "IpAddress") ?? "").trim(),
+        ip: cleanIp(pick(r, "ipAddress", "IpAddress")),
         hash: String(pick(r, "entryHash", "EntryHash") ?? ""),
     };
 }
