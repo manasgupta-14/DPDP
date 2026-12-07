@@ -344,6 +344,7 @@ export default function DashboardShell({
                                     <div className="min-w-0">
                                         <p className="truncate text-sm font-semibold text-ink">{profile?.name}</p>
                                         <p className="truncate text-xs text-muted">{profile?.email}</p>
+                                        {profile?.organizationName && <p className="truncate text-xs text-muted">{profile.organizationName}</p>}
                                         <span className="kv-role-chip mt-1">{roleLabel}</span>
                                     </div>
                                 </div>

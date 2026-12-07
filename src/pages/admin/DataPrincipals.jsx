@@ -278,7 +278,7 @@ function AddForm({ onClose, onAdded, editing = null }) {
     const [units, setUnits] = useState([]);
     const [unitsLoading, setUnitsLoading] = useState(isEdit);
     const [orgUnitId, setOrgUnitId] = useState(editing?.orgUnitId || "");
-    const organizationId = String(getSession()?.organizationId ?? "");
+    const organizationName = String(getSession()?.organizationName ?? "");
     useEffect(() => {
         if (!isEdit) return;
         let active = true;
@@ -364,8 +364,8 @@ function AddForm({ onClose, onAdded, editing = null }) {
                 {!isEdit && <UnitNote mine={mine} />}
                 {isEdit && <section className="rounded-xl border border-line bg-soft p-3">
                     <p className="text-sm font-semibold text-ink">Organisation assignment</p>
-                    <label className="mt-2 block text-sm font-medium text-ink-2">Organisation ID
-                        <input value={organizationId || "Current organisation"} readOnly className={`${field} bg-subtle`} />
+                    <label className="mt-2 block text-sm font-medium text-ink-2">Organisation
+                        <input value={organizationName || "Current organisation"} readOnly className={`${field} bg-subtle`} />
                     </label>
                     <label className="mt-3 block text-sm font-medium text-ink-2">Organisation unit / Branch
                         <select value={orgUnitId} onChange={(e) => setOrgUnitId(e.target.value)} disabled={busy || unitsLoading} className={field}>
