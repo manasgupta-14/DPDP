@@ -41,3 +41,4 @@ export const GrievanceList = lazy(() => import("../pages/grievance/GrievanceList
 export const GrievanceDetail = lazy(() => import("../pages/grievance/GrievanceDetail.jsx"));
 export const PrivacyRequestDetail = lazy(() => import("../pages/admin/PrivacyRequestDetail.jsx"));export const Reports = lazy(() => import("../pages/admin/Reports.jsx"));
 export const Retention = lazy(() => import("../pages/admin/Retention.jsx"));
+export const DataConnectors = lazy(() => import("../pages/admin/DataConnectors.jsx"));

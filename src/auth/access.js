@@ -39,6 +39,9 @@ export const currentUserId = () => String(getSession()?.userId ?? "").toLowerCas
 // Role names a non-super user must not pick for someone else.
 export const assignableRoles = (roles) => (isSuperNow() ? roles : roles.filter((r) => !isAdminLevelRoleName(r.name)));
 
+// True when the signed-in user may hand out this role. Admin-level roles stay in the list but are greyed out for non-super users.
+export const canAssignRoleName = (name) => isSuperNow() || !isAdminLevelRoleName(name);
+
 export function useAccess() {
     return useMemo(() => {
         const list = sessionPermissions();
