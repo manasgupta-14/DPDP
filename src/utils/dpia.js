@@ -14,6 +14,7 @@ export const STATUS = {
     APPROVED: "Approved",
     CHANGES: "Changes Requested",
     REJECTED: "Rejected",
+    SUPERSEDED: "Superseded",
 };
 export const STATUS_LIST = Object.values(STATUS);
 
@@ -24,6 +25,7 @@ export function displayStatus(raw) {
     if (s === "approved") return STATUS.APPROVED;
     if (["needs changes", "changes requested", "sendback", "sent back"].includes(s)) return STATUS.CHANGES;
     if (s === "rejected") return STATUS.REJECTED;
+    if (s === "superseded") return STATUS.SUPERSEDED;
     return raw ? String(raw) : STATUS.PENDING;
 }
 
@@ -33,6 +35,7 @@ export function statusTone(status) {
         case STATUS.PENDING: return "bg-warn/15 text-ink ring-warn/40";
         case STATUS.CHANGES: return "bg-brand/15 text-ink ring-focus/50";
         case STATUS.REJECTED: return "bg-bad/10 text-bad-ink ring-bad/30";
+        case STATUS.SUPERSEDED: return "bg-line text-muted ring-line-strong";
         default: return "bg-line text-ink-2 ring-line-strong";
     }
 }
@@ -78,7 +81,7 @@ export function emptyForm() {
         retention: "", sharesWithThirdParties: "no", thirdParties: "",
         crossBorder: "no", crossBorderCountries: "",
         inherentRisk: "", residualRisk: "", riskDescription: "", safeguardNotes: "",
-        revisionOf: "", confirm: false,
+        revisionOf: "", revisionOfId: "", confirm: false,
     };
 }
 
@@ -101,6 +104,7 @@ export function buildDetails(f) {
         riskDescription: t(f.riskDescription),
         safeguardNotes: t(f.safeguardNotes),
         revisionOf: f.revisionOf || "",
+        revisionOfId: f.revisionOfId || "",
     };
 }
 
@@ -138,8 +142,8 @@ export function normalizeForm(f) {
 export function formFromRecord(record) {
     const decoded = decodeDetails(record.assessmentDetails);
     const base = { ...emptyForm(), title: record.title };
-    if (!decoded.structured) return { ...base, description: decoded.text, revisionOf: record.referenceId };
-    return { ...normalizeForm(decoded.details), title: record.title, revisionOf: record.referenceId, confirm: false };
+    if (!decoded.structured) return { ...base, description: decoded.text, revisionOf: record.referenceId, revisionOfId: String(record.id ?? "") };
+    return { ...normalizeForm(decoded.details), title: record.title, revisionOf: record.referenceId, revisionOfId: String(record.id ?? ""), confirm: false };
 }
 
 export const STEPS = ["Project details", "Data processing", "Risk assessment", "Review & submit"];

@@ -2,6 +2,7 @@ import StatTile from "../../components/shared/StatTile.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAllGrievances } from "../../api/grievance.js";
+import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
 import NewTag from "../../components/shared/NewTag.jsx";
 import { useNewItems } from "../../utils/newItems.js";
@@ -126,7 +127,7 @@ export default function GrievanceList() {
                                 {visible.map((r) => (
                                     <tr key={r.id ?? r.referenceId} className="hover:bg-soft">
                                         <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
-                                            {r.id ? <Link to={`/dashboard/grievances/${r.id}`} className="font-semibold text-brand-ink hover:underline">{r.referenceId}</Link> : r.referenceId}
+                                            {r.id && canNow(["Grievances.Manage"]) ? <Link to={`/dashboard/grievances/${r.id}`} className="font-semibold text-brand-ink hover:underline">{r.referenceId}</Link> : r.referenceId}
                                         </td>
                                         <td className="max-w-[300px] px-3 py-3">
                                             <p className="font-medium text-ink"><NewTag show={isNew("grievance", r.id)} className="mr-2 align-middle" />{r.subject}</p>

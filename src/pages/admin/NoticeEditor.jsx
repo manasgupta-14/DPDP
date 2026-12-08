@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { createNoticeVersion, getNotice, getPurposeDetails, getTemplateOptions, publishNotice, updateNotice } from "../../api/notices.js";
+import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { LANGUAGES, isPublished, langLabel } from "../../utils/noticeApi.js";
@@ -116,6 +117,8 @@ export default function NoticeEditor() {
 
     const validate = () => {
         if (!form.templateId) return "Select a template to save the notice.";
+        // Backend abhi unknown/deleted template ko chup-chaap skip kar deta hai (bug #2), isliye frontend pehle hi rok deta hai.
+        if (templates.length > 0 && !templates.some((t) => t.id === form.templateId)) return "The selected template is no longer available. Please choose another template.";
         const primary = form.translations.find((t) => t.language === form.defaultLanguage);
         if (!primary?.title.trim()) return `Enter the ${langLabel(form.defaultLanguage)} (primary) title.`;
         const tooLong = form.translations.find((t) => t.title.trim().length > 500);
@@ -125,6 +128,15 @@ export default function NoticeEditor() {
 
     const payload = () => ({ ...form, purposes: merged });
 
+    // Backend 400 (e.g. "Published notice cannot be edited directly") => notice ka latest status le aao
+    // taaki Save/Publish hat kar "Create new version" dikhe. Error message wahi rehta hai jo backend ne bheja.
+    const failWith = async (res) => {
+        setError(res.error);
+        if (res.status !== 400) return;
+        const fresh = await getNotice(id);
+        if (fresh.ok && isPublished(fresh.data.status)) hydrate(fresh.data, templates);
+    };
+
     const save = async () => {
         const problem = validate();
         if (problem) return setError(problem);
@@ -133,7 +145,7 @@ export default function NoticeEditor() {
         setFlash("");
         const res = await updateNotice(id, payload());
         setBusy("");
-        if (!res.ok) return setError(res.error);
+        if (!res.ok) return failWith(res);
         setFlash(res.data.message);
         load();
     };
@@ -148,11 +160,11 @@ export default function NoticeEditor() {
         const saved = await updateNotice(id, payload());
         if (!saved.ok) {
             setBusy("");
-            return setError(saved.error);
+            return failWith(saved);
         }
         const res = await publishNotice(id);
         setBusy("");
-        if (!res.ok) return setError(res.error);
+        if (!res.ok) return failWith(res);
         setFlash(res.data.message);
         load();
     };
@@ -195,11 +207,11 @@ export default function NoticeEditor() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                     {published ? (
-                        <button type="button" onClick={newVersion} disabled={busy === "version"} className={primaryBtn}>{busy === "version" ? "Creating..." : "Create new version"}</button>
+                        canNow(["Notices.Create"]) && <button type="button" onClick={newVersion} disabled={busy === "version"} className={primaryBtn}>{busy === "version" ? "Creating..." : "Create new version"}</button>
                     ) : (
                         <>
-                            <button type="button" onClick={save} disabled={!!busy} className={ghostBtn}>{busy === "save" ? "Saving..." : "Save draft"}</button>
-                            <button type="button" onClick={publish} disabled={!!busy} className={primaryBtn}>{busy === "publish" ? "Publishing..." : "Publish"}</button>
+                            {canNow(["Notices.Update"]) && <button type="button" onClick={save} disabled={!!busy} className={ghostBtn}>{busy === "save" ? "Saving..." : "Save draft"}</button>}
+                            {canNow(["Notices.Publish"]) && <button type="button" onClick={publish} disabled={!!busy} className={primaryBtn}>{busy === "publish" ? "Publishing..." : "Publish"}</button>}
                         </>
                     )}
                 </div>

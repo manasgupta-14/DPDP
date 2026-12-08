@@ -46,6 +46,9 @@ export default function DpoDashboard() {
     const [state, setState] = useState({ loading: true, error: "", items: [] });
     const [round, setRound] = useState(0);
     const [loadedAt, setLoadedAt] = useState(null);
+    const [mountedAt] = useState(() => Date.now());
+    // "Now" for age calculations: the time of the last load, so render never calls Date.now().
+    const nowTs = loadedAt ? loadedAt.getTime() : mountedAt;
 
     const load = useCallback(async () => {
         const res = await getAllDpia();
@@ -93,7 +96,7 @@ export default function DpoDashboard() {
         const meId = String(getSession()?.userId ?? "");
         // The DPO cannot review a DPIA they prepared themselves, so it does not belong in their queue.
         const pending = by(STATUS.PENDING).filter((d) => !meId || !d.createdByUserId || String(d.createdByUserId) !== meId).sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt));
-        const now = Date.now();
+        const now = nowTs;
         const months = [];
         for (let i = 5; i >= 0; i--) {
             const d = new Date(new Date().getFullYear(), new Date().getMonth() - i, 1);
@@ -131,9 +134,9 @@ export default function DpoDashboard() {
             oldest: waitingDays.length ? Math.max(...waitingDays) : null,
             reviewDue,
         };
-    }, [state.items]);
+    }, [state.items, nowTs]);
 
-    const next = PHASES.find((p) => new Date(p.date).getTime() >= Date.now() - DAY);
+    const next = PHASES.find((p) => new Date(p.date).getTime() >= nowTs - DAY);
 
     return (
         <div className="space-y-5">
@@ -265,7 +268,7 @@ export default function DpoDashboard() {
                                 <ul className="mt-4 space-y-2">
                                     {m.pending.slice(0, 6).map((d) => {
                                         const created = toTime(d.createdAt);
-                                        const days = created ? Math.max(0, Math.floor((Date.now() - created) / DAY)) : null;
+                                        const days = created ? Math.max(0, Math.floor((nowTs - created) / DAY)) : null;
                                         return (
                                             <li key={d.id}>
                                                 <Link to={`/dpo/dpia/${encodeURIComponent(d.id)}`} className="flex items-center gap-3 rounded-xl border border-line p-3 hover:border-line-strong hover:bg-soft">

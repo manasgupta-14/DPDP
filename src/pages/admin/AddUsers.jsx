@@ -169,7 +169,13 @@ export default function AddUsers() {
         setRefreshing(false);
     };
 
-    const onEdited = (message) => {
+    const onEdited = (message, saved) => {
+        if (saved) {
+            const newRole = roles.find((r) => String(r.id) === String(saved.roleId));
+            setUsers((list) => list.map((u) => (u.id === saved.id
+                ? { ...u, name: saved.name || u.name, email: saved.email || u.email, phone: saved.phone ?? u.phone, roleId: saved.roleId || u.roleId, role: newRole?.name ?? u.role }
+                : u)));
+        }
         setEditing(null);
         setNotice(message);
         setTimeout(() => setNotice(""), 4000);

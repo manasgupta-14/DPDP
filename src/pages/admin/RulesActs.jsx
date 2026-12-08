@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { RULE_CATEGORIES, RULE_LIMITS, createRule, deleteRule, getRule, getRules, linkHost, ruleCategory, safeUrl } from "../../api/rulesAndActs.js";
+import { canNow } from "../../auth/access.js";
 import { getProfile, isDataPrincipal, isDpo } from "../../auth/authStore.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
@@ -191,8 +192,7 @@ function RuleDetail({ rule: initial, onDeleted, onClose, readOnly }) {
 
 export default function RulesActs() {
     const { query } = useOutletContext() || { query: "" };
-    // Customers and the DPO only read the library; adding or removing rules is an admin task.
-    const readOnly = isDataPrincipal(getProfile()) || isDpo(getProfile());
+    const readOnly = isDataPrincipal(getProfile()) || isDpo(getProfile()) || !canNow(["Rules.Manage"]);
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -211,8 +211,15 @@ export default function RulesActs() {
     }, []);
 
     useEffect(() => {
-        load();
-    }, [load]);
+        let active = true;
+        getRules().then((res) => {
+            if (!active) return;
+            setLoading(false);
+            if (!res.ok) return setError(res.error || "Could not load the library.");
+            setItems(res.data);
+        });
+        return () => { active = false; };
+    }, []);
 
     const counts = useMemo(() => {
         const c = {};

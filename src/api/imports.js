@@ -9,7 +9,7 @@ export async function stageImport({ importType, fileName, file, rawCsv }) {
     if (file) form.append("CsvFile", file);
     else form.append("RawCsvText", rawCsv);
 
-    const res = await apiFetch("/api/Import/stage", { method: "POST", body: form });
+    const res = await apiFetch("/api/Import/stage", { method: "POST", body: form, timeoutMs: 60000 });
     if (!res.ok) return res;
     const batchId = res.data?.batchId ?? res.data?.BatchId;
     return { ...res, data: { batchId: batchId ? String(batchId) : "", message: res.data?.message ?? "" } };
@@ -32,6 +32,6 @@ export async function getBatchDetails(id, { status = "", page = 1, pageSize = 50
 }
 
 export async function executeBatch(id) {
-    const res = await apiFetch(`/api/Import/batches/${encodeURIComponent(id)}/execute`, { method: "POST" });
+    const res = await apiFetch(`/api/Import/batches/${encodeURIComponent(id)}/execute`, { method: "POST", timeoutMs: 60000 });
     return res.ok ? { ...res, data: { message: res.data?.message ?? "" } } : res;
 }

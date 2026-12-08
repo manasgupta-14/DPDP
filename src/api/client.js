@@ -65,6 +65,7 @@ export async function apiFetch(path, { method = "GET", body, auth = true, timeou
             method,
             headers,
             credentials: "include",
+            cache: "no-store",
             body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
             signal: controller.signal,
         });
