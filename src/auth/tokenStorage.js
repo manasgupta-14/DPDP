@@ -24,6 +24,14 @@ const toDate = (v) => {
     return Number.isNaN(d.getTime()) ? null : d;
 };
 
+// Name-like fields: use the text, or the nested name if the server sends an object like { name: "Acme" }.
+const text = (v) => {
+    if (v === undefined || v === null) return null;
+    if (typeof v === "object") return text(v.name ?? v.Name ?? v.title);
+    const t = String(v).trim();
+    return t ? t : null;
+};
+
 const list = (v) => (v === undefined || v === null ? [] : [].concat(v)).map(String).filter(Boolean);
 
 // Turns the /api/Auth/me answer into the one session shape the app uses.
@@ -41,11 +49,11 @@ export function normalizeMe(raw) {
         role: role ?? null,
         userType: String(userType),
         organizationId: pick(r, "organizationId", "organisationId") ?? null,
-        organizationName: pick(r, "organizationName", "organisationName") ?? null,
+        organizationName: text(pick(r, "organizationName", "organisationName", "orgName", "org", "organization", "organisation")),
         orgUnitId: pick(r, "orgUnitId") ?? null,
         fullName: pick(r, "fullName", "name") ?? null,
         permissions: list(pick(r, "permissions", "permission")),
-        expiresAt: toDate(pick(r, "expiresAt", "expiry", "exp")),
+        expiresAt: toDate(pick(r, "expiresAt", "expiresAtUtc", "expiry", "sessionExpiresAt", "tokenExpiresAt", "exp")),
         issuedAt: toDate(pick(r, "issuedAt", "iat")) ?? new Date(),
     };
 }

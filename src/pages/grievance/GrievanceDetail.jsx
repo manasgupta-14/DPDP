@@ -105,7 +105,7 @@ export default function GrievanceDetail() {
     if (!ticket) {
         return (
             <div className="mx-auto max-w-3xl space-y-4">
-                <Alert>{error || loadError || "Grievance not found."}</Alert>
+                <Alert>{error || (canManage ? loadError : "This grievance could not be opened. Staff need the Grievances.Manage permission to open a grievance.") || "Grievance not found."}</Alert>
                 <Link to="/dashboard/grievances" className={ghostBtn}>Back to grievances</Link>
             </div>
         );

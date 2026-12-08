@@ -101,7 +101,7 @@ export default function DpiaList() {
         setFlash("Draft deleted.");
     };
 
-    const filters = ["All", ...STATUS_LIST].filter((s) => (s !== STATUS.DRAFT || canCreate) && (s !== STATUS.REJECTED || REJECT_SUPPORTED));
+    const filters = ["All", ...STATUS_LIST].filter((s) => (s !== STATUS.DRAFT || canCreate) && (s !== STATUS.REJECTED || REJECT_SUPPORTED) && (s !== STATUS.SUPERSEDED || (counts[s] ?? 0) > 0));
 
     return (
         <div className="space-y-6" style={{ animation: "pg-rise .6s ease-out both" }}>

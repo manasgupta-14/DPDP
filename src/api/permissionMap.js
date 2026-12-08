@@ -86,6 +86,7 @@ const RULES = [
     ["DELETE", "/api/OrgUnit/{id:guid}", "OrgUnit.Manage"],
     ["POST", "/api/PrivacyRequest/raise", "PrivacyRequest.CreatePublic"],
     ["PUT", "/api/PrivacyRequest/resolve/{id:guid}", "PrivacyRequest.Manage"],
+    ["GET", "/api/PrivacyRequest/my-requests", "PrivacyRequest.ReadPublic"],
     ["GET", "/api/PrivacyRequest/my-requests/{dataPrincipalId}", "PrivacyRequest.ReadPublic"],
     ["GET", "/api/PrivacyRequest", "PrivacyRequest.View"],
     ["GET", "/api/PrivacyRequest/{id:guid}/detail", "PrivacyRequest.View"],
@@ -110,6 +111,14 @@ const RULES = [
     ["PATCH", "/api/User/toggle-status/{userId}", "Users.Edit"],
     ["PUT", "/api/User/edit/{userId}", "Users.Edit"],
     ["PUT", "/api/User/{userId:guid}/org-unit", "Users.Edit"],
+    ["POST", "/api/v1/RulesAndActs", "Rules.Manage"],
+    ["DELETE", "/api/v1/RulesAndActs/{id}", "Rules.Manage"],
+    ["GET", "/api/Notice/all", "Notices.View"],
+    ["POST", "/api/Notice/create", "Notices.Create"],
+    ["POST", "/api/Notice/{id}/create-version", "Notices.Create"],
+    ["PUT", "/api/Notice/{id}/publish", "Notices.Publish"],
+    ["PUT", "/api/Notice/{id}", "Notices.Update"],
+    ["GET", "/api/Notice/{id}", "Notices.View"],
 ];
 
 const escapeRx = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

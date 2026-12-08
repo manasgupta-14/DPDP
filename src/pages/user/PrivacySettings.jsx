@@ -9,7 +9,7 @@ import { REQUEST_TYPES, dateText, dateTimeText, dueInfo, isClosed, typeLabel } f
 
 const MIN_DETAILS = 10;
 
-function RaiseForm({ principalId, onSubmitted }) {
+function RaiseForm({ onSubmitted }) {
     const [type, setType] = useState(REQUEST_TYPES[0].value);
     const [details, setDetails] = useState("");
     const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ function RaiseForm({ principalId, onSubmitted }) {
         }
         setBusy(true);
         setError("");
-        const res = await raisePrivacyRequest({ dataPrincipalId: principalId, requestType: type, requestDetails: details });
+        const res = await raisePrivacyRequest({ requestType: type, requestDetails: details });
         setBusy(false);
         if (!res.ok) {
             setError(res.error);
@@ -104,13 +104,13 @@ export default function PrivacySettings() {
 
     const load = useCallback(async () => {
         setRefreshing(true);
-        apply(await getMyPrivacyRequests(principalId));
-    }, [principalId]);
+        apply(await getMyPrivacyRequests());
+    }, []);
 
     useEffect(() => {
         if (!principalId) return undefined;
         let active = true;
-        getMyPrivacyRequests(principalId).then((res) => {
+        getMyPrivacyRequests().then((res) => {
             if (active) apply(res);
         });
         return () => {
@@ -156,7 +156,7 @@ export default function PrivacySettings() {
             </div>
 
             {view === "raise" && principalId && (
-                <div className="max-w-2xl"><RaiseForm principalId={principalId} onSubmitted={submitted} /></div>
+                <div className="max-w-2xl"><RaiseForm onSubmitted={submitted} /></div>
             )}
 
             {view === "history" && (

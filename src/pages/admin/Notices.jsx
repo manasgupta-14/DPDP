@@ -4,6 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import {
     NOTICE_LANGUAGES, createNotice, createNoticeVersion, getNotice, getNoticeTemplatesLite, getNotices, getPurposeOptions, publishNotice, updateNotice,
 } from "../../api/notice.js";
+import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
 import Modal from "../../components/shared/Modal.jsx";
@@ -283,7 +284,7 @@ export default function Notices() {
                 </div>
                 <div className="flex flex-wrap gap-3.5">
                     <button type="button" onClick={load} disabled={state.loading} className={ghostBtn}><Icon name="refresh" className={`h-4 w-4 ${state.loading ? "animate-spin" : ""}`} />Refresh</button>
-                    <button type="button" onClick={() => { setFlash(""); setCreating(true); }} className={primaryBtn}>+ New notice</button>
+                    {canNow(["Notices.Create"]) && <button type="button" onClick={() => { setFlash(""); setCreating(true); }} className={primaryBtn}>+ New notice</button>}
                 </div>
             </div>
 
@@ -322,7 +323,7 @@ export default function Notices() {
                                         <td className={`${td} whitespace-nowrap`}>{formatDate(r.createdAt)}</td>
                                         <td className={`${td} whitespace-nowrap pr-5 text-right`}>
                                             <button type="button" onClick={() => { setFlash(""); setOpenId(r.id); }} className="font-semibold text-brand-ink hover:underline">{isPublished(r.status) ? "View" : "Edit"}</button>
-                                            {isPublished(r.status) && (
+                                            {isPublished(r.status) && canNow(["Notices.Create"]) && (
                                                 <button type="button" onClick={() => newVersion(r)} disabled={busyId === r.id} className="ml-4 font-semibold text-info-ink hover:underline disabled:opacity-50">{busyId === r.id ? "Creating..." : "New version"}</button>
                                             )}
                                         </td>
