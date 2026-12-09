@@ -87,6 +87,7 @@ function View360({ principal, onClose }) {
         [d],
     );
     const [openConsent, setOpenConsent] = useState(null);
+    const [openedAt] = useState(() => Date.now());
     const consents = useMemo(
         () => [...(d?.consents ?? [])]
             .map((c) => ({ ...c, key: `${principal.id}|${c.purpose}|${c.grantedOn ?? ""}` }))
@@ -95,7 +96,7 @@ function View360({ principal, onClose }) {
     );
     const isNewConsent = (c) => {
         const t = toTime(c.grantedOn);
-        return t > 0 && Date.now() - t <= NEW_CONSENT_DAYS * 86400000 && isUnseen("consent", c.key);
+        return t > 0 && openedAt - t <= NEW_CONSENT_DAYS * 86400000 && isUnseen("consent", c.key);
     };
     const toggleConsent = (c) => {
         markSeen("consent", c.key);

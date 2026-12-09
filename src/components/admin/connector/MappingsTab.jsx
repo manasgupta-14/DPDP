@@ -6,7 +6,7 @@ import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
-import { Empty, errText, lbl, Pill, Shimmer, SourceSelect, td, th } from "./bits.jsx";
+import { Empty, ErrorState, errText, lbl, Pill, Shimmer, SourceSelect, td, th } from "./bits.jsx";
 
 const ID_RX = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -35,6 +35,8 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
             if (!v) found[k] = `${label} is required.`;
             else if (!ID_RX.test(v)) found[k] = "Use letters, digits and underscore only; it must not start with a digit.";
         }
+        // R3: masking / nullifying the lookup key column itself is a permanent failure at run time. Catch it here.
+        if (Number(form.action) !== 1 && form.column.trim() && form.column.trim().toLowerCase() === form.lookupKey.trim().toLowerCase()) found.column = "This is the lookup key column. It cannot be masked or nullified because it finds the person's row. Choose Delete for the action, or pick another column.";
         if (needsMask && Number(form.mask) === 0) found.mask = "Pick how the value is masked. \"None\" is not allowed when the action is Mask.";
         if (form.exempt && !form.basis.trim()) found.basis = "Enter the law or rule that requires keeping this data.";
         if (form.basis.length > 200) found.basis = "Max 200 characters.";
@@ -85,6 +87,7 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
                         </select>
                         <span className={errText}>{errors.mask}</span>
                         {!needsMask && <span className="mt-1 block text-xs text-muted">Only used when the action is Mask (Nullify and Null strategy both write NULL).</span>}
+                        {needsMask && Number(form.mask) === 4 && <span className="mt-1 block rounded-lg border border-warn/30 bg-warn-soft px-2.5 py-1.5 text-xs text-warn-ink"><b>Partial, not full erasure.</b> The last 4 characters stay readable. Pick Row-unique token or Type-safe constant if the value must be fully erased.</span>}
                     </label>
                 </div>
                 <label className="flex items-center gap-2 text-sm text-ink-2">
@@ -114,7 +117,7 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
 }
 
 export default function MappingsTab({ sources, query }) {
-    const manage = canNow(["RetentionPolicy.Manage"]);
+    const manage = canNow(["Mapping.Manage"]); // map / edit / deactivate
     const [sourceId, setSourceId] = useState("");
     const [showInactive, setShowInactive] = useState(false);
     const [maps, setMaps] = useState({ loading: false, rows: [], error: "" });
@@ -184,13 +187,14 @@ export default function MappingsTab({ sources, query }) {
                     </div>
                 )}
             </div>
-            {sources.error && <Alert>{sources.error}</Alert>}
+            <ErrorState error={sources.error} />
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
             {!sourceId ? (
                 <div className={panel}><Empty title="Pick a data source">Choose a data source to see its mapped columns and to discover new ones.</Empty></div>
             ) : (
                 <>
-                    {maps.error && <Alert action={<button type="button" onClick={() => loadMaps(sourceId, showInactive)} className="shrink-0 font-semibold underline">Retry</button>}>{maps.error}</Alert>}
+                    <ErrorState error={maps.error} onRetry={() => loadMaps(sourceId, showInactive)} />
+                    {rows.some((m) => m.active && !m.exempt && m.action === 0 && m.mask === 4) && <Alert tone="warning">{rows.filter((m) => m.active && !m.exempt && m.action === 0 && m.mask === 4).length} mapped column(s) use Partial mask. Erasure keeps their last 4 characters, so this is <b>partial, not full erasure</b>.</Alert>}
                     <div className={`${panel} overflow-hidden`}>
                         <div className="border-b border-line px-5 py-3.5 text-sm font-semibold text-ink">Mapped columns</div>
                         {maps.loading ? <Shimmer rows={3} /> : rows.length === 0 ? (
@@ -207,6 +211,7 @@ export default function MappingsTab({ sources, query }) {
                                                 <td className={td}>
                                                     {m.exempt ? <Pill tone="info">Exempt</Pill> : <Pill tone={m.action === 1 ? "bad" : "muted"}>{labelOf(ERASE_ACTIONS, m.action)}</Pill>}
                                                     {!m.exempt && m.action === 0 && <span className="mt-1 block text-xs text-muted">{labelOf(MASK_STRATEGIES, m.mask)}</span>}
+                                                    {!m.exempt && m.action === 0 && m.mask === 4 && <span className="mt-1 block"><Pill tone="warn" title="The last 4 characters are kept">Partial, not full erasure</Pill></span>}
                                                     {m.exempt && m.basis && <span className="mt-1 block max-w-[220px] text-xs text-muted">{m.basis}</span>}
                                                 </td>
                                                 <td className={td}>{invName(m.inventoryId) || "-"}</td>
@@ -230,7 +235,7 @@ export default function MappingsTab({ sources, query }) {
                                 <input value={disc.table} onChange={(e) => setDisc((d) => ({ ...d, table: e.target.value }))} placeholder="Table filter" className={`${field} !mt-0 w-36`} />
                                 <button type="button" onClick={discover} disabled={disc.loading} className={ghostBtn}>{disc.loading ? "Reading..." : "Apply"}</button>
                             </div>
-                            {disc.error && <div className="p-4"><Alert>{disc.error}</Alert></div>}
+                            {disc.error && <div className="p-4"><ErrorState error={disc.error} /></div>}
                             {disc.loading ? <Shimmer rows={4} /> : !disc.error && disc.rows.length === 0 ? <Empty title="No columns found">Check the filters, or test the connection on the Data sources tab.</Empty> : (
                                 <div className="max-h-[420px] overflow-auto">
                                     <table className="w-full min-w-[640px]">

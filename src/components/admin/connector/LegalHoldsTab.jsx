@@ -6,7 +6,7 @@ import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
-import { Empty, errText, lbl, Pill, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
+import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
 
 function PlaceForm({ sources, onClose, onSaved }) {
@@ -63,7 +63,7 @@ function PlaceForm({ sources, onClose, onSaved }) {
 }
 
 export default function LegalHoldsTab({ sources, query }) {
-    const manage = canNow(["RetentionPolicy.Manage"]);
+    const manage = canNow(["ComplianceJob.Run"]); // backend has no permission on legal holds; follows the job permission
     const [activeOnly, setActiveOnly] = useState(true);
     const [state, setState] = useState({ loading: true, rows: [], error: "" });
     const [modal, setModal] = useState(null);
@@ -111,7 +111,7 @@ export default function LegalHoldsTab({ sources, query }) {
                 </div>
             </div>
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
-            {state.error && <Alert action={<button type="button" onClick={load} className="shrink-0 font-semibold underline">Retry</button>}>{state.error}</Alert>}
+            <ErrorState error={state.error} onRetry={load} />
             <div className={`${panel} overflow-hidden`}>
                 {state.loading ? <Shimmer rows={3} /> : rows.length === 0 ? (
                     <Empty title={state.rows.length ? "No holds match this search" : state.error ? "Legal holds could not be loaded" : activeOnly ? "No active legal holds" : "No legal holds"}>{state.rows.length || state.error ? "Try another search." : "Erasure jobs run normally for everyone."}</Empty>

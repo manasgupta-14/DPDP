@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import TechBackdrop from "../components/shared/TechBackdrop.jsx";
 import PageLoader from "../components/shared/PageLoader.jsx";
@@ -11,7 +11,9 @@ import { ForgotPassword, Home, Login, PublicLayout, Register } from "./lazyPages
 export default function AppRoutes() {
     const { pathname } = useLocation();
     const area = /^\/(dashboard|dpo|user)(\/|$)/.test(pathname) ? "app" : "site";
-    if (typeof document !== "undefined") document.documentElement.dataset.area = area;
+    useEffect(() => {
+        document.documentElement.dataset.area = area;
+    }, [area]);
     return (
         <>
         <TechBackdrop />

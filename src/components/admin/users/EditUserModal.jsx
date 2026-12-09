@@ -41,8 +41,7 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
         setErrors((current) => ({ ...current, phone: error || undefined }));
     };
     const checkPhone = () => {
-        if (!form.phone) return;
-        const error = phoneSubmitError(form.phone, { required: false });
+        const error = phoneSubmitError(form.phone, { required: true });
         setErrors((current) => ({ ...current, phone: error || undefined }));
     };
 
@@ -64,7 +63,7 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
         const next = {};
         if (form.name.trim().length < 2) next.name = "Enter the full name.";
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Enter a valid email address.";
-        const phoneError = phoneSubmitError(form.phone, { required: false });
+        const phoneError = phoneSubmitError(form.phone, { required: true });
         if (phoneError) next.phone = phoneError;
         if (!roleId) next.roleId = "Select a role for this user.";
         if (users.some((u) => u.id !== user.id && sameText(u.email, form.email))) next.email = "This email is already used by another user.";
@@ -79,7 +78,10 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
             setApiError(res.error);
             return;
         }
-        onSaved(`${form.name.trim()} has been updated.${unitChanged ? " A new unit applies the next time they sign in." : ""}`);
+        onSaved(
+            `${form.name.trim()} has been updated.${unitChanged ? " A new unit applies the next time they sign in." : ""}`,
+            { id: user.id, name: form.name.trim(), email: form.email.trim().toLowerCase(), phone: form.phone.trim(), roleId },
+        );
     };
 
     return (

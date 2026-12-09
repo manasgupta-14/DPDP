@@ -28,10 +28,17 @@ export default function CommandPalette({ open, onClose, sections, onLogout }) {
         return items.filter((i) => words.every((w) => `${i.label} ${i.group}`.toLowerCase().includes(w)));
     }, [items, q]);
 
+    const [wasOpen, setWasOpen] = useState(open);
+    if (open !== wasOpen) {
+        setWasOpen(open);
+        if (open) {
+            setQ("");
+            setIdx(0);
+        }
+    }
+
     useEffect(() => {
         if (!open) return undefined;
-        setQ("");
-        setIdx(0);
         const t = setTimeout(() => inputRef.current?.focus(), 30);
         return () => clearTimeout(t);
     }, [open]);

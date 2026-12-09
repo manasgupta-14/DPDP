@@ -144,7 +144,7 @@ function RunNowConfirm({ onClose, onDone }) {
         const res = await runRetentionJob();
         setBusy(false);
         if (!res.ok) return setError(res.error);
-        onDone(res.data.processed);
+        onDone(res.data.processed, res.data.failed);
     };
     return (
         <Modal title="Run retention job now" onClose={() => !busy && onClose()}>
@@ -344,6 +344,7 @@ export default function Retention() {
     const [state, setState] = useState({ loading: true, rows: [], error: "" });
     const [modal, setModal] = useState(null);
     const [flash, setFlash] = useState("");
+    const [flashTone, setFlashTone] = useState("success");
     const [opening, setOpening] = useState(null);
     const [openError, setOpenError] = useState("");
     const [queueKey, setQueueKey] = useState(0);
@@ -389,13 +390,16 @@ export default function Retention() {
 
     const done = (msg) => {
         setModal(null);
+        setFlashTone("success");
         setFlash(msg);
         load();
     };
 
-    const ranJob = (n) => {
+    const ranJob = (n, failed = 0) => {
         setModal(null);
-        setFlash(n ? `Retention job finished. ${n} record${n === 1 ? "" : "s"} erased.` : "Retention job finished. No records were due for erasure.");
+        setFlashTone(failed > 0 ? "warning" : "success");
+        const erasedText = n ? `${n} record${n === 1 ? "" : "s"} erased.` : "No records were due for erasure.";
+        setFlash(failed > 0 ? `Retention job finished with errors. ${erasedText} ${failed} record${failed === 1 ? "" : "s"} failed, check the queue and try again.` : `Retention job finished. ${erasedText}`);
         setQueueKey((k) => k + 1);
         load();
     };
@@ -430,7 +434,7 @@ export default function Retention() {
                 ))}
             </div>
 
-            {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
+            {flash && <Alert tone={flashTone} action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
 
             {tab === "queue" ? (
                 <ErasureQueue query={query} reloadKey={queueKey} />

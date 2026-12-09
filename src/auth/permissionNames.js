@@ -32,6 +32,11 @@ const SYSTEM_NAMES = new Map([
     ["Notice Template::Notice Template View", "NoticeTemplates.View"],
     ["Notice Template::Notice Template Manage", "NoticeTemplates.Manage"],
     ["Notice Template::Read Public Notices", "Notice.ReadPublic"],
+    ["Rules and Acts::Manage Rules", "Rules.Manage"],
+    ["Notices::View Notices", "Notices.View"],
+    ["Notices::Create Notices", "Notices.Create"],
+    ["Notices::Update Notices", "Notices.Update"],
+    ["Notices::Publish Notices", "Notices.Publish"],
     ["Organization::Organization View", "OrgUnit.View"],
     ["Organization::Organization Manage", "OrgUnit.Manage"],
     ["Retention Policy Management::View Retention Policies", "RetentionPolicy.View"],
@@ -40,6 +45,14 @@ const SYSTEM_NAMES = new Map([
     ["Data Principal::Manage Data Principals", "DataPrincipal.Manage"],
     ["Bulk Import::View Imports", "Import.View"],
     ["Bulk Import::Manage Imports", "Import.Manage"],
+    // Multi-DB Connector (R1): 7 permissions seeded by DataSeeder.EnsureConnectorPermissions
+    ["Multi-DB Connector::View Data Sources", "DataSource.View"],
+    ["Multi-DB Connector::Manage Data Sources", "DataSource.Manage"],
+    ["Multi-DB Connector::Manage Schema Mappings", "Mapping.Manage"],
+    ["Multi-DB Connector::Manage Identity Links", "IdentityMap.Manage"],
+    ["Multi-DB Connector::View Compliance Jobs", "ComplianceJob.View"],
+    ["Multi-DB Connector::Run Compliance Jobs", "ComplianceJob.Run"],
+    ["Multi-DB Connector::Approve Compliance Jobs", "ComplianceJob.Approve"],
 ]);
 
 export function toSystemName(moduleName, actionName) {

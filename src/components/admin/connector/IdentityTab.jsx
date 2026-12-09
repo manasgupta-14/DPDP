@@ -6,7 +6,7 @@ import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
-import { Empty, errText, lbl, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
+import { Empty, ErrorState, errText, lbl, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
 
 function LinkForm({ principal, sources, onClose, onSaved }) {
@@ -80,7 +80,7 @@ function Resolver({ sources }) {
 }
 
 export default function IdentityTab({ sources }) {
-    const manage = canNow(["RetentionPolicy.Manage"]);
+    const manage = canNow(["IdentityMap.Manage"]);
     const [principal, setPrincipal] = useState(null);
     const [state, setState] = useState({ loading: false, rows: [], error: "" });
     const [modal, setModal] = useState(null);
@@ -121,7 +121,7 @@ export default function IdentityTab({ sources }) {
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
             {principal && (
                 <>
-                    {state.error && <Alert action={<button type="button" onClick={() => load(principal.id)} className="shrink-0 font-semibold underline">Retry</button>}>{state.error}</Alert>}
+                    <ErrorState error={state.error} onRetry={() => load(principal.id)} />
                     <div className={`${panel} overflow-hidden`}>
                         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
                             <span className="text-sm font-semibold text-ink">Linked identities</span>

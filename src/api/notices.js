@@ -57,7 +57,11 @@ export async function updateNotice(id, form) {
         method: "PUT",
         body: { noticeTemplateId: form.templateId, purposes: form.purposes, translations },
     });
-    if (!res.ok) return res;
+    if (!res.ok) {
+        // Backend ab template missing hone pe 400 "Notice template not found." deta hai - purana (stale) hint hata do.
+        if (/template not found/i.test(res.error || "")) setNoticeHint(id, { templateId: "" });
+        return res;
+    }
     setNoticeHint(id, { templateId: form.templateId, defaultLanguage: form.defaultLanguage });
     return { ...res, data: { message: msg(res, "Notice saved.") } };
 }
