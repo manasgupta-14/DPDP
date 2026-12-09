@@ -1,4 +1,3 @@
-
 const RULES = [
     ["GET", "/api/Audit/logs", "Audit.View"],
     ["GET", "/api/ComplianceChecklist", "Audit.View"],
@@ -119,6 +118,30 @@ const RULES = [
     ["PUT", "/api/Notice/{id}/publish", "Notices.Publish"],
     ["PUT", "/api/Notice/{id}", "Notices.Update"],
     ["GET", "/api/Notice/{id}", "Notices.View"],
+    // Multi-DB Connector
+    ["GET", "/api/DataSources", "DataSource.View"],
+    ["GET", "/api/DataSources/{id:guid}", "DataSource.View"],
+    ["POST", "/api/DataSources", "DataSource.Manage"],
+    ["PUT", "/api/DataSources/{id:guid}", "DataSource.Manage"],
+    ["DELETE", "/api/DataSources/{id:guid}", "DataSource.Manage"],
+    ["POST", "/api/DataSources/{id:guid}/test-connection", "DataSource.Manage"],
+    ["GET", "/api/SchemaFieldMappings/discover/{id:guid}", "SchemaFieldMapping.Manage"],
+    ["GET", "/api/SchemaFieldMappings/by-datasource/{id:guid}", "DataSource.View"],
+    ["GET", "/api/SchemaFieldMappings/by-inventory/{id:guid}", "DataSource.View"],
+    ["POST", "/api/SchemaFieldMappings", "Mapping.Manage"],
+    ["PUT", "/api/SchemaFieldMappings/{id:guid}", "Mapping.Manage"],
+    ["DELETE", "/api/SchemaFieldMappings/{id:guid}", "Mapping.Manage"],
+    ["GET", "/api/PrincipalIdentityMaps/by-principal/{id:guid}", "IdentityMap.Manage"],
+    ["POST", "/api/PrincipalIdentityMaps", "IdentityMap.Manage"],
+    ["GET", "/api/PrincipalIdentityMaps/resolve/{id:guid}", "IdentityMap.Manage"],
+    ["DELETE", "/api/PrincipalIdentityMaps/{id:guid}", "IdentityMap.Manage"],
+    ["GET", "/api/ComplianceJobs", "ComplianceJob.View"],
+    ["GET", "/api/ComplianceJobs/{id:guid}", "ComplianceJob.View"],
+    ["POST", "/api/ComplianceJobs/dry-run", "ComplianceJob.Run"],
+    ["POST", "/api/ComplianceJobs/{id:guid}/approve", "ComplianceJob.Approve"],
+    ["POST", "/api/ComplianceJobs/{id:guid}/cancel", "ComplianceJob.Run"],
+    ["POST", "/api/ComplianceJobs/{id:guid}/retry", "ComplianceJob.Run"],
+    ["POST", "/api/ComplianceJobs/run-due", "ComplianceJob.Run"],
 ];
 
 const escapeRx = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

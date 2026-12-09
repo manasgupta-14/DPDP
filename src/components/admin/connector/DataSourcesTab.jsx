@@ -8,7 +8,7 @@ import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
-import { Empty, errText, lbl, Pill, Shimmer, td, th } from "./bits.jsx";
+import { Empty, ErrorState, errText, lbl, Pill, Shimmer, td, th } from "./bits.jsx";
 import { useEffect } from "react";
 
 const EMPTY = { name: "", dbType: 1, mode: "DirectTls", orgUnitId: "", discovery: "", execution: "" };
@@ -135,7 +135,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
     const [flash, setFlash] = useState("");
     const [testing, setTesting] = useState("");
     const [results, setResults] = useState({});
-    const manage = canNow(["RetentionPolicy.Manage"]);
+    const manage = canNow(["DataSource.Manage"]); // add / edit / delete / test connection
 
     const rows = useMemo(() => {
         const q = (query || "").trim().toLowerCase();
@@ -163,7 +163,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                 </div>
             </div>
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
-            {sources.error && <Alert action={<button type="button" onClick={onChanged} className="shrink-0 font-semibold underline">Retry</button>}>{sources.error}</Alert>}
+            <ErrorState error={sources.error} onRetry={onChanged} />
             <div className={`${panel} overflow-hidden`}>
                 {sources.loading ? <Shimmer rows={3} /> : rows.length === 0 ? (
                     <Empty title={sources.rows.length ? "No data sources match this search" : sources.error ? "Data sources could not be loaded" : "No data sources yet"}>

@@ -45,6 +45,14 @@ const SYSTEM_NAMES = new Map([
     ["Data Principal::Manage Data Principals", "DataPrincipal.Manage"],
     ["Bulk Import::View Imports", "Import.View"],
     ["Bulk Import::Manage Imports", "Import.Manage"],
+    // Multi-DB Connector (R1): 7 permissions seeded by DataSeeder.EnsureConnectorPermissions
+    ["Multi-DB Connector::View Data Sources", "DataSource.View"],
+    ["Multi-DB Connector::Manage Data Sources", "DataSource.Manage"],
+    ["Multi-DB Connector::Manage Schema Mappings", "Mapping.Manage"],
+    ["Multi-DB Connector::Manage Identity Links", "IdentityMap.Manage"],
+    ["Multi-DB Connector::View Compliance Jobs", "ComplianceJob.View"],
+    ["Multi-DB Connector::Run Compliance Jobs", "ComplianceJob.Run"],
+    ["Multi-DB Connector::Approve Compliance Jobs", "ComplianceJob.Approve"],
 ]);
 
 export function toSystemName(moduleName, actionName) {

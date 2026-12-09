@@ -1,3 +1,6 @@
+// Multi-DB Connector: the menu item shows when the user holds at least one of the 7 connector permissions.
+export const CONNECTOR_PERMS = ["DataSource.View", "DataSource.Manage", "Mapping.Manage", "IdentityMap.Manage", "ComplianceJob.View", "ComplianceJob.Run", "ComplianceJob.Approve"];
+
 const ALL_ADMIN_SECTIONS = [
     {
         label: "Overview",
@@ -30,7 +33,7 @@ const ALL_ADMIN_SECTIONS = [
             { to: "/dashboard/breach", label: "Breach management", icon: "shieldAlert", tone: "red", alert: "breach", perm: ["Breaches.View"] },
             { to: "/dashboard/dpia", label: "DPIA", icon: "fileSearch", tone: "violet", alert: "dpia", perm: ["DPIA.View"] },
             { to: "/dashboard/retention", label: "Retention & erasure", icon: "archive", tone: "orange", alert: "erasure", perm: ["RetentionPolicy.View"] },
-            { to: "/dashboard/connectors", label: "Data connectors", icon: "link", tone: "sky", perm: ["RetentionPolicy.View"] },
+            { to: "/dashboard/connectors", label: "Data connectors", icon: "link", tone: "sky", perm: CONNECTOR_PERMS },
             { to: "/dashboard/checklist", label: "Compliance checklist", icon: "checklist", tone: "green", perm: ["Audit.View"] },
             { to: "/dashboard/rules", label: "Rules & Acts", icon: "book", tone: "indigo" },
             { to: "/dashboard/audit", label: "Audit trail", icon: "history", tone: "teal", perm: ["Audit.View"] },

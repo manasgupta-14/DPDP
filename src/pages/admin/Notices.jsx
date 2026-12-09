@@ -16,6 +16,8 @@ import { formatDate } from "../../utils/breach.js";
 const th = "px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted";
 const td = "px-3 py-3 text-sm text-ink-2";
 const isPublished = (s) => String(s).toLowerCase() === "published";
+const isArchived = (s) => String(s).toLowerCase() === "archived";
+const isLocked = (s) => isPublished(s) || isArchived(s);
 
 function StatusPill({ status }) {
     return isPublished(status)
@@ -105,7 +107,8 @@ function EditorModal({ id, onClose, onChanged }) {
     }, [id]);
 
     const n = state.notice;
-    const locked = n && isPublished(n.status);
+    const locked = n && isLocked(n.status);
+    const archived = n && isArchived(n.status);
     const template = state.templates.find((t) => t.id === templateId);
     const nameOf = (code) => state.purposes.find((p) => p.code === code)?.name ?? code;
     const options = useMemo(() => [...state.purposes, ...picked.filter((c) => !state.purposes.some((p) => p.code === c)).map((c) => ({ code: c, name: c }))], [state.purposes, picked]);
@@ -163,8 +166,8 @@ function EditorModal({ id, onClose, onChanged }) {
                     <>
                         <div className="pr-8">
                             <p className="font-mono text-xs text-muted">{n.code} · v{n.version}</p>
-                            <div className="mt-1 flex items-center gap-2"><h2 className="text-lg font-semibold">{locked ? "Published notice" : "Edit draft notice"}</h2><StatusPill status={n.status} /></div>
-                            {locked && <p className="mt-1 text-sm text-ink-3">Published notices are locked. Use "New version" in the list to make changes.</p>}
+                            <div className="mt-1 flex items-center gap-2"><h2 className="text-lg font-semibold">{archived ? "Archived notice" : locked ? "Published notice" : "Edit draft notice"}</h2><StatusPill status={n.status} /></div>
+                            {locked && <p className="mt-1 text-sm text-ink-3">{archived ? "This version is archived because a newer version was published. It is read-only." : "Published notices are locked. Use \"New version\" in the list to make changes."}</p>}
                             {n.hash && <p className="mt-1 break-all font-mono text-[11px] text-muted">SHA-256: {n.hash}</p>}
                         </div>
 
@@ -323,7 +326,7 @@ export default function Notices() {
                                         <td className={`${td} whitespace-nowrap`}>{formatDate(r.createdAt)}</td>
                                         <td className={`${td} whitespace-nowrap pr-5 text-right`}>
                                             <button type="button" onClick={() => { setFlash(""); setOpenId(r.id); }} className="font-semibold text-brand-ink hover:underline">{isPublished(r.status) ? "View" : "Edit"}</button>
-                                            {isPublished(r.status) && canNow(["Notices.Create"]) && (
+                                            {isPublished(r.status) && (
                                                 <button type="button" onClick={() => newVersion(r)} disabled={busyId === r.id} className="ml-4 font-semibold text-info-ink hover:underline disabled:opacity-50">{busyId === r.id ? "Creating..." : "New version"}</button>
                                             )}
                                         </td>

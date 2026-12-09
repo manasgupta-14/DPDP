@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { approveJob, cancelJob, dryRunJob, getComplianceJob, getComplianceJobs, JOB_STATUSES, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
+import { approveJob, cancelJob, dryRunJob, getComplianceJob, getComplianceJobs, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
-import { Empty, errText, lbl, Pill, PrincipalPicker, Shimmer, td, th } from "./bits.jsx";
+import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
 
 const APPROVABLE = 1; // AwaitingApproval
-const CANCELLABLE = new Set([0, 1, 2]); // before it starts running
+const CANCELLABLE = new Set([0, 1, 2, 3, 7]); // backend cancels anything except Completed; a Running job stops at its next lease check
+const RETRYABLE = new Set([4, 6]); // PartiallyCompleted / Failed never restart by themselves (manual retry only)
 const ACTIVE = new Set([2, 3]); // Queued / Running: keep refreshing
 
 function DryRunTable({ job }) {
@@ -38,22 +39,54 @@ function DryRunTable({ job }) {
     );
 }
 
+// R3: Completed + not verified is NOT the same as "erased and checked". Say so clearly.
+function VerifiedCell({ s }) {
+    if (s.status === 2) {
+        if (s.verifiedZero) return <Pill tone="ok" title="Re-checked after execution: no matching rows remain">Verified zero</Pill>;
+        return (
+            <>
+                <Pill tone="warn" title="Nothing was re-checked for this step">Not verified</Pill>
+                <span className="mt-1 block max-w-[180px] text-xs text-warn-ink">Completed, but no identity key was found, so there was nothing to verify. Link the identity, then re-run if data may still exist.</span>
+            </>
+        );
+    }
+    if (s.status === 3) return <Pill tone="warn">Not verified</Pill>;
+    if (s.status === 4) return <Pill tone="bad" title="A step is only Completed after the re-check finds 0 rows">No</Pill>;
+    return "-";
+}
+
+function StepError({ s, jobStatus }) {
+    const { permanent, message } = parseStepError(s.error);
+    if (!message) return null;
+    // A Completed step keeps an informational note (e.g. "no identity link found"); it is not an error.
+    if (s.status === 2) return <span className="mt-0.5 block max-w-[240px] break-words text-xs font-normal text-warn-ink">{message}</span>;
+    if (s.status === 5) return <span className="mt-0.5 block max-w-[240px] break-words text-xs font-normal text-ink-3">{message}</span>;
+    return (
+        <span className="mt-0.5 block max-w-[260px] break-words text-xs font-normal text-bad-ink">
+            {message}
+            {s.status === 4 && permanent && <span className="mt-1 block font-semibold">Permanent: this step will not retry by itself. Fix the mapping / schema / permission, then press Retry job.</span>}
+            {s.status === 4 && !permanent && (jobStatus === 2 || jobStatus === 3) && <span className="mt-1 block font-semibold text-ink-3">Temporary: the worker will retry with backoff.</span>}
+            {s.status === 4 && !permanent && jobStatus !== 2 && jobStatus !== 3 && <span className="mt-1 block font-semibold text-ink-3">Retries are used up. Press Retry job after checking the data source.</span>}
+        </span>
+    );
+}
+
 function Steps({ job, sources }) {
     const nameOf = (s) => s.dataSourceName || sources.find((x) => x.id === s.dataSourceId)?.name || shortId(s.dataSourceId);
     if (!job.steps.length) return <p className="text-sm text-muted">No steps.</p>;
     return (
         <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[720px]">
-                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Status</th><th className={th}>Estimated</th><th className={th}>Matched</th><th className={th}>Affected</th><th className={th}>Verified zero</th><th className={`${th} pr-4`}>Retries</th></tr></thead>
+            <table className="w-full min-w-[780px]">
+                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Status</th><th className={th}>Estimated</th><th className={th}>Matched</th><th className={th}>Affected</th><th className={th}>Verification</th><th className={`${th} pr-4`}>Retries</th></tr></thead>
                 <tbody className="divide-y divide-line">
                     {job.steps.map((s) => (
                         <tr key={s.id} className="align-top">
-                            <td className={`${td} pl-4 font-medium text-ink`}>{nameOf(s)}{s.error && <span className="mt-0.5 block max-w-[240px] break-words text-xs font-normal text-bad-ink">{s.error}</span>}</td>
-                            <td className={td}><Pill tone={toneOf(STEP_STATUSES, s.status)}>{labelOf(STEP_STATUSES, s.status)}</Pill></td>
+                            <td className={`${td} pl-4 font-medium text-ink`}>{nameOf(s)}<StepError s={s} jobStatus={job.status} /></td>
+                            <td className={td}><Pill tone={toneOf(STEP_STATUSES, s.status)}>{labelOf(STEP_STATUSES, s.status)}</Pill>{s.status === 4 && parseStepError(s.error).permanent && <span className="mt-1 block"><Pill tone="bad">Permanent</Pill></span>}</td>
                             <td className={td}>{s.estimated}</td>
                             <td className={td}>{s.matched}</td>
                             <td className={td}>{s.affected}</td>
-                            <td className={td}>{s.status === 2 || s.status === 3 ? (s.verifiedZero ? <Pill tone="ok">Yes</Pill> : <Pill tone="warn">No</Pill>) : "-"}</td>
+                            <td className={td}><VerifiedCell s={s} /></td>
                             <td className={`${td} pr-4`}>{s.retries}</td>
                         </tr>
                     ))}
@@ -78,6 +111,7 @@ function NewJobForm({ sources, onClose, onCreated }) {
     const submit = async (e) => {
         e.preventDefault();
         const found = {};
+        if (!isJobTypeSupported(type)) found.type = "This job type is not supported yet.";
         if (needsPrincipal && !principal) found.principal = "Select the data principal this job is for.";
         if (sourceRequestId.trim() && !/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(sourceRequestId.trim())) found.req = "That is not a valid request ID.";
         setErrors(found);
@@ -99,8 +133,10 @@ function NewJobForm({ sources, onClose, onCreated }) {
                 </div>
                 <label className={lbl}>Job type
                     <select value={type} onChange={(e) => setType(Number(e.target.value))} disabled={busy} className={field}>
-                        {JOB_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                        {JOB_TYPES.map((t) => <option key={t.value} value={t.value} disabled={!t.enabled}>{t.enabled ? t.label : `${t.label} (not available yet)`}</option>)}
                     </select>
+                    <span className="mt-1 block text-xs text-muted">Only Erasure and Retention sweep can run today. Correction and DSAR export are rejected by the server until they are enabled.</span>
+                    <span className={errText}>{errors.type}</span>
                 </label>
                 <div className={lbl}>Data principal {!needsPrincipal && <span className="font-normal text-muted">(optional for a retention sweep)</span>}
                     <PrincipalPicker value={principal} onChange={(p) => { setPrincipal(p); setErrors((er) => ({ ...er, principal: undefined })); }} disabled={busy} />
@@ -128,12 +164,32 @@ function NewJobForm({ sources, onClose, onCreated }) {
     );
 }
 
+// R3: PartialMask keeps the last 4 characters. Count the active Partial-mask columns of the sources this job touches
+// (best effort: needs DataSource.View, silently skipped without it).
+function usePartialMaskCount(job) {
+    const [count, setCount] = useState(0);
+    const ids = useMemo(() => [...new Set((job?.steps ?? []).map((s) => s.dataSourceId).filter(Boolean))].join(","), [job]);
+    const applies = job && (job.type === 0 || job.type === 3);
+    useEffect(() => {
+        let active = true;
+        if (!applies || !ids || !canNow(["DataSource.View"])) return undefined;
+        Promise.all(ids.split(",").map((id) => getMappingsByDataSource(id, false))).then((all) => {
+            if (!active) return;
+            setCount(all.reduce((n, r) => n + (r.ok ? r.data.filter((m) => m.active && !m.exempt && m.action === 0 && m.mask === 4).length : 0), 0));
+        });
+        return () => { active = false; };
+    }, [ids, applies]);
+    return applies ? count : 0;
+}
+
 function JobDetail({ jobId, sources, onClose, onChanged }) {
-    const manage = canNow(["RetentionPolicy.Manage"]);
+    const canRun = canNow(["ComplianceJob.Run"]); // cancel / retry
+    const canApprove = canNow(["ComplianceJob.Approve"]);
     const [state, setState] = useState({ loading: true, job: null, error: "" });
     const [busy, setBusy] = useState("");
     const [error, setError] = useState("");
     const [confirm, setConfirm] = useState(false);
+    const [confirmRetry, setConfirmRetry] = useState(false);
 
     const load = useCallback(async (silent) => {
         if (!silent) setState((s) => ({ ...s, loading: true }));
@@ -157,15 +213,19 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
     const act = async (kind) => {
         setBusy(kind);
         setError("");
-        const res = kind === "approve" ? await approveJob(jobId) : await cancelJob(jobId);
+        const res = kind === "approve" ? await approveJob(jobId) : kind === "retry" ? await retryJob(jobId) : await cancelJob(jobId);
         setBusy("");
         setConfirm(false);
+        setConfirmRetry(false);
         if (!res.ok) return setError(res.error);
         setState({ loading: false, job: res.data, error: "" });
         onChanged();
     };
 
     const j = state.job;
+    const partialMasks = usePartialMaskCount(j);
+    const verifyGap = !!j && j.status !== 0 && j.steps.some((s) => s.status === 2 && !s.verifiedZero);
+    const permanentSteps = j ? j.steps.filter((s) => s.status === 4 && parseStepError(s.error).permanent).length : 0;
     return (
         <Modal title="Compliance job" onClose={() => !busy && onClose()}>
             <div className={`${panel} max-h-[88vh] space-y-4 overflow-y-auto p-5 sm:p-6`}>
@@ -181,17 +241,27 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                             </div>
                             <p className="mt-1 break-all font-mono text-[11px] text-muted">ID {j.id}{j.dataPrincipalId ? ` · principal ${j.dataPrincipalId}` : ""}</p>
                         </div>
-                        {j.status === 7 && <Alert tone="warning">Every source is blocked by an active legal hold, so this job cannot be approved. Release the hold or cancel the job.</Alert>}
+                        {j.status === 7 && <Alert tone="warning">A source is blocked by an active legal hold, so this job cannot be approved or completed. Release the hold, or cancel the job.</Alert>}
+                        {j.status === 2 && <Alert tone="info">Queued. The worker runs it as soon as it is due. If a source fails for a temporary reason (timeout, deadlock, network) the job is retried up to {RETRY_POLICY.maxAttempts} times with a growing wait ({RETRY_POLICY.backoff}). After that it is marked Failed.</Alert>}
+                        {j.status === 3 && <Alert tone="info">Running. If you cancel it now, the worker notices at its next check and stops without changing the job any further.</Alert>}
+                        {j.status === 4 && <Alert tone="warning">Partially completed: some sources finished and some did not. This job does <b>not</b> run again by itself. Fix the cause shown on the failed step, then use <b>Retry job</b>; only failed steps run again.</Alert>}
+                        {j.status === 6 && <Alert>Failed (dead-letter). {permanentSteps ? "A step hit a permanent error (mapping, schema, permission or constraint), so retrying alone will not help." : `The job used up its ${RETRY_POLICY.maxAttempts} attempts.`} It does <b>not</b> run again by itself. Fix the cause shown on the step, then use <b>Retry job</b>.</Alert>}
+                        {j.status === 8 && <Alert tone="info">Cancelled. Nothing more will run for this job.</Alert>}
+                        {partialMasks > 0 && <Alert tone="warning"><b>Partial, not full erasure.</b> {partialMasks} mapped column{partialMasks === 1 ? "" : "s"} in these sources use Partial mask, which keeps the last 4 characters of the value. Change the mapping to Row-unique token or Type-safe constant if the value must be fully erased.</Alert>}
+                        {verifyGap && <Alert tone="warning"><b>Verification gap.</b> At least one step is Completed but was not verified (no identity key was found for this person in that source). Nothing was changed there and nothing was re-checked, so do not treat it as erased.</Alert>}
                         {j.approvedAt && <p className="text-xs text-ink-3">Approved {formatDate(j.approvedAt)}{j.approvedBy ? ` by ${shortId(j.approvedBy)}` : ""}.</p>}
                         <div><p className="mb-2 text-sm font-semibold text-ink">Dry-run impact</p><DryRunTable job={j} /></div>
                         <div><p className="mb-2 text-sm font-semibold text-ink">Steps</p><Steps job={j} sources={sources} /></div>
                         <Alert>{error || state.error}</Alert>
+                        {confirmRetry && <Alert tone="warning">Retry resets the retry counter and runs only the failed steps again. Completed and blocked steps stay as they are. Make sure the cause shown on the step is fixed first.</Alert>}
                         {confirm && <Alert tone="warning">Approving queues this job. Matching rows will be masked, nullified or deleted in the connected databases. This cannot be undone.</Alert>}
                         <div className="flex flex-wrap justify-end gap-2.5">
                             <button type="button" onClick={() => load(false)} disabled={!!busy} className={ghostBtn}><Icon name="refresh" className="h-4 w-4" />Refresh</button>
-                            {manage && CANCELLABLE.has(j.status) && <button type="button" onClick={() => act("cancel")} disabled={!!busy} className={ghostBtn}>{busy === "cancel" ? "Cancelling..." : "Cancel job"}</button>}
-                            {manage && j.status === APPROVABLE && !confirm && <button type="button" onClick={() => setConfirm(true)} className={primaryBtn}>Approve &amp; queue</button>}
-                            {manage && j.status === APPROVABLE && confirm && <button type="button" onClick={() => act("approve")} disabled={!!busy} className={dangerBtn}>{busy === "approve" ? "Approving..." : "Yes, approve and queue"}</button>}
+                            {canRun && CANCELLABLE.has(j.status) && <button type="button" onClick={() => act("cancel")} disabled={!!busy} className={ghostBtn}>{busy === "cancel" ? "Cancelling..." : "Cancel job"}</button>}
+                            {canRun && RETRYABLE.has(j.status) && !confirmRetry && <button type="button" onClick={() => setConfirmRetry(true)} className={primaryBtn}><Icon name="refresh" className="h-4 w-4" />Retry job</button>}
+                            {canRun && RETRYABLE.has(j.status) && confirmRetry && <button type="button" onClick={() => act("retry")} disabled={!!busy} className={dangerBtn}>{busy === "retry" ? "Queuing..." : "Yes, retry failed steps"}</button>}
+                            {canApprove && j.status === APPROVABLE && !confirm && <button type="button" onClick={() => setConfirm(true)} className={primaryBtn}>Approve &amp; queue</button>}
+                            {canApprove && j.status === APPROVABLE && confirm && <button type="button" onClick={() => act("approve")} disabled={!!busy} className={dangerBtn}>{busy === "approve" ? "Approving..." : "Yes, approve and queue"}</button>}
                         </div>
                     </>
                 )}
@@ -201,7 +271,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
 }
 
 export default function JobsTab({ sources, query }) {
-    const manage = canNow(["RetentionPolicy.Manage"]);
+    const canRun = canNow(["ComplianceJob.Run"]); // new job, run due jobs
     const [status, setStatus] = useState("");
     const [state, setState] = useState({ loading: true, rows: [], error: "" });
     const [modal, setModal] = useState(null);
@@ -238,19 +308,19 @@ export default function JobsTab({ sources, query }) {
     return (
         <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-3xl text-sm text-ink-3">Every erasure, correction or export starts with a dry run. Review what would change per data source, then approve to queue it. A background worker picks queued jobs up automatically.</p>
+                <p className="max-w-3xl text-sm text-ink-3">Every erasure or retention sweep starts with a dry run. Review what would change per data source, then approve to queue it. A background worker picks queued jobs up automatically. You only see and run your own organisation's jobs.</p>
                 <div className="flex flex-wrap items-center gap-2">
                     <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status" className={`${field} !mt-0 w-48`}>
                         <option value="">All statuses</option>
                         {JOB_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                     <button type="button" onClick={load} disabled={state.loading} className={ghostBtn}><Icon name="refresh" className={`h-4 w-4 ${state.loading ? "animate-spin" : ""}`} />Refresh</button>
-                    {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "due" }); }} className={ghostBtn}><Icon name="play" className="h-4 w-4" />Run due jobs</button>}
-                    {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "new" }); }} className={primaryBtn}>+ New job</button>}
+                    {canRun && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "due" }); }} className={ghostBtn}><Icon name="play" className="h-4 w-4" />Run due jobs</button>}
+                    {canRun && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "new" }); }} className={primaryBtn}>+ New job</button>}
                 </div>
             </div>
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
-            {state.error && <Alert action={<button type="button" onClick={load} className="shrink-0 font-semibold underline">Retry</button>}>{state.error}</Alert>}
+            <ErrorState error={state.error} onRetry={load} />
             <div className={`${panel} overflow-hidden`}>
                 {state.loading ? <Shimmer rows={4} /> : rows.length === 0 ? (
                     <Empty title={state.rows.length ? "No jobs match this search" : state.error ? "Jobs could not be loaded" : "No compliance jobs"}>{state.rows.length || state.error ? "Try another search or status." : 'Use "New job" to run the first dry run.'}</Empty>
@@ -283,7 +353,7 @@ export default function JobsTab({ sources, query }) {
                 <Modal title="Run due jobs" onClose={() => !running && setModal(null)}>
                     <div className={`${panel} mx-auto max-w-md space-y-4 p-5 sm:p-6`}>
                         <h2 className="pr-8 text-lg font-semibold">Run due jobs now?</h2>
-                        <p className="text-sm text-ink-3">Processes up to 10 approved jobs right away instead of waiting for the background worker. Data in the connected databases changes and cannot be restored.</p>
+                        <p className="text-sm text-ink-3">Processes up to 10 approved jobs of your organisation right away instead of waiting for the background worker. Other organisations' jobs are never touched. Data in the connected databases changes and cannot be restored.</p>
                         <div className="flex justify-end gap-2.5">
                             <button type="button" onClick={() => setModal(null)} disabled={running} className={ghostBtn}>Cancel</button>
                             <button type="button" onClick={runDue} disabled={running} className={primaryBtn}>{running ? "Running..." : "Run now"}</button>

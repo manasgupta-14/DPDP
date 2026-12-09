@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { isDenied } from "../../../api/connector.js";
+import Alert from "../../shared/Alert.jsx";
+import Icon from "../../shared/Icon.jsx";
 import { shortId } from "./helpers.js";
 import { listDataPrincipals } from "../../../api/dataPrincipals.js";
 import { field } from "../../shared/ui.js";
@@ -20,6 +23,24 @@ export function Pill({ tone = "muted", children, title }) {
     return <span title={title} className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${TONES[tone] || TONES.muted}`}>{children}</span>;
 }
 
+
+// R1: a 403 shows one clean "Access denied" state (no raw error text, no retry that cannot succeed).
+export function AccessDenied({ children, compact }) {
+    return (
+        <div role="alert" className={`mx-auto max-w-lg text-center ${compact ? "py-8" : "py-14"}`}>
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-warn-soft text-warn-ink"><Icon name="lock" className="h-6 w-6" /></span>
+            <h3 className="mt-3 text-base font-bold text-ink">Access denied</h3>
+            <p className="mt-1.5 text-sm text-ink-3">{children || "Your role does not include the permission needed for this section. Ask an administrator to add it in Roles & permissions."}</p>
+        </div>
+    );
+}
+
+// Shows the Access Denied state for a 403, a normal error alert (with optional Retry) for everything else.
+export function ErrorState({ error, onRetry }) {
+    if (!error) return null;
+    if (isDenied(error)) return <div className="rounded-[12px] border border-warn/30 bg-warn-soft"><AccessDenied compact>{error.replace(/^Access denied\.\s*/, "")}</AccessDenied></div>;
+    return <Alert action={onRetry ? <button type="button" onClick={onRetry} className="shrink-0 font-semibold underline">Retry</button> : null}>{error}</Alert>;
+}
 
 export const Shimmer = ({ rows = 4 }) => (
     <div className="space-y-2 p-4" aria-busy="true">{Array.from({ length: rows }, (_, i) => <div key={i} className="pg-shimmer h-10 rounded-lg" />)}</div>
