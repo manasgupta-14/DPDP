@@ -1,4 +1,3 @@
-
 const RULES = [
     ["GET", "/api/Audit/logs", "Audit.View"],
     ["GET", "/api/ComplianceChecklist", "Audit.View"],

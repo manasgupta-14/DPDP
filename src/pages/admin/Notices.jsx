@@ -325,8 +325,8 @@ export default function Notices() {
                                         <td className={`${td} whitespace-nowrap`}>{r.purposesCount}</td>
                                         <td className={`${td} whitespace-nowrap`}>{formatDate(r.createdAt)}</td>
                                         <td className={`${td} whitespace-nowrap pr-5 text-right`}>
-                                            <button type="button" onClick={() => { setFlash(""); setOpenId(r.id); }} className="font-semibold text-brand-ink hover:underline">{isLocked(r.status) ? "View" : "Edit"}</button>
-                                            {isPublished(r.status) && canNow(["Notices.Create"]) && (
+                                            <button type="button" onClick={() => { setFlash(""); setOpenId(r.id); }} className="font-semibold text-brand-ink hover:underline">{isPublished(r.status) ? "View" : "Edit"}</button>
+                                            {isPublished(r.status) && (
                                                 <button type="button" onClick={() => newVersion(r)} disabled={busyId === r.id} className="ml-4 font-semibold text-info-ink hover:underline disabled:opacity-50">{busyId === r.id ? "Creating..." : "New version"}</button>
                                             )}
                                         </td>
