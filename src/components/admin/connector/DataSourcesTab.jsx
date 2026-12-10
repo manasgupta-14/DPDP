@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { createDataSource, DB_TYPES, deleteDataSource, healthLabel, HEALTH_TONE, labelOf, testDataSource, updateDataSource } from "../../../api/connector.js";
+import { useMemo, useRef, useState } from "react";
+import { createDataSource, DB_TYPES, deleteDataSource, getDataSource, healthLabel, HEALTH_TONE, labelOf, testDataSource, updateDataSource } from "../../../api/connector.js";
 import { getOrgHierarchy } from "../../../api/orgUnit.js";
 import { flatten } from "../../../utils/orgUnit.js";
 import { formatDate } from "../../../utils/breach.js";
@@ -21,6 +21,22 @@ function SourceForm({ source, onClose, onSaved }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const internal = Number(form.dbType) === 0;
+    const [loading, setLoading] = useState(editing);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const touched = useRef(false); // user already typed: the fresh copy must not overwrite it
+
+    // Edit: load the latest copy of this source (GET /api/DataSources/{id}) so the form never shows stale values.
+    useEffect(() => {
+        if (!editing) return undefined;
+        let active = true;
+        getDataSource(source.id).then((res) => {
+            if (!active) return;
+            if (res.ok) { if (!touched.current) setForm((f) => ({ ...f, name: res.data.name, dbType: res.data.dbType, mode: res.data.mode, orgUnitId: res.data.orgUnitId })); }
+            else { setLoadFailed(true); setError(res.error || "Could not load the latest copy of this data source."); }
+            setLoading(false);
+        });
+        return () => { active = false; };
+    }, [editing, source?.id]);
 
     useEffect(() => {
         let active = true;
@@ -28,7 +44,7 @@ function SourceForm({ source, onClose, onSaved }) {
         return () => { active = false; };
     }, []);
 
-    const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); setErrors((er) => ({ ...er, [k]: undefined })); };
+    const set = (k) => (e) => { touched.current = true; setForm((f) => ({ ...f, [k]: e.target.value })); setErrors((er) => ({ ...er, [k]: undefined })); };
 
     const submit = async (e) => {
         e.preventDefault();
@@ -98,7 +114,7 @@ function SourceForm({ source, onClose, onSaved }) {
                 <Alert>{error}</Alert>
                 <div className="flex justify-end gap-2.5 pt-1">
                     <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
-                    <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Saving..." : editing ? "Save changes" : "Add data source"}</button>
+                    <button type="submit" disabled={busy || loading || loadFailed} className={primaryBtn}>{busy ? "Saving..." : loading ? "Loading..." : editing ? "Save changes" : "Add data source"}</button>
                 </div>
             </form>
         </Modal>
