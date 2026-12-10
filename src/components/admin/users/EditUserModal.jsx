@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { updateUser } from "../../../api/users.js";
-import { isAdminLevelRoleName } from "../../../auth/access.js";
+import { canAssignRoleName, isAdminLevelRoleName } from "../../../auth/access.js";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { cleanPhoneInput, normalisePhone, phoneSubmitError } from "../../../utils/phone.js";
@@ -41,13 +41,13 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
         setErrors((current) => ({ ...current, phone: error || undefined }));
     };
     const checkPhone = () => {
-        if (!form.phone) return;
-        const error = phoneSubmitError(form.phone, { required: false });
+        const error = phoneSubmitError(form.phone, { required: true });
         setErrors((current) => ({ ...current, phone: error || undefined }));
     };
 
     // An admin-level role is hidden from the list for people who are not super admins. Keep it as it is.
     const hiddenRole = !!user.role && isAdminLevelRoleName(user.role) && !roles.some((r) => sameText(r.name, user.role));
+    const lockedCurrent = !!user.role && isAdminLevelRoleName(user.role) && !canAssignRoleName(user.role);
     const originalRoleId = roleIdFor(user, roles) || (hiddenRole ? user.roleId || "" : "");
     const roleId = pickedRole ?? originalRoleId;
     const changed =
@@ -63,7 +63,7 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
         const next = {};
         if (form.name.trim().length < 2) next.name = "Enter the full name.";
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Enter a valid email address.";
-        const phoneError = phoneSubmitError(form.phone, { required: false });
+        const phoneError = phoneSubmitError(form.phone, { required: true });
         if (phoneError) next.phone = phoneError;
         if (!roleId) next.roleId = "Select a role for this user.";
         if (users.some((u) => u.id !== user.id && sameText(u.email, form.email))) next.email = "This email is already used by another user.";
@@ -78,7 +78,10 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
             setApiError(res.error);
             return;
         }
-        onSaved(`${form.name.trim()} has been updated.${unitChanged ? " A new unit applies the next time they sign in." : ""}`);
+        onSaved(
+            `${form.name.trim()} has been updated.${unitChanged ? " A new unit applies the next time they sign in." : ""}`,
+            { id: user.id, name: form.name.trim(), email: form.email.trim().toLowerCase(), phone: form.phone.trim(), roleId },
+        );
     };
 
     return (
@@ -109,14 +112,14 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
 
                 <label className="block text-sm font-medium text-ink-2">
                     Role <span className="text-bad-ink">*</span>
-                    <select value={roleId} onChange={(e) => { setPickedRole(e.target.value); setErrors((c) => ({ ...c, roleId: undefined })); }} className={input} disabled={hiddenRole || rolesLoading || roles.length === 0}>
+                    <select value={roleId} onChange={(e) => { setPickedRole(e.target.value); setErrors((c) => ({ ...c, roleId: undefined })); }} className={input} disabled={rolesLoading || (roles.length === 0 && !hiddenRole)}>
                         {hiddenRole && <option value={roleId}>{user.role}</option>}
                         {!hiddenRole && <option value="">{rolesLoading ? "Loading roles..." : "Select a role"}</option>}
                         {roles.map((role) => (
-                            <option key={role.id} value={role.id}>{role.name}</option>
+                            <option key={role.id} value={role.id} disabled={!canAssignRoleName(role.name) && !sameText(role.name, user.role)}>{role.name}{!canAssignRoleName(role.name) && !sameText(role.name, user.role) ? " (super admin only)" : ""}</option>
                         ))}
                     </select>
-                    <span className="mt-1 block text-xs text-muted">{hiddenRole ? "Admin-level roles can only be changed by a super admin." : "Changing the role changes which modules and actions this user can access."}</span>
+                    <span className="mt-1 block text-xs text-muted">{lockedCurrent ? "This user has an admin-level role. Only a super admin can change it." : "Changing the role changes which modules and actions this user can access."}</span>
                     {rolesError && <span role="alert" className="mt-1 block text-xs text-warn-ink">Could not load roles: {rolesError}</span>}
                     {!rolesLoading && !rolesError && roles.length === 0 && (
                         <span className="mt-1 block text-xs text-warn-ink">No roles available. <Link to="/dashboard/roles/new" className="font-semibold underline">Create a role</Link> first.</span>

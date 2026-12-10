@@ -31,6 +31,9 @@ export async function registerUser({ name, email, organisation, phone, password 
 // The backend sends the OTP e-mail (SMTP) before it answers /login, so allow more than the default 15 s.
 const AUTH_TIMEOUT_MS = 45000;
 const apiMessage = (data) => String(data?.message ?? data?.Message ?? data?.error ?? data?.Error ?? "").trim();
+// Backend rate limit (10 tries per minute per IP on login / verify-otp) answers 429 with { message }.
+const TOO_MANY = "Too many attempts. Please wait a minute and try again.";
+const failure = (res) => (res.status === 429 ? apiMessage(res.data) || TOO_MANY : apiMessage(res.data) || res.error);
 
 export async function requestLoginOtp({ email, password }) {
     const res = await apiFetch("/api/Auth/login", {
@@ -44,10 +47,11 @@ export async function requestLoginOtp({ email, password }) {
         if (res.status === 401) {
             // A 401 with no body did not come from the API (for example a private dev tunnel), so say that.
             const apiError = apiMessage(res.data);
-            if (apiError) return { ok: false, error: /invalid email or password/i.test(apiError) ? "Email or password is incorrect." : apiError };
+            // Keep the backend text when it says how many tries are left before the 15-minute account lockout.
+            if (apiError) return { ok: false, error: /invalid email or password/i.test(apiError) && !/attempt\(s\) remaining/i.test(apiError) ? "Email or password is incorrect." : apiError };
             return { ok: false, error: "The server refused the request before it reached the API (401). If this is the live site, check that the backend tunnel is running and set to Public access." };
         }
-        return { ok: false, error: apiMessage(res.data) || res.error };
+        return { ok: false, error: failure(res) };
     }
 
     if (res.data?.otpRequired === false || res.data?.OtpRequired === false) {
@@ -67,7 +71,7 @@ export async function verifyLoginOtp({ email, otp }) {
 
     if (!res.ok) {
         if (res.status === 401) return { ok: false, error: apiMessage(res.data) || "Invalid or expired OTP." };
-        return { ok: false, error: apiMessage(res.data) || res.error };
+        return { ok: false, error: failure(res) };
     }
 
     // Ask the server who we are now that the cookie is set.
@@ -89,7 +93,7 @@ export async function requestPasswordResetOtp({ email }) {
         timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase() },
     });
-    if (!res.ok) return { ok: false, error: apiMessage(res.data) || res.error };
+    if (!res.ok) return { ok: false, error: failure(res) };
     return { ok: true, message: apiMessage(res.data) || "Password reset OTP sent to your email address. Valid for 10 minutes." };
 }
 
@@ -100,7 +104,7 @@ export async function resetPassword({ email, otp, newPassword, confirmPassword }
         timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase(), otp: String(otp).trim(), newPassword, confirmPassword },
     });
-    if (!res.ok) return { ok: false, error: apiMessage(res.data) || res.error };
+    if (!res.ok) return { ok: false, error: failure(res) };
     return { ok: true, message: apiMessage(res.data) || "Password reset successful. You can now log in with your new password." };
 }
 

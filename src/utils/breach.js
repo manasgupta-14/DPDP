@@ -36,6 +36,8 @@ export function normalizeIncident(r) {
         resolutionMessage: pick(r, ["resolutionMessage", "resolution"]),
         incidentDate: pick(r, ["incidentDate"]),
         discoveryDate: pick(r, ["discoveryDate"]),
+        deadlineUtc: pick(r, ["deadlineUtc"]),
+        isOverdue: typeof r?.isOverdue === "boolean" ? r.isOverdue : typeof r?.IsOverdue === "boolean" ? r.IsOverdue : null,
         reportedAt: pick(r, ["createdAt", "reportedAt", "reportedOn", "createdDate", "discoveryDate"]),
         reportedById: pick(r, ["reportedByUserId", "reportedById", "reporterId"]),
         reportedBy: pick(r, ["reportedByName", "reportedByFullName", "reporterName", "reportedByUserName", "reportedBy"]),
@@ -126,28 +128,29 @@ export function timeAgo(value) {
 export const isUnassigned = (incident) => !incident.assignedTo && !incident.assignedToId;
 
 // DPDP Rules: the Board must be told within 72 hours of becoming aware of a breach.
-// The backend does not always store a discovery date (for example when a grievance is escalated),
-// so the clock starts from the discovery date when there is one, and otherwise from the time it was reported.
+// The backend always stores DiscoveryDate (set to "now" when a grievance is escalated) and sends the
+// finished deadline as DeadlineUtc. The clock uses that; there is no fallback to the report time.
+// Like the backend, the clock stops for Closed / Resolved / Mitigated incidents.
 export const BOARD_WINDOW_HOURS = 72;
 
 export function boardWindow(incident, nowMs = Date.now()) {
-    if (!incident || isFinished(incident.status)) return null;
+    if (!incident || isFinished(incident.status) || sameText(incident.status, "mitigated")) return null;
     const discovered = toDate(incident.discoveryDate);
-    const start = discovered || toDate(incident.reportedAt);
-    if (!start) return null;
-    const deadline = start.getTime() + BOARD_WINDOW_HOURS * 3600000;
-    const msLeft = deadline - nowMs;
+    const backendDeadline = toDate(incident.deadlineUtc);
+    const deadlineMs = backendDeadline ? backendDeadline.getTime() : discovered ? discovered.getTime() + BOARD_WINDOW_HOURS * 3600000 : null;
+    if (deadlineMs === null) return null;
+    const startMs = deadlineMs - BOARD_WINDOW_HOURS * 3600000;
+    const msLeft = deadlineMs - nowMs;
     const abs = Math.abs(msLeft);
     const hours = Math.floor(abs / 3600000);
     const minutes = Math.floor((abs % 3600000) / 60000);
     const span = hours >= 24 ? `${Math.floor(hours / 24)}d ${hours % 24}h` : `${hours}h ${minutes}m`;
     return {
-        deadline: new Date(deadline),
+        deadline: new Date(deadlineMs),
         overdue: msLeft < 0,
         urgent: msLeft >= 0 && msLeft < 12 * 3600000,
         label: msLeft < 0 ? `Board notice overdue by ${span}` : `${span} left to notify the Board`,
-        fromReport: !discovered,
-        pct: Math.min(100, Math.max(0, ((nowMs - start.getTime()) / (BOARD_WINDOW_HOURS * 3600000)) * 100)),
+        pct: Math.min(100, Math.max(0, ((nowMs - startMs) / (BOARD_WINDOW_HOURS * 3600000)) * 100)),
     };
 }
 

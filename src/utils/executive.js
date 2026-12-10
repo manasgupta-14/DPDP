@@ -1,4 +1,4 @@
-import { isFinished, sameText } from "./breach.js";
+import { boardWindow, isFinished, sameText } from "./breach.js";
 import { STATUS as DPIA_STATUS, displayStatus } from "./dpia.js";
 import { toDate } from "./audit.js";
 
@@ -246,9 +246,9 @@ export function buildExecutive(data, now = new Date()) {
         });
     }
     openInc.forEach((i) => {
-        const t = toTime(i.discoveryDate) ?? toTime(i.reportedAt);
-        if (t === null) return;
-        const due = t + 72 * 3600000;
+        const w = boardWindow(i, nowMs);
+        if (!w) return;
+        const due = w.deadline.getTime();
         const hrs = Math.round((due - nowMs) / 3600000);
         if (hrs < -24 * 14) return;
         deadlines.push({ key: `b-${i.id}`, icon: "alert", title: `Breach: ${i.title}`, meta: hrs < 0 ? `72-hour intimation window passed ${-hrs}h ago` : `${hrs}h left in 72-hour intimation window`, tone: hrs < 0 ? "bad" : "warn", at: due, to: `/dashboard/breach?incident=${encodeURIComponent(i.id)}` });

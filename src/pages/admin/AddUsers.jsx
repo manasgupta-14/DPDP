@@ -13,13 +13,14 @@ import Icon from "../../components/shared/Icon.jsx";
 import Modal from "../../components/shared/Modal.jsx";
 import { toDate } from "../../utils/audit.js";
 import { cleanPhoneInput, phoneSubmitError } from "../../utils/phone.js";
-import { assignableRoles, canNow, currentUserId, isOrgWideNow } from "../../auth/access.js";
+import { canAssignRoleName, canNow, currentUserId, isAdminLevelRoleName, isOrgWideNow } from "../../auth/access.js";
 import { Avatar, Chip, SegTabs, StatusPill } from "../../components/shared/People.jsx";
 import { actionBtn, dangerAct, okAct } from "../../components/shared/peopleUi.js";
 
 const EMPTY = { name: "", email: "", phone: "", password: "", roleId: "", orgUnitId: "" };
-// Deactivate / Activate is offered only for DPO accounts on this screen.
-const isDpoRole = (role) => /^dpo$/i.test(String(role ?? "").trim());
+// Deactivate is offered for every staff role the backend allows. Admin-level roles (SuperAdmin, SystemAdmin, Admin, DPO)
+// are refused by PATCH /api/User/toggle-status ("Admin accounts cannot be deactivated."), so they get no Deactivate button;
+// if one of them is already inactive, Activate still works and is shown.
 const input = "mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-focus/40";
 
 export default function AddUsers() {
@@ -78,7 +79,7 @@ export default function AddUsers() {
         getRoleOptions().then((res) => {
             if (!active) return;
             if (res.ok) {
-                setRoles(assignableRoles(staffRoles(res.data)));
+                setRoles(staffRoles(res.data));
                 setRolesError("");
             } else {
                 setRoles([]);
@@ -168,7 +169,13 @@ export default function AddUsers() {
         setRefreshing(false);
     };
 
-    const onEdited = (message) => {
+    const onEdited = (message, saved) => {
+        if (saved) {
+            const newRole = roles.find((r) => String(r.id) === String(saved.roleId));
+            setUsers((list) => list.map((u) => (u.id === saved.id
+                ? { ...u, name: saved.name || u.name, email: saved.email || u.email, phone: saved.phone ?? u.phone, roleId: saved.roleId || u.roleId, role: newRole?.name ?? u.role }
+                : u)));
+        }
         setEditing(null);
         setNotice(message);
         setTimeout(() => setNotice(""), 4000);
@@ -195,7 +202,9 @@ export default function AddUsers() {
         return (
             <div className="flex flex-wrap items-center gap-1.5">
                 <button type="button" disabled={busy} onClick={() => setEditing(u)} className={actionBtn}>Edit</button>
-                {isDpoRole(u.role) && (
+                {u.active && isAdminLevelRoleName(u.role) ? (
+                    <span className="text-xs text-muted" title="The server does not allow deactivating admin-level accounts.">Protected</span>
+                ) : (
                     <button
                         type="button"
                         disabled={busy || u.id.toLowerCase() === me}
@@ -278,7 +287,7 @@ export default function AddUsers() {
                                 <select value={form.roleId} onChange={set("roleId")} className={input} disabled={rolesLoading || roles.length === 0}>
                                     <option value="">{rolesLoading ? "Loading roles..." : "Select a role"}</option>
                                     {roles.map((role) => (
-                                        <option key={role.id} value={role.id}>{role.name}</option>
+                                        <option key={role.id} value={role.id} disabled={!canAssignRoleName(role.name)}>{role.name}{canAssignRoleName(role.name) ? "" : " (super admin only)"}</option>
                                     ))}
                                 </select>
                                 {rolesError && <span role="alert" className="mt-1 block text-xs text-warn-ink">Could not load roles: {rolesError}</span>}
@@ -330,7 +339,7 @@ export default function AddUsers() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-6">
                     <div>
                         <h2 className="text-lg font-semibold">People in your organisation</h2>
-                        <p className="text-xs text-muted">Live from the server.{canEdit ? " Use Edit to update details or role. Deactivate is available for DPO accounts only." : ""}</p>
+                        <p className="text-xs text-muted">Live from the server.{canEdit ? " Use Edit to update details or role. Deactivate is available for all staff roles except admin-level accounts (SuperAdmin, SystemAdmin, Admin, DPO), which the server protects." : ""}</p>
                     </div>
                     <SegTabs
                         label="Filter users by status"

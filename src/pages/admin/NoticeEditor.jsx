@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { createNoticeVersion, getNotice, getPurposeDetails, getTemplateOptions, publishNotice, updateNotice } from "../../api/notices.js";
+import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
-import { LANGUAGES, isPublished, langLabel } from "../../utils/noticeApi.js";
+import { LANGUAGES, isArchived, isPublished, langLabel } from "../../utils/noticeApi.js";
 import { StatusPill } from "../../components/admin/notices/NoticeBadges.jsx";
 
 const PUBLISH_WARNING = "Publish this notice? A published notice is locked. To change it later you will need to create a new version.";
@@ -65,8 +66,10 @@ export default function NoticeEditor() {
         const tpl = templateList.find((t) => t.id === n.templateId);
         const own = tpl ? n.purposes.filter((c) => !tpl.purposes.includes(c)) : n.purposes;
         const translations = n.translations.length ? n.translations : [{ language: n.defaultLanguage, title: "", summary: "", isTranslated: true }];
+        const templateKnown = templateList.length === 0 || !!tpl || !n.templateId;
+        const templateId = templateKnown ? n.templateId : "";
         setNotice(n);
-        setForm({ templateId: n.templateId, defaultLanguage: n.defaultLanguage, purposes: own, translations });
+        setForm({ templateId, defaultLanguage: n.defaultLanguage, purposes: own, translations });
         setLang((l) => (translations.some((t) => t.language === l) ? l : n.defaultLanguage));
     }, []);
 
@@ -94,7 +97,9 @@ export default function NoticeEditor() {
     }, [id, tick, hydrate]);
 
     const template = templates.find((t) => t.id === form?.templateId) || null;
-    const published = notice ? isPublished(notice.status) : false;
+    const archived = notice ? isArchived(notice.status) : false;
+    // "published" yahan ka matlab: locked/read-only (Published ya Archived). Naya version sirf Published se banta hai.
+    const published = notice ? isPublished(notice.status) || archived : false;
     const merged = [...new Set([...(template?.purposes || []), ...(form?.purposes || [])])];
     const nameOf = (code) => purposes.find((p) => p.code === code)?.name || code;
     const allPurposes = [...purposes, ...merged.filter((c) => !purposes.some((p) => p.code === c)).map((c) => ({ code: c, name: c }))];
@@ -116,6 +121,8 @@ export default function NoticeEditor() {
 
     const validate = () => {
         if (!form.templateId) return "Select a template to save the notice.";
+        // Backend abhi unknown/deleted template ko chup-chaap skip kar deta hai (bug #2), isliye frontend pehle hi rok deta hai.
+        if (templates.length > 0 && !templates.some((t) => t.id === form.templateId)) return "The selected template is no longer available. Please choose another template.";
         const primary = form.translations.find((t) => t.language === form.defaultLanguage);
         if (!primary?.title.trim()) return `Enter the ${langLabel(form.defaultLanguage)} (primary) title.`;
         const tooLong = form.translations.find((t) => t.title.trim().length > 500);
@@ -125,6 +132,15 @@ export default function NoticeEditor() {
 
     const payload = () => ({ ...form, purposes: merged });
 
+    // Backend 400 (e.g. "Published notice cannot be edited directly") => notice ka latest status le aao
+    // taaki Save/Publish hat kar "Create new version" dikhe. Error message wahi rehta hai jo backend ne bheja.
+    const failWith = async (res) => {
+        setError(res.error);
+        if (res.status !== 400) return;
+        const fresh = await getNotice(id);
+        if (fresh.ok && isPublished(fresh.data.status)) hydrate(fresh.data, templates);
+    };
+
     const save = async () => {
         const problem = validate();
         if (problem) return setError(problem);
@@ -133,7 +149,7 @@ export default function NoticeEditor() {
         setFlash("");
         const res = await updateNotice(id, payload());
         setBusy("");
-        if (!res.ok) return setError(res.error);
+        if (!res.ok) return failWith(res);
         setFlash(res.data.message);
         load();
     };
@@ -148,11 +164,11 @@ export default function NoticeEditor() {
         const saved = await updateNotice(id, payload());
         if (!saved.ok) {
             setBusy("");
-            return setError(saved.error);
+            return failWith(saved);
         }
         const res = await publishNotice(id);
         setBusy("");
-        if (!res.ok) return setError(res.error);
+        if (!res.ok) return failWith(res);
         setFlash(res.data.message);
         load();
     };
@@ -195,11 +211,11 @@ export default function NoticeEditor() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                     {published ? (
-                        <button type="button" onClick={newVersion} disabled={busy === "version"} className={primaryBtn}>{busy === "version" ? "Creating..." : "Create new version"}</button>
+                        !archived && canNow(["Notices.Create"]) && <button type="button" onClick={newVersion} disabled={busy === "version"} className={primaryBtn}>{busy === "version" ? "Creating..." : "Create new version"}</button>
                     ) : (
                         <>
-                            <button type="button" onClick={save} disabled={!!busy} className={ghostBtn}>{busy === "save" ? "Saving..." : "Save draft"}</button>
-                            <button type="button" onClick={publish} disabled={!!busy} className={primaryBtn}>{busy === "publish" ? "Publishing..." : "Publish"}</button>
+                            {canNow(["Notices.Update"]) && <button type="button" onClick={save} disabled={!!busy} className={ghostBtn}>{busy === "save" ? "Saving..." : "Save draft"}</button>}
+                            {canNow(["Notices.Publish"]) && <button type="button" onClick={publish} disabled={!!busy} className={primaryBtn}>{busy === "publish" ? "Publishing..." : "Publish"}</button>}
                         </>
                     )}
                 </div>
@@ -219,6 +235,7 @@ export default function NoticeEditor() {
                         {notice.hash ? <p className="mt-1 break-all rounded-lg bg-subtle px-3 py-2 font-mono text-sm text-ink">{notice.hash}</p> : <p className="mt-1">{DASH}</p>}
                     </div>
                 )}
+                {archived && <p className="text-xs text-muted">Archived: a newer version of this notice was published, so this version is read-only.</p>}
                 {!published && <p className="text-xs text-muted">Draft: editable. Once published, this notice becomes read-only. To change it later, create a new version.</p>}
             </div>
 

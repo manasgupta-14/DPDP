@@ -72,6 +72,20 @@ function DpiaDetailInner({ id }) {
         return res.ok;
     }, [id]);
 
+    // Moving from one DPIA to another must not show the previous record or error while the new one loads.
+    const [loadedId, setLoadedId] = useState(id);
+    if (loadedId !== id) {
+        setLoadedId(id);
+        setLoading(true);
+        setError("");
+        setRecord(null);
+        setNotes("");
+        setNotesError("");
+        setPending(null);
+        setActionError("");
+        setDone("");
+    }
+
     useEffect(() => {
         let active = true;
         getDpia(id).then((res) => {
@@ -147,7 +161,7 @@ function DpiaDetailInner({ id }) {
             <Alert tone="success">{done}</Alert>
 
             <div className={compact ? "space-y-6" : "grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"}>
-                <AssessmentView title={record.title} details={decoded.structured ? decoded.details : null} legacyText={decoded.text} />
+                <AssessmentView title={record.title} details={decoded.structured ? decoded.details : null} legacyText={decoded.text} base={base} />
 
                 <aside className={compact ? "grid items-start gap-5 md:grid-cols-2" : "min-w-0 space-y-5 lg:sticky lg:top-24"}>
                     <section className={`${panel} px-5 py-4`}>

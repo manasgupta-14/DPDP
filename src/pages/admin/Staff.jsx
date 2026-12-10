@@ -13,7 +13,7 @@ import RowDetail, { RowLink } from "../../components/shared/RowDetail.jsx";
 import { useRowDetail } from "../../components/shared/useRowDetail.js";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { flatten } from "../../utils/orgUnit.js";
-import { assignableRoles, canNow, currentUserId, isOrgWideNow } from "../../auth/access.js";
+import { canNow, currentUserId, isOrgWideNow } from "../../auth/access.js";
 import Icon from "../../components/shared/Icon.jsx";
 import StatTile from "../../components/shared/StatTile.jsx";
 import { Avatar, Chip, SegTabs, StatusPill } from "../../components/shared/People.jsx";
@@ -260,7 +260,7 @@ export default function Staff() {
     }, [staff, query, status]);
 
     // Non-super users cannot hand out (or take over) admin-level roles.
-    const editRoles = useMemo(() => assignableRoles(roles), [roles]);
+    const editRoles = roles;
 
     const toggle = async (s) => {
         if (s.active && !window.confirm(`Deactivate ${s.name}? They will not be able to sign in until you activate them again.`)) return;
@@ -273,7 +273,13 @@ export default function Staff() {
         await load();
     };
 
-    const done = async (message) => {
+    const done = async (message, saved) => {
+        if (saved?.id) {
+            const newRole = roles.find((r) => String(r.id) === String(saved.roleId));
+            setStaff((list) => list.map((s) => (s.id === saved.id
+                ? { ...s, name: saved.name || s.name, email: saved.email || s.email, phone: saved.phone ?? s.phone, roleId: saved.roleId || s.roleId, role: newRole?.name ?? s.role }
+                : s)));
+        }
         setNotice(message);
         setMoving(null);
         setEditing(null);

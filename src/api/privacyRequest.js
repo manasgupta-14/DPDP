@@ -7,24 +7,22 @@ const first = (o, ...keys) => {
     return undefined;
 };
 
-const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const VALID_TYPES = ["Access", "Correction", "Completion", "Update", "Erasure", "Portability", "ProcessingSummary"];
 
-export async function raisePrivacyRequest({ dataPrincipalId, requestType, requestDetails }) {
-    // Check on the device first so a bad value never reaches the server.
-    if (!GUID_RE.test(String(dataPrincipalId ?? "").trim())) return { ok: false, status: 400, data: null, error: "Your account could not be identified. Please sign out and sign in again." };
+// SEC-13: the backend takes the data principal from the login token, so the id is never sent from here.
+export async function raisePrivacyRequest({ requestType, requestDetails }) {
     if (!VALID_TYPES.includes(requestType)) return { ok: false, status: 400, data: null, error: "Invalid request type. Choose one of the listed request types." };
     const res = await apiFetch("/api/PrivacyRequest/raise", {
         method: "POST",
-        body: { dataPrincipalId, requestType, requestDetails: requestDetails.trim() },
+        body: { requestType, requestDetails: requestDetails.trim() },
     });
     if (!res.ok) return res;
     return { ...res, data: { message: first(res.data, "message", "Message"), requestId: first(res.data, "requestId", "RequestId") } };
 }
 
-export async function getMyPrivacyRequests(dataPrincipalId) {
-    if (!GUID_RE.test(String(dataPrincipalId ?? "").trim())) return { ok: false, status: 400, data: null, error: "Your account could not be identified. Please sign out and sign in again." };
-    const res = await apiFetch(`/api/PrivacyRequest/my-requests/${encodeURIComponent(dataPrincipalId)}`);
+// SEC-13: token-based route, no id in the URL (the old my-requests/{id} route only works for your own id).
+export async function getMyPrivacyRequests() {
+    const res = await apiFetch("/api/PrivacyRequest/my-requests");
     return res.ok ? { ...res, data: asArray(res.data).map(normalizeRequest) } : res;
 }
 

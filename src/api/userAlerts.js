@@ -24,7 +24,7 @@ export async function getUserAlerts() {
     const [tasks, grievances, requests, notices, reports] = await Promise.all([
         getMyPendingCampaigns(),
         getMyGrievances(),
-        customer && principalId ? getMyPrivacyRequests(principalId) : skip,
+        customer && principalId ? getMyPrivacyRequests() : skip,
         customer ? getMyNotices() : skip,
         customer ? skip : getMyReports(),
     ]);

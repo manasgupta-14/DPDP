@@ -14,6 +14,7 @@ export const LANGUAGES = [
 export const langLabel = (code) => LANGUAGES.find((l) => l.code === code)?.label || String(code || "").toUpperCase();
 
 export const isPublished = (status) => String(status || "").toLowerCase() === "published";
+export const isArchived = (status) => String(status || "").toLowerCase() === "archived";
 
 export const formatDate = (value) => {
     const d = toDate(value);

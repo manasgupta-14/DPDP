@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+/* eslint-disable react-refresh/only-export-components -- this file also exports chart helpers and hooks */
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 
@@ -26,14 +27,11 @@ export const fmtNum = (v) => Number(v || 0).toLocaleString("en-IN", { maximumFra
 
 export function useInView({ replay = true, threshold = 0.25 } = {}) {
     const ref = useRef(null);
-    const [inView, setInView] = useState(false);
+    const noObserver = typeof IntersectionObserver === "undefined";
+    const [inView, setInView] = useState(noObserver);
     useEffect(() => {
         const el = ref.current;
-        if (!el) return undefined;
-        if (typeof IntersectionObserver === "undefined") {
-            setInView(true);
-            return undefined;
-        }
+        if (!el || noObserver) return undefined;
         const io = new IntersectionObserver(
             ([e]) => {
                 if (e.isIntersecting) setInView(true);
@@ -43,7 +41,7 @@ export function useInView({ replay = true, threshold = 0.25 } = {}) {
         );
         io.observe(el);
         return () => io.disconnect();
-    }, [replay, threshold]);
+    }, [replay, threshold, noObserver]);
     return [ref, inView];
 }
 
@@ -348,7 +346,7 @@ export function AreaChart({ labels, series, height = 220, area = true, yFormat =
     const ticks = [];
     for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
     const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(w / 70))));
-    const uid = useRef(`kc${Math.random().toString(36).slice(2, 8)}`).current;
+    const uid = `kc${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
     const clearHover = useCallback(() => setHover(null), []);
     useAutoClear(hover !== null, clearHover, wrapRef);
@@ -427,7 +425,7 @@ export function ColumnChart({ labels, series, height = 230, stacked = false, ari
     const [wrapRef, width] = useWidth();
     const [ref, inView] = useInView();
     const [hover, setHover] = useState(null);
-    const uid = useRef(`bf${Math.random().toString(36).slice(2, 8)}`).current;
+    const uid = `bf${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
     const m = { t: 26, r: 8, b: 30, l: 40 };
     const w = width - m.l - m.r;
     const h = height - m.t - m.b;
