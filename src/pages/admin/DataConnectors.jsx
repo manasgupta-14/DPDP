@@ -13,17 +13,17 @@ import { useDataSources } from "../../components/admin/connector/helpers.js";
 // [key, label, permission needed to see the tab]. A tab is hidden when the role lacks its permission (R1).
 // Legal holds have no permission on the backend; they follow the compliance-job permissions.
 const TABS = [
-    ["jobs", "Compliance jobs", ["ComplianceJob.View"]],
     ["sources", "Data sources", ["DataSource.View"]],
     ["mappings", "Field mappings", ["DataSource.View"]],
     ["identity", "Identity links", ["IdentityMap.Manage"]],
     ["holds", "Legal holds", ["ComplianceJob.View"]],
+    ["jobs", "Compliance jobs", ["ComplianceJob.View"]],
 ];
 
 export default function DataConnectors() {
     const { query = "" } = useOutletContext() || {};
     const visible = TABS.filter(([, , perm]) => canNow(perm));
-    const [picked, setTab] = useState("jobs");
+    const [picked, setTab] = useState("sources");
     const tab = visible.some(([key]) => key === picked) ? picked : visible[0]?.[0];
     const sources = useDataSources();
     const canSeeSources = canNow(["DataSource.View"]);
