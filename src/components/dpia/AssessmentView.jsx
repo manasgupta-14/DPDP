@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { panel } from "../shared/ui.js";
 import { RiskBadge } from "./Badges.jsx";
 
@@ -21,7 +22,7 @@ function Section({ title, children }) {
 
 const yesNo = (v, detail) => (v === "yes" ? `Yes${detail ? ` - ${detail}` : ""}` : "No");
 
-export default function AssessmentView({ title, details, legacyText }) {
+export default function AssessmentView({ title, details, legacyText, base = "" }) {
     if (!details) {
         return (
             <Section title="Assessment details">
@@ -39,7 +40,13 @@ export default function AssessmentView({ title, details, legacyText }) {
                 <Row label="Project / process">{title}</Row>
                 <Row label="Department">{d.department}</Row>
                 <Row label="Description">{d.description}</Row>
-                {d.revisionOf && <Row label="Revision of">{d.revisionOf}</Row>}
+                {d.revisionOf && (
+                    <Row label="Revision of">
+                        {base && d.revisionOfId
+                            ? <Link to={`${base}/${d.revisionOfId}`} className="font-semibold text-brand-ink underline-offset-2 hover:underline">{d.revisionOf}</Link>
+                            : d.revisionOf}
+                    </Row>
+                )}
             </Section>
             <Section title="2. Data processing">
                 <Row label="Personal data collected">{types}</Row>

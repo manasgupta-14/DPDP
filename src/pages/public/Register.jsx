@@ -1,11 +1,13 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components/public/Authui.jsx";
 import { inputClass } from "../../components/public/authStyles.js";
-import { registerUser } from "../../auth/authStore.js";
+import { registerUser, verifyRegistrationOtp } from "../../auth/authStore.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[0-9\s-]{10,15}$/;
+const OTP_LENGTH = 6;
+const RESEND_SECONDS = 30;
 
 const LEVELS = [
     { label: "Too weak", color: "var(--k-bad)" },
@@ -32,6 +34,23 @@ export default function Register() {
     const [formError, setFormError] = useState("");
     const [loading, setLoading] = useState(false);
     const [done, setDone] = useState(false);
+    // Step 2: the OTP the backend emailed after the details were accepted.
+    const [step, setStep] = useState("details");
+    const [otp, setOtp] = useState("");
+    const [otpError, setOtpError] = useState("");
+    const [info, setInfo] = useState("");
+    const [cooldown, setCooldown] = useState(0);
+    const otpRef = useRef(null);
+
+    useEffect(() => {
+        if (cooldown <= 0) return undefined;
+        const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+        return () => clearTimeout(t);
+    }, [cooldown]);
+
+    useEffect(() => {
+        if (step === "otp") otpRef.current?.focus();
+    }, [step]);
 
     const score = useMemo(() => scorePassword(form.password), [form.password]);
     const level = LEVELS[score];
@@ -59,6 +78,7 @@ export default function Register() {
         return Object.keys(next).length === 0;
     };
 
+    // Step 1: details are checked and the backend emails a 6-digit OTP (valid 5 minutes).
     const onSubmit = async (e) => {
         e.preventDefault();
         if (!validate()) return;
@@ -69,14 +89,58 @@ export default function Register() {
             setFormError(result.error);
             return;
         }
+        setOtp("");
+        setOtpError("");
+        setInfo(result.message);
+        setCooldown(RESEND_SECONDS);
+        setStep("otp");
+    };
+
+    // Step 2: OTP is verified and the backend creates the workspace.
+    const onVerify = async (e) => {
+        e.preventDefault();
+        if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(otp)) {
+            setOtpError(`Enter the ${OTP_LENGTH}-digit OTP sent to your email.`);
+            return;
+        }
+        setLoading(true);
+        const result = await verifyRegistrationOtp({ email: form.email, otp });
+        setLoading(false);
+        if (!result.ok) {
+            setOtpError(result.error);
+            return;
+        }
         setDone(true);
         setTimeout(() => navigate("/login"), 1400);
     };
 
+    const resend = async () => {
+        if (cooldown > 0 || loading) return;
+        setLoading(true);
+        setOtpError("");
+        const result = await registerUser(form);
+        setLoading(false);
+        if (!result.ok) {
+            setOtpError(result.error);
+            return;
+        }
+        setOtp("");
+        setInfo(result.message);
+        setCooldown(RESEND_SECONDS);
+        otpRef.current?.focus();
+    };
+
+    const backToDetails = () => {
+        setStep("details");
+        setOtp("");
+        setOtpError("");
+        setInfo("");
+    };
+
     return (
         <AuthLayout
-            title="Create your account"
-            subtitle="Set up your Kavach workspace."
+            title={step === "otp" && !done ? "Verify your email" : "Create your account"}
+            subtitle={step === "otp" && !done ? `Enter the ${OTP_LENGTH}-digit code we sent to ${form.email.trim()}.` : "Set up your Kavach workspace."}
             footer={
                 <>
                     Already have an account?{" "}
@@ -91,6 +155,42 @@ export default function Register() {
                     <p className="text-sm font-semibold text-ok-ink">Account created</p>
                     <p className="mt-1 text-sm text-ink-3">Your workspace is ready. Taking you to sign in.</p>
                 </div>
+            ) : step === "otp" ? (
+                <form onSubmit={onVerify} noValidate className="space-y-5">
+                    {info && !otpError && (
+                        <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-3.5 py-2.5 text-sm text-ok-ink">{info}</div>
+                    )}
+                    {otpError && (
+                        <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">{otpError}</div>
+                    )}
+
+                    <Field id="otp" label="One-time password (OTP)" hint="The code is valid for 5 minutes.">
+                        <input
+                            id="otp"
+                            ref={otpRef}
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            maxLength={OTP_LENGTH}
+                            value={otp}
+                            onChange={(e) => { setOtp(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH)); setOtpError(""); }}
+                            placeholder="------"
+                            aria-invalid={!!otpError}
+                            className={`${inputClass(otpError)} text-center font-mono text-lg tracking-[0.5em]`}
+                        />
+                    </Field>
+
+                    <SubmitButton loading={loading}>{loading ? "Verifying" : "Verify and create account"}</SubmitButton>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <button type="button" onClick={backToDetails} disabled={loading} className="font-medium text-ink-2 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60">
+                            Edit details
+                        </button>
+                        <button type="button" onClick={resend} disabled={cooldown > 0 || loading} className="font-medium text-brand-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:text-muted disabled:no-underline">
+                            {cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
+                        </button>
+                    </div>
+                </form>
             ) : (
                 <form onSubmit={onSubmit} noValidate className="space-y-5">
                     {formError && (
@@ -199,7 +299,7 @@ export default function Register() {
                         )}
                     </div>
 
-                    <SubmitButton loading={loading}>{loading ? "Creating account" : "Create account"}</SubmitButton>
+                    <SubmitButton loading={loading}>{loading ? "Sending OTP" : "Continue"}</SubmitButton>
                 </form>
             )}
         </AuthLayout>

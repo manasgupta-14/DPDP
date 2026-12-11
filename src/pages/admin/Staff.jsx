@@ -273,7 +273,13 @@ export default function Staff() {
         await load();
     };
 
-    const done = async (message) => {
+    const done = async (message, saved) => {
+        if (saved?.id) {
+            const newRole = roles.find((r) => String(r.id) === String(saved.roleId));
+            setStaff((list) => list.map((s) => (s.id === saved.id
+                ? { ...s, name: saved.name || s.name, email: saved.email || s.email, phone: saved.phone ?? s.phone, roleId: saved.roleId || s.roleId, role: newRole?.name ?? s.role }
+                : s)));
+        }
         setNotice(message);
         setMoving(null);
         setEditing(null);

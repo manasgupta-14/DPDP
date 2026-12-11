@@ -1,5 +1,5 @@
 import { BASE_URL, apiFetch } from "./client.js";
-import { clearSession, markSessionExpired } from "../auth/tokenStorage.js";
+import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
 import { asArray } from "../utils/breach.js";
 
 
@@ -99,6 +99,8 @@ export async function downloadReport(jobId, job = null) {
         if (res.status === 401) {
             clearSession();
             markSessionExpired();
+            const { pathname, search, hash } = window.location;
+            if (/^\/(dashboard|dpo|user)(\/|$)/.test(pathname)) rememberReturnTo(`${pathname}${search}${hash}`);
             window.location.assign("/login?expired=1");
             return { ok: false, error: "Your session has expired. Please sign in again." };
         }

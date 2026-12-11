@@ -1,5 +1,19 @@
-import { apiFetch } from "./client.js";
+import { apiFetch as rawFetch } from "./client.js";
+import { requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
+
+// Connector permissions (R1). A 403 from any connector endpoint is turned into an "Access denied" error that
+// names the permission the endpoint needs, so every tab can show one clean Access Denied state.
+export const DENIED_PREFIX = "Access denied.";
+export const isDenied = (error) => typeof error === "string" && error.startsWith(DENIED_PREFIX);
+export const deniedMessage = (perm) => `${DENIED_PREFIX} ${perm ? `Your role does not have the "${perm}" permission.` : "Your role does not have permission for this."} Ask an administrator to add it in Roles & permissions.`;
+
+async function apiFetch(path, opts = {}) {
+    const res = await rawFetch(path, opts);
+    if (res.ok || res.status !== 403) return res;
+    const perm = requiredPermission(opts.method || "GET", path);
+    return { ...res, denied: true, error: deniedMessage(perm) };
+}
 
 // Backend enums are sent as NUMBERS (no JsonStringEnumConverter in Program.cs), and the
 // request bodies must also carry numbers. Each table maps number -> label. Strings are accepted on read too.
@@ -10,14 +24,29 @@ export const MASK_STRATEGIES = [
     { value: 1, label: "Null" },
     { value: 2, label: "Type-safe constant" },
     { value: 3, label: "Row-unique token" },
-    { value: 4, label: "Partial mask" },
+    { value: 4, label: "Partial mask (keeps last 4 characters)" },
 ];
+// R2: the backend only accepts Erasure and RetentionSweep. Correction / DsarExport answer 400 on create,
+// and an old job of those types is marked Failed by the worker, so the form shows them as "not available yet".
 export const JOB_TYPES = [
-    { value: 0, label: "Erasure" },
-    { value: 1, label: "Correction" },
-    { value: 2, label: "DSAR export" },
-    { value: 3, label: "Retention sweep" },
+    { value: 0, label: "Erasure", enabled: true },
+    { value: 1, label: "Correction", enabled: false },
+    { value: 2, label: "DSAR export", enabled: false },
+    { value: 3, label: "Retention sweep", enabled: true },
 ];
+export const isJobTypeSupported = (v) => JOB_TYPES.find((t) => t.value === Number(v))?.enabled === true;
+
+// R2: retry policy shown to the admin (mirrors ComplianceJobService)
+export const RETRY_POLICY = { maxAttempts: 5, backoff: "30 s, 2 min, 10 min, 1 h, 6 h (+ up to 20% jitter)" };
+
+// R3: a step error that starts with "[permanent]" will never be retried by the worker. The admin has to fix the
+// configuration / schema / permission and press Retry on the job.
+export function parseStepError(text) {
+    const raw = String(text ?? "").trim();
+    if (!raw) return { permanent: false, message: "" };
+    const m = /^\[permanent\]\s*/i.exec(raw);
+    return m ? { permanent: true, message: raw.slice(m[0].length) } : { permanent: false, message: raw };
+}
 export const JOB_STATUSES = [
     { value: 0, key: "PendingDryRun", label: "Pending dry run", tone: "muted" },
     { value: 1, key: "AwaitingApproval", label: "Awaiting approval", tone: "warn" },
@@ -84,6 +113,12 @@ export async function getDataSources(orgUnitId) {
     return res.ok ? { ...res, data: asArray(res.data).map(normSource) } : res;
 }
 
+// GET /api/DataSources/{id}: one source, fresh from the server (used when the Edit form opens).
+export async function getDataSource(id) {
+    const res = await apiFetch(`/api/DataSources/${seg(id)}`);
+    return res.ok ? { ...res, data: normSource(res.data) } : notFound(res, "This data source was not found. It may have been deleted.");
+}
+
 function sourceBody(f, creating) {
     // Connection strings are write-only. On edit an empty box means "keep the stored one", so it is sent as null.
     const body = {
@@ -138,6 +173,8 @@ export async function discoverColumns(dataSourceId, { schema = "", table = "" } 
     if (table.trim()) qs.set("table", table.trim());
     const q = qs.toString();
     const res = await apiFetch(`/api/SchemaFieldMappings/discover/${seg(dataSourceId)}${q ? `?${q}` : ""}`, { timeoutMs: 45000 });
+    // Backend note: this one endpoint is guarded by "SchemaFieldMapping.Manage", which is not among the 7 seeded permissions.
+    if (res.denied) return { ...res, error: `${DENIED_PREFIX} The server guards column discovery with a "SchemaFieldMapping.Manage" permission that does not exist in the permission list, so no role can be granted it yet. This is a backend setting; you can still add mappings with "Map manually".` };
     return res.ok ? { ...res, data: asArray(res.data).map(normColumn) } : res;
 }
 
@@ -168,6 +205,12 @@ export async function getMappingsByDataSource(dataSourceId, includeInactive = fa
 export async function getMappingsByInventory(inventoryId) {
     const res = await apiFetch(`/api/SchemaFieldMappings/by-inventory/${seg(inventoryId)}`);
     return res.ok ? { ...res, data: asArray(res.data).map(normMapping) } : res;
+}
+
+// GET /api/SchemaFieldMappings/{id}: one mapping, fresh from the server (used when the Edit form opens).
+export async function getMapping(id) {
+    const res = await apiFetch(`/api/SchemaFieldMappings/${seg(id)}`);
+    return res.ok ? { ...res, data: normMapping(res.data) } : notFound(res, "This mapping was not found. It may have been removed.");
 }
 
 function mappingBody(f) {
@@ -357,6 +400,12 @@ export async function approveJob(id) {
 
 export async function cancelJob(id) {
     const res = await apiFetch(`/api/ComplianceJobs/${seg(id)}/cancel`, { method: "POST" });
+    return res.ok ? { ...res, data: normJob(res.data) } : notFound(res, "This job was not found.");
+}
+
+// R2: PartiallyCompleted / Failed jobs never restart by themselves. 409 = the job is not in a retryable state.
+export async function retryJob(id) {
+    const res = await apiFetch(`/api/ComplianceJobs/${seg(id)}/retry`, { method: "POST" });
     return res.ok ? { ...res, data: normJob(res.data) } : notFound(res, "This job was not found.");
 }
 

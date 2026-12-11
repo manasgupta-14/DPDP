@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { createDataSource, DB_TYPES, deleteDataSource, healthLabel, HEALTH_TONE, labelOf, testDataSource, updateDataSource } from "../../../api/connector.js";
+import { useMemo, useRef, useState } from "react";
+import { createDataSource, DB_TYPES, deleteDataSource, getDataSource, healthLabel, HEALTH_TONE, labelOf, testDataSource, updateDataSource } from "../../../api/connector.js";
 import { getOrgHierarchy } from "../../../api/orgUnit.js";
 import { flatten } from "../../../utils/orgUnit.js";
 import { formatDate } from "../../../utils/breach.js";
@@ -8,7 +8,7 @@ import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
-import { Empty, errText, lbl, Pill, Shimmer, td, th } from "./bits.jsx";
+import { Empty, ErrorState, errText, lbl, Pill, Shimmer, td, th } from "./bits.jsx";
 import { useEffect } from "react";
 
 const EMPTY = { name: "", dbType: 1, mode: "DirectTls", orgUnitId: "", discovery: "", execution: "" };
@@ -21,6 +21,22 @@ function SourceForm({ source, onClose, onSaved }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const internal = Number(form.dbType) === 0;
+    const [loading, setLoading] = useState(editing);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const touched = useRef(false); // user already typed: the fresh copy must not overwrite it
+
+    // Edit: load the latest copy of this source (GET /api/DataSources/{id}) so the form never shows stale values.
+    useEffect(() => {
+        if (!editing) return undefined;
+        let active = true;
+        getDataSource(source.id).then((res) => {
+            if (!active) return;
+            if (res.ok) { if (!touched.current) setForm((f) => ({ ...f, name: res.data.name, dbType: res.data.dbType, mode: res.data.mode, orgUnitId: res.data.orgUnitId })); }
+            else { setLoadFailed(true); setError(res.error || "Could not load the latest copy of this data source."); }
+            setLoading(false);
+        });
+        return () => { active = false; };
+    }, [editing, source?.id]);
 
     useEffect(() => {
         let active = true;
@@ -28,7 +44,7 @@ function SourceForm({ source, onClose, onSaved }) {
         return () => { active = false; };
     }, []);
 
-    const set = (k) => (e) => { setForm((f) => ({ ...f, [k]: e.target.value })); setErrors((er) => ({ ...er, [k]: undefined })); };
+    const set = (k) => (e) => { touched.current = true; setForm((f) => ({ ...f, [k]: e.target.value })); setErrors((er) => ({ ...er, [k]: undefined })); };
 
     const submit = async (e) => {
         e.preventDefault();
@@ -98,7 +114,7 @@ function SourceForm({ source, onClose, onSaved }) {
                 <Alert>{error}</Alert>
                 <div className="flex justify-end gap-2.5 pt-1">
                     <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
-                    <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Saving..." : editing ? "Save changes" : "Add data source"}</button>
+                    <button type="submit" disabled={busy || loading || loadFailed} className={primaryBtn}>{busy ? "Saving..." : loading ? "Loading..." : editing ? "Save changes" : "Add data source"}</button>
                 </div>
             </form>
         </Modal>
@@ -135,7 +151,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
     const [flash, setFlash] = useState("");
     const [testing, setTesting] = useState("");
     const [results, setResults] = useState({});
-    const manage = canNow(["RetentionPolicy.Manage"]);
+    const manage = canNow(["DataSource.Manage"]); // add / edit / delete / test connection
 
     const rows = useMemo(() => {
         const q = (query || "").trim().toLowerCase();
@@ -163,7 +179,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                 </div>
             </div>
             {flash && <Alert tone="success" action={<button type="button" aria-label="Dismiss" onClick={() => setFlash("")} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>{flash}</Alert>}
-            {sources.error && <Alert action={<button type="button" onClick={onChanged} className="shrink-0 font-semibold underline">Retry</button>}>{sources.error}</Alert>}
+            <ErrorState error={sources.error} onRetry={onChanged} />
             <div className={`${panel} overflow-hidden`}>
                 {sources.loading ? <Shimmer rows={3} /> : rows.length === 0 ? (
                     <Empty title={sources.rows.length ? "No data sources match this search" : sources.error ? "Data sources could not be loaded" : "No data sources yet"}>

@@ -21,9 +21,11 @@ export default function Navbar() {
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
 
-    useEffect(() => {
+    const [seenLocation, setSeenLocation] = useState(`${location.pathname}${location.hash}`);
+    if (seenLocation !== `${location.pathname}${location.hash}`) {
+        setSeenLocation(`${location.pathname}${location.hash}`);
         setOpen(false);
-    }, [location.pathname, location.hash]);
+    }
 
     const onLogout = async () => {
         await logout();

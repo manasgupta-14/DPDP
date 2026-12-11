@@ -117,7 +117,7 @@ export async function getErasureQueue() {
 export async function runRetentionJob() {
     const res = await apiFetch("/api/RetentionPolicy/run", { method: "POST" });
     if (!res.ok) return permission(res);
-    return { ...res, data: { processed: Number(pick(res.data, "processedRecords", "ProcessedRecords") ?? 0), executedAt: pick(res.data, "executedAtUtc", "ExecutedAtUtc") } };
+    return { ...res, data: { processed: Number(pick(res.data, "processedRecords", "ProcessedRecords") ?? 0), failed: Number(pick(res.data, "failedRecords", "FailedRecords", "failedCount", "FailedCount") ?? 0), executedAt: pick(res.data, "executedAtUtc", "ExecutedAtUtc") } };
 }
 
 export async function getErasedRecords() {

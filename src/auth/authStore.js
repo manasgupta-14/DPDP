@@ -2,10 +2,20 @@ import { apiFetch } from "../api/client.js";
 import { clearSession, getSessionData, hasSession, purgeLegacyTokens, setSession } from "./tokenStorage.js";
 import { toSystemName } from "./permissionNames.js";
 
+// Register is two steps (the backend e-mails a 6-digit OTP before the workspace is created):
+// 1) POST /api/Auth/register-tenant           -> 200 { otpRequired: true, message } | 400 { Error }
+// 2) POST /api/Auth/verify-registration-otp   -> 200 { success, organizationId, adminId } | 401 { message }
+const AUTH_TIMEOUT_MS = 45000;
+const apiMessage = (data) => String(data?.message ?? data?.Message ?? data?.error ?? data?.Error ?? "").trim();
+// Backend rate limit (10 tries per minute per IP on auth endpoints) answers 429 with { message }.
+const TOO_MANY = "Too many attempts. Please wait a minute and try again.";
+const failure = (res) => (res.status === 429 ? apiMessage(res.data) || TOO_MANY : apiMessage(res.data) || res.error);
+
 export async function registerUser({ name, email, organisation, phone, password }) {
     const res = await apiFetch("/api/Auth/register-tenant", {
         method: "POST",
         auth: false,
+        timeoutMs: AUTH_TIMEOUT_MS,
         body: {
             organizationName: organisation.trim(),
             adminFullName: name.trim(),
@@ -16,23 +26,32 @@ export async function registerUser({ name, email, organisation, phone, password 
     });
 
     if (!res.ok) {
-        let error = res.error.replace(/^Database error:\s*/i, "");
+        let error = failure(res).replace(/^Database error:\s*/i, "");
         if (/inner exception|duplicate|unique/i.test(error)) {
             error = "Could not create the account. This email may already be registered.";
         }
         return { ok: false, error };
     }
+    return { ok: true, message: apiMessage(res.data) || "OTP sent to your email address. Valid for 5 minutes." };
+}
+
+export async function verifyRegistrationOtp({ email, otp }) {
+    const res = await apiFetch("/api/Auth/verify-registration-otp", {
+        method: "POST",
+        auth: false,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        body: { email: email.trim().toLowerCase(), otp: String(otp).trim() },
+    });
+    if (!res.ok) {
+        if (res.status === 401) return { ok: false, error: apiMessage(res.data) || "Invalid or expired OTP." };
+        return { ok: false, error: failure(res) };
+    }
     return { ok: true, data: res.data };
 }
 
-// Login is two steps now (the backend sends a 6-digit OTP to the user's email):
-// 1) POST /api/Auth/login        -> { otpRequired: true, message }  (401 { message } for a wrong password / disabled account)
-// 2) POST /api/Auth/verify-otp   -> { token }                       (401 { message: "Invalid or expired OTP" })
-// The backend sends the OTP e-mail (SMTP) before it answers /login, so allow more than the default 15 s.
-const AUTH_TIMEOUT_MS = 45000;
-const apiMessage = (data) => String(data?.message ?? data?.Message ?? data?.error ?? data?.Error ?? "").trim();
-
-export async function requestLoginOtp({ email, password }) {
+// Login is ONE step now (no OTP): POST /api/Auth/login sets the HttpOnly cookie and answers { success, message }.
+// 401 { message } = wrong password / disabled account / lockout text.
+export async function loginUser({ email, password }) {
     const res = await apiFetch("/api/Auth/login", {
         method: "POST",
         auth: false,
@@ -44,33 +63,14 @@ export async function requestLoginOtp({ email, password }) {
         if (res.status === 401) {
             // A 401 with no body did not come from the API (for example a private dev tunnel), so say that.
             const apiError = apiMessage(res.data);
-            if (apiError) return { ok: false, error: /invalid email or password/i.test(apiError) ? "Email or password is incorrect." : apiError };
+            // Keep the backend text when it says how many tries are left before the 15-minute account lockout.
+            if (apiError) return { ok: false, error: /invalid email or password/i.test(apiError) && !/attempt\(s\) remaining/i.test(apiError) ? "Email or password is incorrect." : apiError };
             return { ok: false, error: "The server refused the request before it reached the API (401). If this is the live site, check that the backend tunnel is running and set to Public access." };
         }
-        return { ok: false, error: apiMessage(res.data) || res.error };
+        return { ok: false, error: failure(res) };
     }
 
-    if (res.data?.otpRequired === false || res.data?.OtpRequired === false) {
-        return { ok: false, error: "The server did not ask for an OTP. Please contact your administrator." };
-    }
-    return { ok: true, message: apiMessage(res.data) || "OTP sent to your email address. Valid for 5 minutes." };
-}
-
-export async function verifyLoginOtp({ email, otp }) {
-    // The backend answers with a Set-Cookie (HttpOnly) - the browser keeps it, JavaScript never sees the token.
-    const res = await apiFetch("/api/Auth/verify-otp", {
-        method: "POST",
-        auth: false,
-        timeoutMs: AUTH_TIMEOUT_MS,
-        body: { email: email.trim().toLowerCase(), otp: String(otp).trim() },
-    });
-
-    if (!res.ok) {
-        if (res.status === 401) return { ok: false, error: apiMessage(res.data) || "Invalid or expired OTP." };
-        return { ok: false, error: apiMessage(res.data) || res.error };
-    }
-
-    // Ask the server who we are now that the cookie is set.
+    // The cookie is set (HttpOnly) - ask the server who we are now.
     const me = await restoreSession();
     if (!me) {
         return { ok: false, error: "Login succeeded but the session could not be started. Check that cookies are allowed for this site and the backend allows this origin (CORS with credentials)." };
@@ -89,7 +89,7 @@ export async function requestPasswordResetOtp({ email }) {
         timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase() },
     });
-    if (!res.ok) return { ok: false, error: apiMessage(res.data) || res.error };
+    if (!res.ok) return { ok: false, error: failure(res) };
     return { ok: true, message: apiMessage(res.data) || "Password reset OTP sent to your email address. Valid for 10 minutes." };
 }
 
@@ -100,7 +100,7 @@ export async function resetPassword({ email, otp, newPassword, confirmPassword }
         timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase(), otp: String(otp).trim(), newPassword, confirmPassword },
     });
-    if (!res.ok) return { ok: false, error: apiMessage(res.data) || res.error };
+    if (!res.ok) return { ok: false, error: failure(res) };
     return { ok: true, message: apiMessage(res.data) || "Password reset successful. You can now log in with your new password." };
 }
 
