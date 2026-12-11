@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { createMapping, deactivateMapping, discoverColumns, ERASE_ACTIONS, getMappingsByDataSource, labelOf, MASK_STRATEGIES, updateMapping } from "../../../api/connector.js";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createMapping, deactivateMapping, discoverColumns, ERASE_ACTIONS, getMapping, getMappingsByDataSource, labelOf, MASK_STRATEGIES, updateMapping } from "../../../api/connector.js";
 import { getDataInventory } from "../../../api/dataInventory.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
@@ -22,10 +22,29 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
     const [error, setError] = useState("");
     const set = (k) => (e) => {
         const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+        touched.current = true;
         setForm((f) => ({ ...f, [k]: v }));
         setErrors((er) => ({ ...er, [k]: undefined }));
     };
     const needsMask = Number(form.action) === 0;
+    const [loading, setLoading] = useState(editing);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const touched = useRef(false); // user already typed: the fresh copy must not overwrite it
+
+    // Edit: load the latest copy of this mapping (GET /api/SchemaFieldMappings/{id}) so the form never shows stale values.
+    useEffect(() => {
+        if (!editing) return undefined;
+        let active = true;
+        getMapping(mapping.id).then((res) => {
+            if (!active) return;
+            if (res.ok) {
+                const m = res.data;
+                if (!touched.current) setForm((f) => ({ ...f, schema: m.schema, table: m.table, column: m.column, dataType: m.dataType, lookupKey: m.lookupKey, inventoryId: m.inventoryId, action: m.action, mask: m.mask, exempt: m.exempt, basis: m.basis, active: m.active }));
+            } else { setLoadFailed(true); setError(res.error || "Could not load the latest copy of this mapping."); }
+            setLoading(false);
+        });
+        return () => { active = false; };
+    }, [editing, mapping?.id]);
 
     const submit = async (e) => {
         e.preventDefault();
@@ -109,7 +128,7 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
                 <Alert>{error}</Alert>
                 <div className="flex justify-end gap-2.5 pt-1">
                     <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
-                    <button type="submit" disabled={busy} className={primaryBtn}>{busy ? "Saving..." : editing ? "Save changes" : "Save mapping"}</button>
+                    <button type="submit" disabled={busy || loading || loadFailed} className={primaryBtn}>{busy ? "Saving..." : loading ? "Loading..." : editing ? "Save changes" : "Save mapping"}</button>
                 </div>
             </form>
         </Modal>

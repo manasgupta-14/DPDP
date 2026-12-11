@@ -113,6 +113,12 @@ export async function getDataSources(orgUnitId) {
     return res.ok ? { ...res, data: asArray(res.data).map(normSource) } : res;
 }
 
+// GET /api/DataSources/{id}: one source, fresh from the server (used when the Edit form opens).
+export async function getDataSource(id) {
+    const res = await apiFetch(`/api/DataSources/${seg(id)}`);
+    return res.ok ? { ...res, data: normSource(res.data) } : notFound(res, "This data source was not found. It may have been deleted.");
+}
+
 function sourceBody(f, creating) {
     // Connection strings are write-only. On edit an empty box means "keep the stored one", so it is sent as null.
     const body = {
@@ -199,6 +205,12 @@ export async function getMappingsByDataSource(dataSourceId, includeInactive = fa
 export async function getMappingsByInventory(inventoryId) {
     const res = await apiFetch(`/api/SchemaFieldMappings/by-inventory/${seg(inventoryId)}`);
     return res.ok ? { ...res, data: asArray(res.data).map(normMapping) } : res;
+}
+
+// GET /api/SchemaFieldMappings/{id}: one mapping, fresh from the server (used when the Edit form opens).
+export async function getMapping(id) {
+    const res = await apiFetch(`/api/SchemaFieldMappings/${seg(id)}`);
+    return res.ok ? { ...res, data: normMapping(res.data) } : notFound(res, "This mapping was not found. It may have been removed.");
 }
 
 function mappingBody(f) {
