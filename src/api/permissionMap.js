@@ -125,7 +125,7 @@ const RULES = [
     ["PUT", "/api/DataSources/{id:guid}", "DataSource.Manage"],
     ["DELETE", "/api/DataSources/{id:guid}", "DataSource.Manage"],
     ["POST", "/api/DataSources/{id:guid}/test-connection", "DataSource.Manage"],
-    ["GET", "/api/SchemaFieldMappings/discover/{id:guid}", "SchemaFieldMapping.Manage"],
+    ["GET", "/api/SchemaFieldMappings/discover/{id:guid}", "Mapping.Manage"],
     ["GET", "/api/SchemaFieldMappings/by-datasource/{id:guid}", "DataSource.View"],
     ["GET", "/api/SchemaFieldMappings/by-inventory/{id:guid}", "DataSource.View"],
     ["POST", "/api/SchemaFieldMappings", "Mapping.Manage"],

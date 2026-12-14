@@ -220,7 +220,8 @@ export function buildExecutive(data, now = new Date()) {
     const exposure = atRisk.reduce((t, x) => t + x.max, 0);
     const derived = avg(known.map((x) => x.score));
     // Always worked out from the DPDP areas shown on the card, so the score never contradicts them. No data -> no score.
-    const score = known.length ? derived : null;
+    // DEF-22: when the server says there is no compliance data yet (complianceHealthScore is null), show "No data yet", never a computed number.
+    const score = s && s.score === null ? null : known.length ? derived : null;
 
     const bySec = Object.fromEntries(sections.map((x) => [x.key, x]));
     const mod = (key, title, icon, keys, codes, max, to, recs, extra = []) => {

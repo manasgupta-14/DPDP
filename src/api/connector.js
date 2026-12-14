@@ -17,7 +17,23 @@ async function apiFetch(path, opts = {}) {
 
 // Backend enums are sent as NUMBERS (no JsonStringEnumConverter in Program.cs), and the
 // request bodies must also carry numbers. Each table maps number -> label. Strings are accepted on read too.
-export const DB_TYPES = [{ value: 0, label: "Internal" }, { value: 1, label: "SQL Server" }];
+// port = default port of the engine (Internal has no connection fields). key lets a name such as "MySql" be read back too.
+export const DB_TYPES = [
+    { value: 0, key: "Internal", label: "Internal (Kavach)", port: null },
+    { value: 1, key: "SqlServer", label: "SQL Server", port: 1433 },
+    { value: 2, key: "MySql", label: "MySQL", port: 3306 },
+    { value: 3, key: "PostgreSql", label: "PostgreSQL", port: 5432 },
+];
+export const defaultPortOf = (dbType) => DB_TYPES.find((t) => t.value === Number(dbType))?.port ?? null;
+
+// Only DirectTls works today. OnPremAgent and ApiBridge are reserved names: the backend answers
+// "not available yet", so the form shows them disabled.
+export const CONNECTION_MODES = [
+    { value: "DirectTls", label: "Direct DB (TLS)", enabled: true },
+    { value: "OnPremAgent", label: "On-prem agent", enabled: false },
+    { value: "ApiBridge", label: "API / webhook bridge", enabled: false },
+];
+export const modeLabel = (v) => CONNECTION_MODES.find((m) => m.value === v)?.label ?? (v || "-");
 export const ERASE_ACTIONS = [{ value: 0, label: "Mask" }, { value: 1, label: "Delete" }, { value: 2, label: "Nullify" }];
 export const MASK_STRATEGIES = [
     { value: 0, label: "None" },
@@ -76,7 +92,7 @@ const toNum = (table, v, fallback = 0) => {
 export const labelOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.label ?? (v === null || v === undefined || v === "" ? "-" : String(v));
 export const toneOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.tone ?? "muted";
 
-export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unknown: "muted" };
+export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unconfigured: "warn", unsupported: "bad", unknown: "muted" };
 export const healthLabel = (s) => (s === "PendingCheck" ? "Pending check" : s || "Unknown");
 
 const seg = (id) => encodeURIComponent(id);
@@ -104,6 +120,16 @@ function normSource(s) {
         health: str(s, "lastHealthStatus", "LastHealthStatus") || "Unknown",
         checkedAt: g(s, "lastCheckedAtUtc"),
         createdAt: g(s, "createdAtUtc"),
+        // Direct DB target (not secret). Passwords are never returned by the API.
+        host: str(s, "host", "Host"),
+        port: g(s, "port"),
+        databaseName: str(s, "databaseName", "DatabaseName"),
+        discoveryUser: str(s, "discoveryUsername", "DiscoveryUsername"),
+        executionUser: str(s, "executionUsername", "ExecutionUsername"),
+        trustCert: g(s, "trustServerCertificate") === true,
+        serverVersion: str(s, "serverVersion", "ServerVersion"),
+        // true = the read-only login can change data (warn), null = not tested yet
+        discoveryCanWrite: typeof g(s, "discoveryLoginCanWrite") === "boolean" ? g(s, "discoveryLoginCanWrite") : null,
     };
 }
 
@@ -119,16 +145,31 @@ export async function getDataSource(id) {
     return res.ok ? { ...res, data: normSource(res.data) } : notFound(res, "This data source was not found. It may have been deleted.");
 }
 
+// A login goes out as { username, password }. A blank password is sent as null: on edit that means
+// "keep the saved password" (the backend only honours it when the username is unchanged).
+const login = (username, password) => ({ username: username.trim(), password: password ? password : null });
+
 function sourceBody(f, creating) {
-    // Connection strings are write-only. On edit an empty box means "keep the stored one", so it is sent as null.
     const body = {
         orgUnitId: f.orgUnitId || null,
         sourceName: f.name.trim(),
         connectionMode: f.mode,
-        discoveryConnectionString: f.discovery.trim() || null,
-        executionConnectionString: f.execution.trim() || null,
     };
     if (creating) body.dbType = Number(f.dbType);
+    if (Number(f.dbType) === 0) return body; // Internal: Kavach's own database, no connection fields
+
+    body.host = f.host.trim();
+    body.port = Number(f.port);
+    body.databaseName = f.databaseName.trim();
+    body.trustServerCertificate = !!f.trust;
+    body.discovery = login(f.discUser, f.discPass);
+    // The write login is optional. null keeps whatever is saved; removeExecution:true deletes the saved one.
+    if (!creating && f.removeExecution) {
+        body.execution = null;
+        body.removeExecution = true;
+    } else {
+        body.execution = f.writeOpen && f.execUser.trim() ? login(f.execUser, f.execPass) : null;
+    }
     return body;
 }
 
@@ -151,7 +192,19 @@ export async function testDataSource(id) {
     const res = await apiFetch(`/api/DataSources/${seg(id)}/test-connection`, { method: "POST" });
     if (!res.ok) return res;
     const d = res.data || {};
-    return { ...res, data: { healthy: !!g(d, "isHealthy"), status: str(d, "status", "Status"), message: str(d, "message", "Message"), checkedAt: g(d, "checkedAtUtc") } };
+    return {
+        ...res,
+        data: {
+            healthy: !!g(d, "isHealthy"),
+            status: str(d, "status", "Status"),
+            message: str(d, "message", "Message"),
+            checkedAt: g(d, "checkedAtUtc"),
+            serverVersion: str(d, "serverVersion", "ServerVersion"),
+            discoveryCanWrite: typeof g(d, "discoveryLoginCanWrite") === "boolean" ? g(d, "discoveryLoginCanWrite") : null,
+            executionHealthy: typeof g(d, "executionHealthy") === "boolean" ? g(d, "executionHealthy") : null, // null = no write login saved
+            warning: str(d, "warning", "Warning"), // ready-made text, shown under the message
+        },
+    };
 }
 
 /* ---------------- Schema & field mappings ---------------- */
@@ -173,8 +226,6 @@ export async function discoverColumns(dataSourceId, { schema = "", table = "" } 
     if (table.trim()) qs.set("table", table.trim());
     const q = qs.toString();
     const res = await apiFetch(`/api/SchemaFieldMappings/discover/${seg(dataSourceId)}${q ? `?${q}` : ""}`, { timeoutMs: 45000 });
-    // Backend note: this one endpoint is guarded by "SchemaFieldMapping.Manage", which is not among the 7 seeded permissions.
-    if (res.denied) return { ...res, error: `${DENIED_PREFIX} The server guards column discovery with a "SchemaFieldMapping.Manage" permission that does not exist in the permission list, so no role can be granted it yet. This is a backend setting; you can still add mappings with "Map manually".` };
     return res.ok ? { ...res, data: asArray(res.data).map(normColumn) } : res;
 }
 
