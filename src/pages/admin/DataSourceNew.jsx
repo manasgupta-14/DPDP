@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { createDataSource, getDataSources, testDataSource, updateDataSource } from "../../api/connector.js";
+import { getOrgHierarchy } from "../../api/orgUnit.js";
+import Alert from "../../components/shared/Alert.jsx";
+import AddDataSource from "../../components/connectors/AddDataSource.jsx";
+import MappingReview from "../../components/connectors/MappingReview.jsx";
+import { flatten } from "../../utils/orgUnit.js";
+
+// /dashboard/connectors/new           -> add a data source, then its mapping review below
+// /dashboard/connectors/new?source=ID -> column mapping of a source that already exists (from Table inventory)
+export default function DataSourceNew() {
+    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const existing = params.get("source") || "";
+    const [units, setUnits] = useState([]);
+    const [busy, setBusy] = useState("");
+    const [msg, setMsg] = useState(null); // { tone, text }
+    const [savedId, setSavedId] = useState("");
+    const [names, setNames] = useState({});
+
+    useEffect(() => {
+        let on = true;
+        getOrgHierarchy().then((r) => { if (on && r.ok) setUnits(flatten(r.data)); });
+        getDataSources().then((r) => { if (on && r.ok) setNames(Object.fromEntries(r.data.map((s) => [s.id, s.name]))); });
+        return () => { on = false; };
+    }, [savedId]);
+
+    const check = (v) => {
+        if (!v.host.trim()) return "Host is required.";
+        const port = Number(v.port);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) return "Port must be a number from 1 to 65535.";
+        if (!v.databaseName.trim()) return "Database is required.";
+        if (!v.discUser.trim()) return "Read-only username is required.";
+        if (!savedId && !v.discPass) return "Password is required.";
+        return "";
+    };
+
+    // Saves (or updates the copy already saved) and returns the source id, or "" on failure.
+    const persist = async (v) => {
+        const unit = units.find((u) => u.id === v.orgUnitId);
+        const form = { ...v, name: `${v.databaseName.trim()}${unit ? ` (${unit.name})` : ""}` };
+        const res = savedId ? await updateDataSource(savedId, form) : await createDataSource(form);
+        if (!res.ok) { setMsg({ tone: "error", text: res.error || "Could not save the data source." }); return ""; }
+        const id = savedId || res.data?.id;
+        setSavedId(id);
+        return id;
+    };
+
+    const run = async (kind, v) => {
+        const problem = check(v);
+        if (problem) { setMsg({ tone: "error", text: problem }); return; }
+        setBusy(kind); setMsg(null);
+        const id = await persist(v);
+        if (id && kind === "test") {
+            const t = await testDataSource(id);
+            setMsg(t.ok && t.data?.healthy ? { tone: "success", text: `Connection works. ${t.data.message || ""}`.trim() } : { tone: "warning", text: `Saved, but the connection test failed: ${t.error || t.data?.message || "no answer from the server."}` });
+        } else if (id) {
+            setMsg({ tone: "success", text: 'Data source saved. Use "Test connection" to check it, then open Table inventory to scan its tables.' });
+        }
+        setBusy("");
+    };
+
+    const sourceId = existing || savedId;
+
+    return (
+        <div className="space-y-6" style={{ animation: "pg-rise .6s ease-out both" }}>
+            <div>
+                <Link to="/dashboard/connectors" className="text-sm font-semibold text-brand-ink hover:underline">← Back to Data connectors</Link>
+                <h1 className="mt-2 text-[26px] font-bold tracking-tight text-ink sm:text-[28px]">{existing ? "Column mapping" : "Add data source"}</h1>
+            </div>
+            {!existing && msg && (
+                <Alert tone={msg.tone}>{msg.text}
+                    {savedId && msg.tone !== "error" && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${savedId}`)} className="ml-3 font-semibold underline">Open Table inventory</button>}
+                </Alert>
+            )}
+            {!existing && <AddDataSource units={units} busy={busy} onTest={(v) => run("test", v)} onSave={(v) => run("save", v)} />}
+            {sourceId && <MappingReview key={sourceId} dataSourceId={sourceId} sourceName={names[sourceId] || ""} onOpenInventory={() => navigate(`/dashboard/connectors/inventory?source=${sourceId}`)} />}
+            {sourceId && (
+                <div className="flex justify-end">
+                    <Link to="/dashboard/connectors?tab=versions" className="text-sm font-semibold text-brand-ink hover:underline">Mappings look right? Submit them for approval →</Link>
+                </div>
+            )}
+        </div>
+    );
+}

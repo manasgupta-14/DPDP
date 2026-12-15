@@ -202,7 +202,7 @@ export default function MappingsTab({ sources, query }) {
                         <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show inactive</label>
                         <button type="button" onClick={() => loadMaps(sourceId, showInactive)} disabled={maps.loading} className={ghostBtn}><Icon name="refresh" className={`h-4 w-4 ${maps.loading ? "animate-spin" : ""}`} />Refresh</button>
                         {manage && <button type="button" onClick={() => setModal({ kind: "form", item: null, preset: null })} className={ghostBtn}>+ Map manually</button>}
-                        <button type="button" onClick={discover} className={primaryBtn}><Icon name="search" className="h-4 w-4" />Discover columns</button>
+                        {manage && <button type="button" onClick={discover} className={primaryBtn}><Icon name="search" className="h-4 w-4" />Discover columns</button>}
                     </div>
                 )}
             </div>
