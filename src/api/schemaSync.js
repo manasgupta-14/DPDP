@@ -169,3 +169,46 @@ export async function acknowledgeDrift(findingId, note) {
     const res = await apiFetch(`/api/SchemaSync/drift/${seg(findingId)}/acknowledge`, { method: "POST", body: { note: note?.trim() || null } });
     return res.ok ? { ...res, data: normFinding(res.data) } : (!res.ok && res.status === 404 ? { ...res, error: "This finding was not found. It may already be resolved." } : res);
 }
+
+/* ---------------- Erasure readiness (Step 6) ---------------- */
+// ErasureGateIssueSource is sent as a number.
+export const ERASURE_ISSUE_SOURCES = [
+    { value: 0, key: "SyncFinding", label: "From the last sync" },
+    { value: 1, key: "LiveCheck", label: "Live check just now" },
+];
+export const issueSourceLabel = (v) => ERASURE_ISSUE_SOURCES.find((t) => t.value === toNum(ERASURE_ISSUE_SOURCES, v, -1))?.label ?? "-";
+
+function normIssue(i) {
+    const kind = g(i, "kind");
+    return {
+        source: toNum(ERASURE_ISSUE_SOURCES, g(i, "source"), 0),
+        kind: kind === null || kind === undefined ? null : Number(kind),
+        schema: str(i, "schemaName", "SchemaName"),
+        table: str(i, "tableName", "TableName"),
+        column: str(i, "columnName", "ColumnName"),
+        detail: str(i, "detail", "Detail"),
+    };
+}
+
+// Is this source ready for an erasure right now? The server checks the approved mapping version, open blocking drift
+// and reads the live column list (metadata only), so give it time.
+export async function getErasureReadiness(dataSourceId) {
+    const res = await apiFetch(`/api/SchemaSync/datasource/${seg(dataSourceId)}/erasure-readiness`, { timeoutMs: 60000 });
+    if (!res.ok) return res.status === 404 ? { ...res, error: "This data source was not found." } : res;
+    const d = res.data || {};
+    const version = g(d, "approvedVersionNumber");
+    return {
+        ...res,
+        data: {
+            sourceName: str(d, "sourceName", "SourceName"),
+            approvalRequired: !!g(d, "approvalRequired"),
+            ready: !!g(d, "ready"),
+            approvedVersionNumber: version === null || version === undefined ? null : Number(version),
+            blockedReason: str(d, "blockedReason", "BlockedReason"),
+            issues: asArray(g(d, "issues")).map(normIssue),
+            notes: asArray(g(d, "notes")).map(String),
+            liveCheckRan: !!g(d, "liveCheckRan"),
+            checkedAt: g(d, "checkedAtUtc"),
+        },
+    };
+}

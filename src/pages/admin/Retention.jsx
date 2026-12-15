@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
-    ACTION_TYPES, TRIGGER_EVENTS, actionLabel, createRetentionPolicy, deleteRetentionPolicy, getErasedRecords, getErasureQueue, getRetentionMetrics, getRetentionPolicies, getRetentionPolicy, isSupportedTrigger, runRetentionJob, triggerLabel, updateRetentionPolicy,
+    ACTION_TYPES, TRIGGER_EVENTS, actionLabel, createRetentionPolicy, deleteRetentionPolicy, getErasedRecords, getErasureQueue, getRetentionMetrics, getRetentionPolicies, getRetentionPolicy, isSupportedTrigger, queueExternalSweep, runRetentionJob, sweepSummary, triggerLabel, updateRetentionPolicy,
 } from "../../api/retentionPolicy.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
@@ -144,17 +144,44 @@ function RunNowConfirm({ onClose, onDone }) {
         const res = await runRetentionJob();
         setBusy(false);
         if (!res.ok) return setError(res.error);
-        onDone(res.data.processed, res.data.failed);
+        onDone(res.data.processed, res.data.failed, res.data.externalSweep);
     };
     return (
         <Modal title="Run retention job now" onClose={() => !busy && onClose()}>
             <div className={`${panel} mx-auto max-w-md space-y-4 p-5 sm:p-6`}>
                 <h2 className="pr-8 text-lg font-semibold">Run the retention job now?</h2>
                 <p className="text-sm text-ink-3">Every active policy runs for your organisation right away, instead of waiting for the daily job. Records past their retention period are erased and this cannot be undone. Records on legal hold are skipped.</p>
+                <p className="text-sm text-ink-3">After that, people who are already anonymised here but still linked to a connected database get a <b>retention sweep</b> job. Those jobs wait for approval under Data connectors &rarr; Jobs.</p>
                 <Alert>{error}</Alert>
                 <div className="flex justify-end gap-2.5">
                     <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
                     <button type="button" onClick={go} disabled={busy} className={primaryBtn}>{busy ? "Running..." : "Run now"}</button>
+                </div>
+            </div>
+        </Modal>
+    );
+}
+
+function SweepConfirm({ onClose, onDone }) {
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const go = async () => {
+        setBusy(true);
+        setError("");
+        const res = await queueExternalSweep();
+        setBusy(false);
+        if (!res.ok) return setError(res.error);
+        onDone(res.data);
+    };
+    return (
+        <Modal title="Sweep external databases" onClose={() => !busy && onClose()}>
+            <div className={`${panel} mx-auto max-w-md space-y-4 p-5 sm:p-6`}>
+                <h2 className="pr-8 text-lg font-semibold">Sweep connected databases now?</h2>
+                <p className="text-sm text-ink-3">Looks for people who are already anonymised in Kavach but still linked to a connected database (this also catches older ones), and creates a retention sweep job for each. Nothing is erased in those databases yet: every job is a dry run that waits for approval under Data connectors &rarr; Jobs, unless auto-approve is switched on in the server settings.</p>
+                <Alert>{error}</Alert>
+                <div className="flex justify-end gap-2.5">
+                    <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
+                    <button type="button" onClick={go} disabled={busy} className={primaryBtn}>{busy ? "Checking..." : "Create sweep jobs"}</button>
                 </div>
             </div>
         </Modal>
@@ -395,13 +422,20 @@ export default function Retention() {
         load();
     };
 
-    const ranJob = (n, failed = 0) => {
+    const ranJob = (n, failed = 0, sweep = null) => {
         setModal(null);
-        setFlashTone(failed > 0 ? "warning" : "success");
+        setFlashTone(failed > 0 || sweep?.blocked > 0 ? "warning" : "success");
         const erasedText = n ? `${n} record${n === 1 ? "" : "s"} erased.` : "No records were due for erasure.";
-        setFlash(failed > 0 ? `Retention job finished with errors. ${erasedText} ${failed} record${failed === 1 ? "" : "s"} failed, check the queue and try again.` : `Retention job finished. ${erasedText}`);
+        const sweepText = sweep ? ` External databases: ${sweepSummary(sweep)}` : "";
+        setFlash(failed > 0 ? `Retention job finished with errors. ${erasedText} ${failed} record${failed === 1 ? "" : "s"} failed, check the queue and try again.${sweepText}` : `Retention job finished. ${erasedText}${sweepText}`);
         setQueueKey((k) => k + 1);
         load();
+    };
+
+    const sweptExternal = (sweep) => {
+        setModal(null);
+        setFlashTone(sweep.blocked > 0 ? "warning" : "success");
+        setFlash(`${sweepSummary(sweep)}${sweep.jobsCreated ? " Review them under Data connectors \u2192 Jobs." : ""}`);
     };
 
     const activeCount = state.rows.filter((p) => p.active).length;
@@ -415,6 +449,7 @@ export default function Retention() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     {tab === "policies" && <button type="button" onClick={load} disabled={state.loading} className={ghostBtn}><Icon name="refresh" className={`h-4 w-4 ${state.loading ? "animate-spin" : ""}`} />Refresh</button>}
+                    {canNow(["RetentionPolicy.Manage"]) && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "sweep" }); }} className={ghostBtn}><Icon name="link" className="h-4 w-4" />Sweep external databases</button>}
                     {canNow(["RetentionPolicy.Manage"]) && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "run" }); }} className={tab === "queue" ? primaryBtn : ghostBtn}><Icon name="clock" className="h-4 w-4" />Run now</button>}
                     {tab === "policies" && canNow(["RetentionPolicy.Manage"]) && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "form", item: null }); }} className={primaryBtn}>+ New policy</button>}
                 </div>
@@ -487,6 +522,7 @@ export default function Retention() {
 
             {modal?.kind === "form" && <PolicyForm policy={modal.item} onClose={() => setModal(null)} onSaved={done} />}
             {modal?.kind === "run" && <RunNowConfirm onClose={() => setModal(null)} onDone={ranJob} />}
+            {modal?.kind === "sweep" && <SweepConfirm onClose={() => setModal(null)} onDone={sweptExternal} />}
             {modal?.kind === "delete" && <ConfirmDelete policy={modal.item} onClose={() => setModal(null)} onDeleted={done} />}
         </div>
     );

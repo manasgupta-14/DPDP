@@ -131,8 +131,11 @@ async function loadMyPermissions() {
         const moduleName = m?.moduleName ?? m?.ModuleName;
         const actions = m?.actions ?? m?.Actions;
         for (const a of Array.isArray(actions) ? actions : actions?.$values ?? []) {
-            const name = toSystemName(moduleName, a?.actionName ?? a?.ActionName);
+            // Prefer the machine name sent by the backend; the display-name table is only a fallback for older backends.
+            const sent = String(a?.systemName ?? a?.SystemName ?? "").trim();
+            const name = sent || toSystemName(moduleName, a?.actionName ?? a?.ActionName);
             if (name) names.add(name);
+            else console.warn(`[permissions] Ignored unknown permission "${moduleName}" / "${a?.actionName ?? a?.ActionName}" - add it to permissionNames.js or send systemName from the API.`);
         }
     }
     return [...names];
@@ -196,10 +199,15 @@ export function roleInfo(session = getSession()) {
     return { key: "user", label: name || "Employee", long: name || "Employee", profileLabel: "My profile" };
 }
 
+// Every signed-in staff member (Admin, DPO, Staff or any custom role) uses the same /dashboard.
+// What they see inside it (sidebar, cards, pages) is decided only by their permissions.
+// Only data principals (customers) have their own /user area.
+export function isInternalUser(session = getSession()) {
+    return !!session && !isDataPrincipal(session);
+}
+
 export function homePath(session = getSession()) {
-    if (isAdmin(session)) return "/dashboard";
-    if (isDpo(session)) return "/dpo";
-    return "/user";
+    return isDataPrincipal(session) ? "/user" : "/dashboard";
 }
 
 export const ADMIN_REGISTER_ENABLED = import.meta.env.VITE_ENABLE_ADMIN_REGISTER !== "false";

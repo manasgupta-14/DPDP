@@ -1,4 +1,5 @@
-import { apiFetch as rawFetch } from "./client.js";
+import { apiFetch as rawFetch, BASE_URL } from "./client.js";
+import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
 import { requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
@@ -42,14 +43,15 @@ export const MASK_STRATEGIES = [
     { value: 3, label: "Row-unique token" },
     { value: 4, label: "Partial mask (keeps last 4 characters)" },
 ];
-// R2: the backend only accepts Erasure and RetentionSweep. Correction / DsarExport answer 400 on create,
-// and an old job of those types is marked Failed by the worker, so the form shows them as "not available yet".
+// The backend accepts Erasure, RetentionSweep and DsarExport (Step 9). Correction still answers 400 on create,
+// so the form shows it as "not available yet". A DSAR export needs a data principal and changes nothing in the sources.
 export const JOB_TYPES = [
     { value: 0, label: "Erasure", enabled: true },
     { value: 1, label: "Correction", enabled: false },
-    { value: 2, label: "DSAR export", enabled: false },
+    { value: 2, label: "DSAR export", enabled: true },
     { value: 3, label: "Retention sweep", enabled: true },
 ];
+export const JOB_TYPE_DSAR = 2;
 export const isJobTypeSupported = (v) => JOB_TYPES.find((t) => t.value === Number(v))?.enabled === true;
 
 // R2: retry policy shown to the admin (mirrors ComplianceJobService)
@@ -332,6 +334,52 @@ export async function unlinkIdentity(id) {
     return notFound(res, "This link was not found. It may already be removed.");
 }
 
+/* ---------------- Identity discovery (Step 8) ---------------- */
+// IdentityDiscoveryOutcome is sent as a number.
+export const DISCOVERY_OUTCOMES = [
+    { value: 0, key: "AlreadyLinked", label: "Already linked", tone: "ok" },
+    { value: 1, key: "UniqueMatch", label: "One match found", tone: "info" },
+    { value: 2, key: "AmbiguousMatch", label: "Several matches", tone: "warn" },
+    { value: 3, key: "NoMatch", label: "No match", tone: "muted" },
+    { value: 4, key: "NothingToSearch", label: "Nothing to search with", tone: "muted" },
+    { value: 5, key: "Unavailable", label: "Source not readable", tone: "bad" },
+];
+
+function normCandidate(c) {
+    return {
+        maskedKey: str(c, "maskedKey", "MaskedKey"),
+        token: str(c, "candidateToken", "CandidateToken"),
+        matchedIn: asArray(g(c, "matchedIn")).map(String),
+        linkedToAnother: !!g(c, "linkedToAnotherPrincipal"),
+    };
+}
+
+function normDiscoverySource(s) {
+    return {
+        dataSourceId: str(s, "dataSourceId", "DataSourceId"),
+        sourceName: str(s, "sourceName", "SourceName"),
+        outcome: toNum(DISCOVERY_OUTCOMES, g(s, "outcome"), 5),
+        existingMaskedKey: str(s, "existingMaskedKey", "ExistingMaskedKey"),
+        candidates: asArray(g(s, "candidates")).map(normCandidate),
+        notes: asArray(g(s, "notes")).map(String),
+    };
+}
+
+// Searches every active external source (or only dataSourceId) for the principal's e-mail / phone. Nothing is linked here.
+export async function discoverIdentity(principalId, dataSourceId) {
+    const qs = dataSourceId ? `?dataSourceId=${seg(dataSourceId)}` : "";
+    const res = await apiFetch(`/api/IdentityLinking/principal/${seg(principalId)}/discover${qs}`, { method: "POST", timeoutMs: 90000 });
+    if (!res.ok) return notFound(res, "This data principal or data source was not found.");
+    const d = res.data || {};
+    return { ...res, data: { checkedAt: g(d, "checkedAtUtc"), sources: asArray(g(d, "sources")).map(normDiscoverySource) } };
+}
+
+// Links the key behind one candidate token (the token is valid for 30 minutes).
+export async function confirmIdentityLink(candidateToken) {
+    const res = await apiFetch("/api/IdentityLinking/confirm", { method: "POST", body: { candidateToken } });
+    return res.ok ? { ...res, data: normIdentity(res.data) } : res;
+}
+
 /* ---------------- Legal holds ---------------- */
 function normHold(h) {
     return {
@@ -463,4 +511,64 @@ export async function retryJob(id) {
 export async function runDueJobs(batchSize = 10) {
     const res = await apiFetch(`/api/ComplianceJobs/run-due?batchSize=${Number(batchSize) || 10}`, { method: "POST", timeoutMs: 60000 });
     return res.ok ? { ...res, data: { processed: Number(g(res.data || {}, "processedCount") ?? 0) } } : res;
+}
+
+/* ---------------- Job files (Step 9 DSAR export ZIP, Step 10 erasure certificate PDF) ---------------- */
+export const JOB_FILES = {
+    dsar: { path: "dsar-export", accept: "application/zip", fallback: "DSAR_export.zip" },
+    certificate: { path: "certificate", accept: "application/pdf", fallback: "Erasure_certificate.pdf" },
+};
+
+// Downloads the file of a finished job. The browser saves it; the result carries the file name and a SHA-256 to note down.
+export async function downloadJobFile(jobId, kind) {
+    const spec = JOB_FILES[kind];
+    const path = `/api/ComplianceJobs/${seg(jobId)}/${spec.path}`;
+    let res;
+    try {
+        res = await fetch(`${BASE_URL}${path}`, { credentials: "include", headers: { Accept: spec.accept }, cache: "no-store" });
+    } catch {
+        return { ok: false, error: "Cannot reach the server. Check your connection and try again." };
+    }
+    if (!res.ok) {
+        if (res.status === 401) {
+            clearSession();
+            markSessionExpired();
+            const { pathname, search, hash } = window.location;
+            if (/^\/(dashboard|dpo|user)(\/|$)/.test(pathname)) rememberReturnTo(`${pathname}${search}${hash}`);
+            window.location.assign("/login?expired=1");
+            return { ok: false, error: "Your session has expired. Please sign in again." };
+        }
+        if (res.status === 403) return { ok: false, denied: true, error: deniedMessage(requiredPermission("GET", path)) };
+        let message = res.status === 404 ? "This job was not found." : "The file could not be downloaded.";
+        try {
+            const data = await res.json();
+            const m = data?.message ?? data?.Message;
+            if (m) message = m;
+        } catch {
+            // no JSON body: keep the default text
+        }
+        return { ok: false, error: message };
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    const fileName = match ? decodeURIComponent(match[1]) : spec.fallback;
+    let hash = res.headers.get("X-Content-Hash") || "";
+    if (!hash) {
+        try {
+            const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+            hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+        } catch {
+            hash = "";
+        }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, fileName, hash, size: blob.size };
 }

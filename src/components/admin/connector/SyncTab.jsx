@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { acknowledgeDrift, driftKindLabel, driftStatusLabel, getDrift, getSyncRuns, getSyncStatus, runStatusLabel, runStatusTone, runSyncNow, runTriggerLabel, updateSyncSettings } from "../../../api/schemaSync.js";
+import { acknowledgeDrift, driftKindLabel, driftStatusLabel, getDrift, getErasureReadiness, getSyncRuns, getSyncStatus, issueSourceLabel, runStatusLabel, runStatusTone, runSyncNow, runTriggerLabel, updateSyncSettings } from "../../../api/schemaSync.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
@@ -84,6 +84,60 @@ function RunsPanel({ dataSourceId }) {
                             ))}
                         </tbody>
                     </table>
+                </div>
+            )}
+        </div>
+    );
+}
+
+// Step 6: can an erasure run on this source right now? The server checks the approved mapping version, the open
+// blocking drift and the live column list (metadata only, no row values). The same checks run again in the dry run.
+function ReadinessPanel({ dataSourceId }) {
+    const [state, setState] = useState({ loading: false, data: null, error: "" });
+
+    const check = useCallback(async () => {
+        setState((s) => ({ ...s, loading: true, error: "" }));
+        const res = await getErasureReadiness(dataSourceId);
+        setState(res.ok ? { loading: false, data: res.data, error: "" } : (s) => ({ loading: false, data: s.data, error: res.error }));
+    }, [dataSourceId]);
+
+    const d = state.data;
+    return (
+        <div className={`${panel} overflow-hidden`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3.5">
+                <span className="text-sm font-semibold text-ink">Erasure readiness</span>
+                <button type="button" onClick={check} disabled={state.loading} className={ghostBtn}><Icon name="refresh" className={`h-4 w-4 ${state.loading ? "animate-spin" : ""}`} />{state.loading ? "Checking..." : d ? "Check again" : "Check now"}</button>
+            </div>
+            <ErrorState error={state.error} onRetry={check} />
+            {state.loading && !d ? <Shimmer rows={2} /> : !d ? (
+                <Empty title="Not checked yet">Press "Check now" to see whether an erasure on this source would run cleanly. The check connects to the source and reads only its column list.</Empty>
+            ) : (
+                <div className="space-y-3 p-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Pill tone={d.ready ? "ok" : "bad"}>{d.ready ? "Ready for erasure" : "Not ready"}</Pill>
+                        {d.approvalRequired ? (d.approvedVersionNumber ? <Pill tone="info">Approved version v{d.approvedVersionNumber}</Pill> : <Pill tone="warn">No approved version</Pill>) : <Pill tone="muted">No mapping approval needed</Pill>}
+                        <Pill tone={d.liveCheckRan ? "ok" : "warn"}>{d.liveCheckRan ? "Live column check ran" : "Live column check did not run"}</Pill>
+                        {d.checkedAt && <span className="text-xs text-muted">Checked {formatDate(d.checkedAt)}</span>}
+                    </div>
+                    {!d.ready && d.blockedReason && <Alert tone="warning">{d.blockedReason}</Alert>}
+                    {d.ready && <Alert tone="success">{d.sourceName ? `${d.sourceName}: ` : ""}nothing blocks an erasure on this source right now.</Alert>}
+                    {d.issues.length > 0 && (
+                        <div className="overflow-x-auto rounded-lg border border-line">
+                            <table className="w-full min-w-[640px]">
+                                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Where</th><th className={th}>Problem</th><th className={th}>Found by</th></tr></thead>
+                                <tbody className="divide-y divide-line">
+                                    {d.issues.map((i, n) => (
+                                        <tr key={`${i.schema}.${i.table}.${i.column}.${n}`} className="align-top">
+                                            <td className={`${td} pl-4 font-mono text-[13px]`}>{i.schema}.{i.table}{i.column ? `.${i.column}` : ""}</td>
+                                            <td className={td}>{i.kind ? driftKindLabel(i.kind) : "Schema problem"}{i.detail && <p className="mt-0.5 max-w-[320px] text-xs text-muted">{i.detail}</p>}</td>
+                                            <td className={td}>{issueSourceLabel(i.source)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                    {d.notes.length > 0 && <ul className="list-disc space-y-1 pl-5 text-xs text-ink-3">{d.notes.map((n, k) => <li key={k}>{n}</li>)}</ul>}
                 </div>
             )}
         </div>
@@ -232,6 +286,7 @@ export default function SyncTab({ sources }) {
                             </div>
                         </div>
                     )}
+                    <ReadinessPanel key={`ready-${sourceId}-${refreshKey}`} dataSourceId={sourceId} />
                     <DriftPanel key={`drift-${refreshKey}`} dataSourceId={sourceId} canAck={canAck} onChanged={() => loadStatus(sourceId)} />
                     <RunsPanel key={`runs-${refreshKey}`} dataSourceId={sourceId} />
                 </>

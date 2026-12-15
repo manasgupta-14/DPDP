@@ -43,4 +43,5 @@ export const PrivacyRequestDetail = lazy(() => import("../pages/admin/PrivacyReq
 export const Retention = lazy(() => import("../pages/admin/Retention.jsx"));
 export const DataSourceNew = lazy(() => import("../pages/admin/DataSourceNew.jsx"));
 export const ConnectorInventory = lazy(() => import("../pages/admin/ConnectorInventory.jsx"));
+export const MappingApprovals = lazy(() => import("../pages/admin/MappingApprovals.jsx"));
 export const DataConnectors = lazy(() => import("../pages/admin/DataConnectors.jsx"));

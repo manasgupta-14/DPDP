@@ -155,6 +155,13 @@ const RULES = [
     ["POST", "/api/ComplianceJobs/{id:guid}/cancel", "ComplianceJob.Run"],
     ["POST", "/api/ComplianceJobs/{id:guid}/retry", "ComplianceJob.Run"],
     ["POST", "/api/ComplianceJobs/run-due", "ComplianceJob.Run"],
+    // Steps 6, 8, 9, 10 of the Direct DB connector
+    ["GET", "/api/SchemaSync/datasource/{id:guid}/erasure-readiness", "DataSource.View"],
+    ["POST", "/api/IdentityLinking/principal/{id:guid}/discover", "IdentityMap.Manage"],
+    ["POST", "/api/IdentityLinking/confirm", "IdentityMap.Manage"],
+    ["GET", "/api/ComplianceJobs/{id:guid}/dsar-export", "ComplianceJob.Approve"],
+    ["GET", "/api/ComplianceJobs/{id:guid}/certificate", "ComplianceJob.View"],
+    ["POST", "/api/RetentionPolicy/external-sweep", "RetentionPolicy.Manage"],
 ];
 
 const escapeRx = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

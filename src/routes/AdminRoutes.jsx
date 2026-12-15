@@ -1,7 +1,7 @@
 import { Navigate, Route } from "react-router-dom";
 import ProtectedRoute from "../auth/ProtectedRoute.jsx";
 import RouteGuard from "../auth/RouteGuard.jsx";
-import { AddUsers, AdminLayout, AdminProfile, AdminTasks, BulkImport, Campaigns, ConnectorInventory, Dashboard, DataConnectors, DataSourceNew, DataPrincipals, DpiaDetail, DpiaForm, DpiaList, GrievanceDetail, GrievanceList, ModulePage, NoticeEditor, Notices, OrgUnits, PrivacyRequestDetail, Purposes, Reports, Retention, RoleEditor, RolesPermissions, Staff } from "./lazyPages.js";
+import { AddUsers, AdminLayout, AdminProfile, AdminTasks, BulkImport, Campaigns, ConnectorInventory, Dashboard, DataConnectors, MappingApprovals, DataSourceNew, DataPrincipals, DpiaDetail, DpiaForm, DpiaList, GrievanceDetail, GrievanceList, ModulePage, NoticeEditor, Notices, OrgUnits, PrivacyRequestDetail, Purposes, Reports, Retention, RoleEditor, RolesPermissions, Staff } from "./lazyPages.js";
 
 const MODULE_SLUGS = ["timeline", "consent", "notice", "rights-requests", "inventory", "breach", "checklist", "rules", "audit"];
 
@@ -35,6 +35,7 @@ export default function adminRoutes() {
             <Route path="reports" element={<Reports />} />
             <Route path="retention" element={<Retention />} />
             <Route path="connectors" element={<DataConnectors />} />
+            <Route path="mapping-approvals" element={<MappingApprovals />} />
             <Route path="connectors/new" element={<DataSourceNew />} />
             <Route path="connectors/inventory" element={<ConnectorInventory />} />
             <Route path="admin" element={<AdminProfile />} />

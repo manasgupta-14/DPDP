@@ -431,7 +431,7 @@ export default function Dashboard() {
                                         <div className="min-w-0 space-y-2">
                                             <span className={`kd-pill is-${m.scoreBand.tone === "muted" ? "muted" : m.scoreBand.tone}`}>{m.noDataLabel || m.scoreBand.label}</span>
                                             <p className="text-sm text-ink-3">
-                                                <b className="text-ok-ink">{m.sections.filter((x) => x.score !== null && x.score >= 80).length}</b> of {m.sections.length} DPDP areas in good standing.
+                                                {m.noDataLabel ? "Nothing to assess yet. Add notices, consents or requests to see your standing." : <><b className="text-ok-ink">{m.sections.filter((x) => x.score !== null && x.score >= 80).length}</b> of {m.sections.length} DPDP areas in good standing.</>}
                                             </p>
                                             {m.atRisk.length > 0 && (
                                                 <p className="text-xs text-bad-ink">
@@ -446,14 +446,14 @@ export default function Dashboard() {
                             {showCompliance && (
                                 <Card i={6} title="Penalty exposure" sub="Highest fine if gaps stay open">
                                     <div className="flex items-center gap-3">
-                                        <span className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 ${m.exposure ? "border-bad/30 bg-bad-soft text-bad-ink" : "border-ok/30 bg-ok-soft text-ok-ink"}`}>
+                                        <span className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 ${m.noDataLabel ? "border-line bg-surface text-muted" : m.exposure ? "border-bad/30 bg-bad-soft text-bad-ink" : "border-ok/30 bg-ok-soft text-ok-ink"}`}>
                                             <Icon name="shield" className="h-4 w-4" />
                                             <span className="kd-big text-[28px] text-current">
-                                                ₹<CountUp value={m.exposure} /> Cr
+                                                {m.noDataLabel ? "N/A" : <>₹<CountUp value={m.exposure} /> Cr</>}
                                             </span>
                                         </span>
                                     </div>
-                                    <p className={`mt-3 text-xs font-medium ${m.exposure ? "text-bad-ink" : "text-ok-ink"}`}>{m.exposure ? `${m.atRisk.length} area${m.atRisk.length === 1 ? "" : "s"} below 60% · ${m.watch.length} to watch` : "No area is below 60% right now"}</p>
+                                    <p className={`mt-3 text-xs font-medium ${m.noDataLabel ? "text-muted" : m.exposure ? "text-bad-ink" : "text-ok-ink"}`}>{m.noDataLabel ? "No data yet, so no penalty can be worked out." : m.exposure ? `${m.atRisk.length} area${m.atRisk.length === 1 ? "" : "s"} below 60% · ${m.watch.length} to watch` : "No area is below 60% right now"}</p>
                                     <ul className="mt-3 space-y-1.5">
                                         {[...m.atRisk, ...m.watch].slice(0, 3).map((x) => (
                                             <li key={x.key} className="flex items-center justify-between gap-2 text-xs">
