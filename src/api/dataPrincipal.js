@@ -81,9 +81,12 @@ export async function get360View(id) {
 
 export async function addDataPrincipal(form) {
     const clean = (v) => (v && String(v).trim() ? String(v).trim() : null);
+    // Optional: without orgUnitId the server uses the caller's own unit; units outside the caller's scope are rejected (403).
+    const orgUnitId = clean(form.orgUnitId);
     const res = await apiFetch("/api/dataprincipal/add", {
         method: "POST",
         body: {
+            ...(orgUnitId ? { orgUnitId } : {}),
             mobile: clean(form.mobile),
             email: clean(form.email)?.toLowerCase() ?? null,
             consumerNo: clean(form.consumerNo),

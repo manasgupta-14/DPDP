@@ -277,11 +277,10 @@ function AddForm({ onClose, onAdded, editing = null }) {
     const [error, setError] = useState("");
     const mine = useMyUnit();
     const [units, setUnits] = useState([]);
-    const [unitsLoading, setUnitsLoading] = useState(isEdit);
+    const [unitsLoading, setUnitsLoading] = useState(true);
     const [orgUnitId, setOrgUnitId] = useState(editing?.orgUnitId || "");
     const organizationName = String(getSession()?.organizationName ?? "");
     useEffect(() => {
-        if (!isEdit) return;
         let active = true;
         getOrgHierarchy().then((res) => {
             if (!active) return;
@@ -333,10 +332,11 @@ function AddForm({ onClose, onAdded, editing = null }) {
         if (Object.keys(found).length) return;
         setBusy(true);
         setError("");
-        const res = isEdit ? await updateDataPrincipal(editing.id, { ...f, orgUnitId }) : await addDataPrincipal(f);
+        const res = isEdit ? await updateDataPrincipal(editing.id, { ...f, orgUnitId }) : await addDataPrincipal({ ...f, orgUnitId });
         setBusy(false);
         if (!res.ok) return setError(res.error);
-        onAdded(isEdit ? `Data principal ${editing.referenceId} updated.${orgUnitId !== (editing.orgUnitId || "") ? " Branch change is sent to the server, but the server must support OrgUnitId updates for it to be saved." : ""}` : `Data principal added${mine.unit ? ` to ${mine.unit.name}` : ""}. Reference ID: ${res.data.referenceId}`);
+        const target = units.find((u) => u.id === orgUnitId) || mine.unit;
+        onAdded(isEdit ? `Data principal ${editing.referenceId} updated.${orgUnitId !== (editing.orgUnitId || "") ? " Branch change is sent to the server, but the server must support OrgUnitId updates for it to be saved." : ""}` : `Data principal added${target ? ` to ${target.name}` : ""}. Reference ID: ${res.data.referenceId}`);
     };
 
     const keep = (masked) => (isEdit ? { placeholder: masked ? `Leave blank to keep ${masked}` : "Leave blank to keep current" } : {});
@@ -362,19 +362,19 @@ function AddForm({ onClose, onAdded, editing = null }) {
                     </dl>
                     <p className="mt-2 text-xs text-muted">The server shows these details masked. Fill in only what you want to change; empty fields stay as they are.</p>
                 </section>}
-                {!isEdit && <UnitNote mine={mine} />}
-                {isEdit && <section className="rounded-xl border border-line bg-soft p-3">
+                {!isEdit && !unitsLoading && units.length === 0 && <UnitNote mine={mine} />}
+                {(isEdit || unitsLoading || units.length > 0) && <section className="rounded-xl border border-line bg-soft p-3">
                     <p className="text-sm font-semibold text-ink">Organisation assignment</p>
                     <label className="mt-2 block text-sm font-medium text-ink-2">Organisation
                         <input value={organizationName || "Current organisation"} readOnly className={`${field} bg-subtle`} />
                     </label>
                     <label className="mt-3 block text-sm font-medium text-ink-2">Organisation unit / Branch
                         <select value={orgUnitId} onChange={(e) => setOrgUnitId(e.target.value)} disabled={busy || unitsLoading} className={field}>
-                            <option value="">No unit assigned</option>
+                            <option value="">{isEdit ? "No unit assigned" : "My own unit (default)"}</option>
                             {units.map((u) => <option key={u.id} value={u.id}>{"— ".repeat(Math.max(0, u.depth - 1))}{u.name} ({u.kind})</option>)}
                         </select>
                     </label>
-                    <p className="mt-1 text-xs text-muted">Pick a unit to move this customer to that branch.</p>
+                    <p className="mt-1 text-xs text-muted">{isEdit ? "Pick a unit to move this customer to that branch." : "Default is your own unit. You can pick your unit or any unit below it; org-wide roles can pick any unit."}</p>
                 </section>}
                 <div className="grid gap-x-4 sm:grid-cols-2">
                     {input("fullName", "Full name", { maxLength: 150, ...keep(editing?.name) })}
