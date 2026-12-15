@@ -76,11 +76,13 @@ export default function DataSourceNew() {
             )}
             {!existing && <AddDataSource units={units} busy={busy} onTest={(v) => run("test", v)} onSave={(v) => run("save", v)} />}
             {sourceId && <MappingReview key={sourceId} dataSourceId={sourceId} sourceName={names[sourceId] || ""} onOpenInventory={() => navigate(`/dashboard/connectors/inventory?source=${sourceId}`)} />}
+
             {sourceId && (
                 <div className="flex justify-end">
                     <Link to="/dashboard/connectors?tab=versions" className="text-sm font-semibold text-brand-ink hover:underline">Mappings look right? Submit them for approval →</Link>
                 </div>
             )}
+
         </div>
     );
 }
