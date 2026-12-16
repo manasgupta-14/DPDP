@@ -34,7 +34,7 @@ const ALL_ADMIN_SECTIONS = [
             { to: "/dashboard/dpia", label: "DPIA", icon: "fileSearch", tone: "violet", alert: "dpia", perm: ["DPIA.View"] },
             { to: "/dashboard/retention", label: "Retention & erasure", icon: "archive", tone: "orange", alert: "erasure", perm: ["RetentionPolicy.View"] },
             { to: "/dashboard/connectors", label: "Data connectors", icon: "link", tone: "sky", perm: CONNECTOR_PERMS },
-            { to: "/dashboard/mapping-approvals", label: "Mapping approvals", icon: "clipboardCheck", tone: "amber", alert: "mapping", perm: ["Mapping.Approve", "Mapping.Manage"] },
+            { to: "/dashboard/mapping-approvals", label: "Mapping approvals", icon: "clipboardCheck", tone: "amber", alert: "mapping", perm: ["Mapping.Approve"] },
             { to: "/dashboard/checklist", label: "Compliance checklist", icon: "checklist", tone: "green", perm: ["Audit.View"] },
             { to: "/dashboard/rules", label: "Rules & Acts", icon: "book", tone: "indigo" },
             { to: "/dashboard/audit", label: "Audit trail", icon: "history", tone: "teal", perm: ["Audit.View"] },

@@ -7,6 +7,7 @@ import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, Shimmer, SourceSelect, td, th } from "./bits.jsx";
+import { only } from "../../../utils/validate.js";
 
 const ID_RX = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
@@ -77,13 +78,13 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
                     <p className="mt-1 text-sm text-ink-3">Tell the erasure job what to do with this column. The lookup key column is the one that identifies the person's row.</p>
                 </div>
                 <div className="grid gap-x-4 sm:grid-cols-3">
-                    <label className={lbl}>Schema<input value={form.schema} onChange={set("schema")} disabled={busy} className={field} /><span className={errText}>{errors.schema}</span></label>
-                    <label className={lbl}>Table<input value={form.table} onChange={set("table")} disabled={busy} className={field} /><span className={errText}>{errors.table}</span></label>
-                    <label className={lbl}>Column<input value={form.column} onChange={set("column")} disabled={busy} className={field} /><span className={errText}>{errors.column}</span></label>
+                    <label className={lbl}>Schema<input value={form.schema} onChange={only("identifier", set("schema"))} disabled={busy} className={field} /><span className={errText}>{errors.schema}</span></label>
+                    <label className={lbl}>Table<input value={form.table} onChange={only("identifier", set("table"))} disabled={busy} className={field} /><span className={errText}>{errors.table}</span></label>
+                    <label className={lbl}>Column<input value={form.column} onChange={only("identifier", set("column"))} disabled={busy} className={field} /><span className={errText}>{errors.column}</span></label>
                 </div>
                 <div className="grid gap-x-4 sm:grid-cols-2">
                     <label className={lbl}>Lookup key column
-                        <input value={form.lookupKey} onChange={set("lookupKey")} disabled={busy} placeholder="e.g. StudentId" className={field} />
+                        <input value={form.lookupKey} onChange={only("identifier", set("lookupKey"))} disabled={busy} placeholder="e.g. StudentId" className={field} />
                         <span className={errText}>{errors.lookupKey}</span>
                     </label>
                     <label className={lbl}>Data type<input value={form.dataType} onChange={set("dataType")} disabled={busy} placeholder="e.g. nvarchar" className={field} /></label>

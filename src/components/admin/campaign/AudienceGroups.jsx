@@ -10,6 +10,7 @@ import Alert from "../../shared/Alert.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
 import { formatDate } from "../../../utils/breach.js";
+import { only, textError } from "../../../utils/validate.js";
 
 const KIND_TABS = [
     { key: "InternalUser", label: "Staff" },
@@ -129,6 +130,7 @@ function GroupEditor({ group, directory, directoryError, onClose, onSaved }) {
         e.preventDefault();
         setError("");
         if (!name.trim()) return setError("Give the group a name.");
+        if (textError(name, "group name", { min: 2 })) return setError(textError(name, "group name", { min: 2 }));
         if (name.trim().length > 150) return setError("Name can be at most 150 characters.");
         if (selected.size === 0) return setError("Pick at least one staff member or customer.");
         setBusy(true);
@@ -148,7 +150,7 @@ function GroupEditor({ group, directory, directoryError, onClose, onSaved }) {
                 </div>
                 <label className="block text-sm font-medium text-ink-2">
                     Group name
-                    <input value={name} onChange={(e) => setName(e.target.value)} maxLength={150} disabled={busy} placeholder="e.g. Pune circle field staff" className={field} autoFocus />
+                    <input value={name} onChange={only("title", (e) => setName(e.target.value))} maxLength={150} disabled={busy} placeholder="e.g. Pune circle field staff" className={field} autoFocus />
                 </label>
                 {directoryError && <Alert>{`Could not load people: ${directoryError}`}</Alert>}
                 <MemberPicker directory={directory} selected={selected} onToggle={toggle} onSetMany={setMany} disabled={busy} />

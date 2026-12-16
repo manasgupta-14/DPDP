@@ -6,6 +6,7 @@ import Alert from "../../components/shared/Alert.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { LANGUAGES, isArchived, isPublished, langLabel } from "../../utils/noticeApi.js";
 import { StatusPill } from "../../components/admin/notices/NoticeBadges.jsx";
+import { only } from "../../utils/validate.js";
 
 const PUBLISH_WARNING = "Publish this notice? A published notice is locked. To change it later you will need to create a new version.";
 
@@ -307,7 +308,7 @@ export default function NoticeEditor() {
                     <div className="mt-4 space-y-4">
                         <div className="text-sm">
                             <p className="font-medium text-ink-2">{current.language === form.defaultLanguage ? "Primary title" : "Translated title"}</p>
-                            {published ? <p className="mt-1">{current.title || "-"}</p> : <input value={current.title} maxLength={500} onChange={(e) => setTranslation(lang, { title: e.target.value })} className={field} />}
+                            {published ? <p className="mt-1">{current.title || "-"}</p> : <input value={current.title} maxLength={500} onChange={only("title", (e) => setTranslation(lang, { title: e.target.value }))} className={field} />}
                         </div>
                         <div className="text-sm">
                             <p className="font-medium text-ink-2">{current.language === form.defaultLanguage ? "Summary" : "Translated summary"}</p>

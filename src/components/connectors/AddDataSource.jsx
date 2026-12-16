@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { CONNECTION_MODES, DB_TYPES, defaultPortOf } from "../../api/connector.js";
 import { field, ghostBtn, panel } from "../shared/ui.js";
+import { only } from "../../utils/validate.js";
 
-const ENGINES = DB_TYPES.filter((t) => t.value !== 0);
+const checkbox = "mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong text-brand focus:ring-focus";
 
 function Label({ children }) {
     return <span className="text-[13px] text-muted">{children}</span>;
@@ -10,10 +11,19 @@ function Label({ children }) {
 
 // units = [{ id, name, depth }]. onTest / onSave get the form values and return nothing; the page shows the result.
 export default function AddDataSource({ units = [], orgName = "", busy = "", onTest, onSave }) {
-    const [v, setV] = useState({ orgUnitId: "", mode: "DirectTls", dbType: 2, host: "", port: String(defaultPortOf(2)), databaseName: "", discUser: "", discPass: "", trust: false });
+    const [v, setV] = useState({
+        orgUnitId: "", mode: "DirectTls", dbType: 2, host: "", port: String(defaultPortOf(2)), databaseName: "",
+        discUser: "", discPass: "", trust: false,
+        writeOpen: false, execUser: "", execPass: "",
+    });
     const set = (k) => (e) => setV((p) => ({ ...p, [k]: e.target.value }));
-    const setEngine = (e) => setV((p) => ({ ...p, dbType: Number(e.target.value), port: String(defaultPortOf(e.target.value)) }));
+    const patch = (o) => setV((p) => ({ ...p, ...o }));
+    const setEngine = (e) => {
+        const dbType = Number(e.target.value);
+        setV((p) => ({ ...p, dbType, port: String(defaultPortOf(dbType) ?? "") }));
+    };
     const off = !!busy;
+    const internal = Number(v.dbType) === 0; // Internal (Kavach): its own database, no connection details
 
     return (
         <section className={`${panel} p-5 sm:p-6`} aria-labelledby="ads-title">
@@ -40,32 +50,68 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", onT
                     </select>
                 </label>
                 <label className="block"><Label>Database engine</Label>
-                    <select className={field} value={v.dbType} onChange={setEngine} disabled={off}>{ENGINES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
+                    <select className={field} value={v.dbType} onChange={setEngine} disabled={off}>{DB_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
                 </label>
-                <label className="block"><Label>Host</Label>
-                    <input className={field} value={v.host} onChange={set("host")} disabled={off} placeholder="hosteldb.example.internal" autoComplete="off" spellCheck={false} maxLength={255} />
-                </label>
-                <label className="block"><Label>Port</Label>
-                    <input className={field} value={v.port} onChange={set("port")} disabled={off} inputMode="numeric" />
-                </label>
-                <label className="block"><Label>Database</Label>
-                    <input className={field} value={v.databaseName} onChange={set("databaseName")} disabled={off} autoComplete="off" spellCheck={false} maxLength={128} />
-                </label>
-                <label className="block"><Label>Read-only username</Label>
-                    <input className={field} value={v.discUser} onChange={set("discUser")} disabled={off} autoComplete="off" spellCheck={false} />
-                </label>
-                <label className="block"><Label>Password</Label>
-                    <input className={field} type="password" value={v.discPass} onChange={set("discPass")} disabled={off} autoComplete="new-password" maxLength={256} />
-                </label>
+
+                {!internal && (
+                    <>
+                        <label className="block"><Label>Host</Label>
+                            <input className={field} value={v.host} onChange={only("host", set("host"))} disabled={off} placeholder="hosteldb.example.internal" autoComplete="off" spellCheck={false} maxLength={255} />
+                        </label>
+                        <label className="block"><Label>Port</Label>
+                            <input className={field} value={v.port} onChange={only("port", set("port"))} disabled={off} inputMode="numeric" />
+                        </label>
+                        <label className="block"><Label>Database</Label>
+                            <input className={field} value={v.databaseName} onChange={only("dbName", set("databaseName"))} disabled={off} autoComplete="off" spellCheck={false} maxLength={128} />
+                        </label>
+                        <label className="block"><Label>Read-only username</Label>
+                            <input className={field} value={v.discUser} onChange={set("discUser")} disabled={off} autoComplete="off" spellCheck={false} />
+                        </label>
+                        <label className="block"><Label>Password</Label>
+                            <input className={field} type="password" value={v.discPass} onChange={set("discPass")} disabled={off} autoComplete="new-password" maxLength={256} />
+                        </label>
+                    </>
+                )}
             </div>
 
-            <p className="mt-4 flex items-center gap-2 text-sm text-muted">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-                TLS required. Password is encrypted on save and never shown again.
-            </p>
+            {internal ? (
+                <p className="mt-4 text-sm text-muted">Internal uses Kavach&apos;s own database. No host, port, database or login is needed.</p>
+            ) : (
+                <>
+                    <p className="mt-4 flex items-center gap-2 text-sm text-muted">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+                        TLS required. Password is encrypted on save and never shown again.
+                    </p>
+
+                    <label className="mt-3 flex items-start gap-2.5 text-sm text-ink-2">
+                        <input type="checkbox" checked={v.trust} onChange={(e) => patch({ trust: e.target.checked })} disabled={off} className={checkbox} />
+                        <span><span className="font-medium">Trust server certificate</span>
+                            <span className="mt-0.5 block text-xs text-muted">The connection stays encrypted. Tick this only for a test server with a self-signed certificate: Kavach then cannot verify it reached the right server.</span>
+                        </span>
+                    </label>
+
+                    {!v.writeOpen ? (
+                        <button type="button" onClick={() => patch({ writeOpen: true })} disabled={off} className="mt-3 text-sm font-semibold text-brand-ink hover:underline disabled:opacity-50">+ Add write login</button>
+                    ) : (
+                        <fieldset className="mt-3 rounded-[12px] border border-line p-4">
+                            <legend className="px-1.5 text-sm font-semibold text-ink">Write login (for erasure)</legend>
+                            <p className="text-xs text-muted">Optional. Needed for erasure jobs: this login is allowed to mask, nullify or delete rows. Without it, erasure jobs fail.</p>
+                            <div className="mt-3 grid gap-x-3.5 gap-y-3 sm:grid-cols-2">
+                                <label className="block"><Label>Write username</Label>
+                                    <input className={field} value={v.execUser} onChange={set("execUser")} disabled={off} placeholder="e.g. kavach_writer" autoComplete="off" spellCheck={false} maxLength={128} />
+                                </label>
+                                <label className="block"><Label>Password</Label>
+                                    <input className={field} type="password" value={v.execPass} onChange={set("execPass")} disabled={off} autoComplete="new-password" maxLength={256} />
+                                </label>
+                            </div>
+                            <button type="button" onClick={() => patch({ writeOpen: false, execUser: "", execPass: "" })} disabled={off} className="mt-3 text-sm font-semibold text-ink-3 hover:underline disabled:opacity-50">Do not add a write login</button>
+                        </fieldset>
+                    )}
+                </>
+            )}
 
             <div className="mt-4 flex flex-wrap gap-2.5">
-                <button type="button" className={ghostBtn} disabled={off} onClick={() => onTest?.(v)}>{busy === "test" ? "Testing..." : "Test connection"}</button>
+                {!internal && <button type="button" className={ghostBtn} disabled={off} onClick={() => onTest?.(v)}>{busy === "test" ? "Testing..." : "Test connection"}</button>}
                 <button type="button" className={ghostBtn} disabled={off} onClick={() => onSave?.(v)}>{busy === "save" ? "Saving..." : "Save source"}</button>
             </div>
         </section>

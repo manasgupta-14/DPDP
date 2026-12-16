@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { approveJob, cancelJob, downloadJobFile, dryRunJob, getComplianceJob, getComplianceJobs, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPE_DSAR, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
 import { formatDate } from "../../../utils/breach.js";
-import { canNow } from "../../../auth/access.js";
+import { canNow, currentUserId } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
+import { only } from "../../../utils/validate.js";
 
 const APPROVABLE = 1; // AwaitingApproval
 const CANCELLABLE = new Set([0, 1, 2, 3, 7]); // backend cancels anything except Completed; a Running job stops at its next lease check
@@ -206,7 +207,7 @@ function NewJobForm({ sources, onClose, onCreated }) {
                     </div>
                 </fieldset>
                 <label className={lbl}>Rights request ID (optional)
-                    <input value={sourceRequestId} onChange={(e) => { setSourceRequestId(e.target.value); setErrors((er) => ({ ...er, req: undefined })); }} disabled={busy} placeholder="The privacy request this job fulfils" className={`${field} font-mono text-xs`} />
+                    <input value={sourceRequestId} onChange={only("guid", (e) => { setSourceRequestId(e.target.value); setErrors((er) => ({ ...er, req: undefined })); })} disabled={busy} placeholder="The privacy request this job fulfils" className={`${field} font-mono text-xs`} />
                     <span className={errText}>{errors.req}</span>
                 </label>
                 <Alert>{error}</Alert>
@@ -287,6 +288,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
     const j = state.job;
     const partialMasks = usePartialMaskCount(j);
     const isDsar = j?.type === JOB_TYPE_DSAR;
+    const ownJob = !!j?.requestedBy && j.requestedBy.toLowerCase() === currentUserId();
     const finished = !!j && (j.status === 4 || j.status === 5); // PartiallyCompleted / Completed: the server issues files for both
     const verifyGap = !!j && !isDsar && j.status !== 0 && j.steps.some((s) => s.status === 2 && !s.verifiedZero);
     const permanentSteps = j ? j.steps.filter((s) => s.status === 4 && parseStepError(s.error).permanent).length : 0;
@@ -316,6 +318,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         {j.approvedAt && <p className="text-xs text-ink-3">Approved {formatDate(j.approvedAt)}{j.approvedBy ? ` by ${shortId(j.approvedBy)}` : ""}.</p>}
                         <div><p className="mb-2 text-sm font-semibold text-ink">Dry-run impact</p><DryRunTable job={j} /></div>
                         <div><p className="mb-2 text-sm font-semibold text-ink">Steps</p><Steps job={j} sources={sources} /></div>
+                        {canApprove && ownJob && j.status === APPROVABLE && <Alert tone="info">You created this job, so you cannot approve it. Ask the DPO or Deputy DPO.</Alert>}
                         <Alert>{error || state.error}</Alert>
                         {confirmRetry && <Alert tone="warning">Retry resets the retry counter and runs only the failed steps again. Completed and blocked steps stay as they are. Make sure the cause shown on the step is fixed first.</Alert>}
                         {confirm && !isDsar && <Alert tone="warning">Approving queues this job. Matching rows will be masked, nullified or deleted in the connected databases. This cannot be undone.</Alert>}
@@ -330,8 +333,8 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                             {canRun && CANCELLABLE.has(j.status) && <button type="button" onClick={() => act("cancel")} disabled={!!busy} className={ghostBtn}>{busy === "cancel" ? "Cancelling..." : "Cancel job"}</button>}
                             {canRun && RETRYABLE.has(j.status) && !confirmRetry && <button type="button" onClick={() => setConfirmRetry(true)} className={primaryBtn}><Icon name="refresh" className="h-4 w-4" />Retry job</button>}
                             {canRun && RETRYABLE.has(j.status) && confirmRetry && <button type="button" onClick={() => act("retry")} disabled={!!busy} className={dangerBtn}>{busy === "retry" ? "Queuing..." : "Yes, retry failed steps"}</button>}
-                            {canApprove && j.status === APPROVABLE && !confirm && <button type="button" onClick={() => setConfirm(true)} className={primaryBtn}>Approve &amp; queue</button>}
-                            {canApprove && j.status === APPROVABLE && confirm && <button type="button" onClick={() => act("approve")} disabled={!!busy} className={dangerBtn}>{busy === "approve" ? "Approving..." : "Yes, approve and queue"}</button>}
+                            {canApprove && j.status === APPROVABLE && !confirm && <button type="button" onClick={() => setConfirm(true)} disabled={ownJob} className={primaryBtn}>Approve &amp; queue</button>}
+                            {canApprove && j.status === APPROVABLE && confirm && <button type="button" onClick={() => act("approve")} disabled={!!busy || ownJob} className={dangerBtn}>{busy === "approve" ? "Approving..." : "Yes, approve and queue"}</button>}
                         </div>
                     </>
                 )}

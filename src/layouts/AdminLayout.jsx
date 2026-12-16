@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { getAdminAlerts } from "../api/adminAlerts.js";
+import { markAllNotificationsRead, markNotificationRead } from "../api/notifications.js";
 import { getProfile, roleInfo } from "../auth/authStore.js";
 import { useAccess } from "../auth/access.js";
 import { visibleAdminSections } from "../config/navigation.js";
@@ -46,9 +47,15 @@ export default function AdminLayout() {
                 items: feed.items,
                 count: feed.unseen,
                 total: feed.total,
-                onOpen: (n) => markKeySeen(n.kind, n.key),
-                onMarkAll: () => markAllSeen(feed.items),
-                emptyText: "All caught up. No open tasks, grievances, breaches, requests or DPIA reviews.",
+                onOpen: (n) => {
+                    markKeySeen(n.kind, n.key);
+                    if (n.notificationId) markNotificationRead(n.notificationId).then(feed.refresh);
+                },
+                onMarkAll: () => {
+                    markAllSeen(feed.items);
+                    if (feed.items.some((n) => n.notificationId)) markAllNotificationsRead().then(feed.refresh);
+                },
+                emptyText: "All caught up. No open tasks, grievances, breaches, requests, DPIA reviews or mapping approvals.",
             }}
             key={profile?.email}
         />

@@ -135,6 +135,7 @@ const RULES = [
     ["POST", "/api/PrincipalIdentityMaps", "IdentityMap.Manage"],
     ["GET", "/api/PrincipalIdentityMaps/resolve/{id:guid}", "IdentityMap.Manage"],
     ["DELETE", "/api/PrincipalIdentityMaps/{id:guid}", "IdentityMap.Manage"],
+    ["GET", "/api/MappingVersions/pending", "Mapping.Approve"],
     ["GET", "/api/MappingVersions/datasource/{id:guid}/status", "DataSource.View"],
     ["GET", "/api/MappingVersions/datasource/{id:guid}", "DataSource.View"],
     ["GET", "/api/MappingVersions/{id:guid}", "DataSource.View"],
@@ -180,8 +181,13 @@ export function requiredPermission(method, path) {
     return hit ? hit[2] : null;
 }
 
+// Approval APIs are for the DPO / Deputy DPO only, so their 403 gets one plain message.
+export const APPROVER_PERMS = ["Mapping.Approve", "ComplianceJob.Approve"];
+export const APPROVER_ONLY_MESSAGE = "Ye kaam sirf DPO ya Deputy DPO kar sakta hai.";
+
 export function permissionMessage(method, path) {
     const perm = requiredPermission(method, path);
+    if (APPROVER_PERMS.includes(perm)) return APPROVER_ONLY_MESSAGE;
     return perm
         ? `Your role does not have the "${perm}" permission needed for this. Ask an admin to add it in Roles & permissions.`
         : "You do not have permission to do this.";

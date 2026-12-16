@@ -3,6 +3,7 @@ import { createOrgUnit } from "../../../api/orgUnit.js";
 import { CODE_PATTERN, MAX_DEPTH, allowedKinds, kindRuleMessage, slugify, suggestKind } from "../../../utils/orgUnit.js";
 import Alert from "../../shared/Alert.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
+import { only, textError, addErrors } from "../../../utils/validate.js";
 
 function validate(form, flat, parent, parentDepth) {
     const errors = {};
@@ -14,6 +15,7 @@ function validate(form, flat, parent, parentDepth) {
     else if (flat.some((u) => u.code.toLowerCase() === code)) errors.code = "This code is already used by another unit.";
     if (form.name.trim().length < 2) errors.name = "Use at least 2 characters.";
     if (parentDepth + 1 > MAX_DEPTH) errors.parentId = `The hierarchy can have at most ${MAX_DEPTH} levels.`;
+    addErrors(errors, { name: textError(form.name, "unit name", { min: 2 }) });
     return errors;
 }
 
@@ -102,7 +104,7 @@ export default function OrgUnitForm({ flat, parent, onSaved, onClose }) {
 
                 <label className="block text-sm font-medium text-ink-2">
                     Name <span className="text-bad-ink">*</span>
-                    <input value={form.name} onChange={onName} maxLength={100} placeholder="Pune Urban" className={field} aria-invalid={!!errors.name} autoFocus />
+                    <input value={form.name} onChange={only("org", onName)} maxLength={100} placeholder="Pune Urban" className={field} aria-invalid={!!errors.name} autoFocus />
                     <span className="mt-1 block text-xs text-bad-ink">{errors.name}</span>
                 </label>
 

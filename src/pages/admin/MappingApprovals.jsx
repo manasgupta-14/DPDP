@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { getVersions, versionStatusLabel, versionStatusTone } from "../../api/mappingVersions.js";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { getPendingVersions, getVersions, versionStatusLabel, versionStatusTone } from "../../api/mappingVersions.js";
 import { canNow } from "../../auth/access.js";
 import { formatDate } from "../../utils/breach.js";
 import Alert from "../../components/shared/Alert.jsx";
@@ -21,17 +21,11 @@ export default function MappingApprovals() {
     const sources = useDataSources();
     const [state, setState] = useState({ loading: true, rows: [], error: "" });
     const [filter, setFilter] = useState("pending");
-    const [openId, setOpenId] = useState("");
+    const [params, setParams] = useSearchParams(); // ?version=<id> opens it (used by the bell)
+    const openId = params.get("version") || "";
+    const setOpenId = (id) => setParams(id ? { version: id } : {}, { replace: true });
+    const [inbox, setInbox] = useState({ loading: canApprove, rows: null, error: "" });
     const [stamp, setStamp] = useState(0);
-
-    const load = useCallback(async (list) => {
-        setState((s) => ({ ...s, loading: true }));
-        const results = await Promise.all(list.map(async (src) => ({ src, res: await getVersions(src.id) })));
-        const rows = results.flatMap(({ src, res }) => (res.ok ? res.data.map((v) => ({ ...v, sourceName: src.name })) : []));
-        const failed = results.find(({ res }) => !res.ok);
-        rows.sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
-        setState({ loading: false, rows, error: failed ? failed.res.error : "" });
-    }, []);
 
     useEffect(() => {
         if (sources.loading) return undefined;
@@ -46,14 +40,25 @@ export default function MappingApprovals() {
         return () => { active = false; };
     }, [sources.loading, sources.rows, stamp]);
 
-    const waiting = useMemo(() => state.rows.filter((v) => v.status === PENDING), [state.rows]);
+    useEffect(() => {
+        if (!canApprove) return undefined;
+        let active = true;
+        getPendingVersions().then((res) => {
+            if (active) setInbox(res.ok ? { loading: false, rows: res.data, error: "" } : { loading: false, rows: null, error: res.error });
+        });
+        return () => { active = false; };
+    }, [canApprove, stamp]);
+
+    // Approvers: the pending endpoint is the source of truth. Others: derived from each source's history.
+    const waiting = useMemo(() => inbox.rows ?? state.rows.filter((v) => v.status === PENDING), [inbox.rows, state.rows]);
     const shown = useMemo(() => {
         if (filter === "pending") return waiting;
         if (filter === "decided") return state.rows.filter((v) => v.status !== PENDING);
         return state.rows;
     }, [filter, state.rows, waiting]);
+    const loading = filter === "pending" && canApprove ? inbox.loading || (!inbox.rows && state.loading) : state.loading || sources.loading;
 
-    const refresh = () => { sources.reload(); setStamp((n) => n + 1); load(sources.rows); };
+    const refresh = () => { sources.reload(); setStamp((n) => n + 1); };
 
     if (!canApprove && !canManage) {
         return <div className="rounded-2xl border border-line bg-surface"><AccessDenied>Your role does not include Mapping.Approve or Mapping.Manage. Ask an administrator to add it in Roles &amp; permissions.</AccessDenied></div>;
@@ -71,6 +76,7 @@ export default function MappingApprovals() {
 
             <ErrorState error={sources.error} onRetry={sources.reload} />
             {state.error && <Alert tone="warning">Some data sources could not be read: {state.error}</Alert>}
+            {inbox.error && <Alert tone="warning">The pending list could not be read: {inbox.error}</Alert>}
             {!canApprove && <Alert tone="info">You can see these versions, but only a user with Mapping.Approve can approve or reject them.</Alert>}
 
             <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Filter versions">
@@ -83,7 +89,7 @@ export default function MappingApprovals() {
             </div>
 
             <div className={`${panel} overflow-hidden`}>
-                {state.loading || sources.loading ? <Shimmer rows={4} /> : shown.length === 0 ? (
+                {loading ? <Shimmer rows={4} /> : shown.length === 0 ? (
                     <Empty title={filter === "pending" ? "Nothing is waiting for approval" : "No versions here"}>
                         {filter === "pending" ? "When an admin sends a mapping to the DPO it shows up here." : "No mapping versions match this view."}
                     </Empty>
@@ -98,8 +104,8 @@ export default function MappingApprovals() {
                                         <td className={td}>Version {v.versionNumber}</td>
                                         <td className={td}><Pill tone={versionStatusTone(v.status)}>{versionStatusLabel(v.status)}</Pill></td>
                                         <td className={td}>{v.mappingCount} col · {v.tableCount} tables</td>
-                                        <td className={td}>{formatDate(v.submittedAt)}</td>
-                                        <td className={`${td} pr-5 text-right font-semibold text-brand-ink`}>{v.status === PENDING && canApprove ? "Review and decide" : "Open"}</td>
+                                        <td className={td}>{formatDate(v.submittedAt)}{v.submittedByName && <p className="text-xs text-muted">{v.submittedByName}</p>}</td>
+                                        <td className={`${td} pr-5 text-right font-semibold text-brand-ink`}>{v.status === PENDING && canApprove && v.canApprove !== false ? "Review and decide" : "Open"}</td>
                                     </tr>
                                 ))}
                             </tbody>

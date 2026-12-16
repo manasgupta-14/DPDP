@@ -11,6 +11,7 @@ import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, Shimmer, td, th } from "./bits.jsx";
+import { only } from "../../../utils/validate.js";
 
 // Host goes into a connection string on the server, so these characters are never valid in it.
 const HOST_BAD = /[\s'"`;]/;
@@ -78,8 +79,17 @@ function validate(form, saved) {
 
 // One test-connection answer -> what the table shows under Health.
 const toResult = (res) => (res.ok
-    ? { ok: res.data.healthy, text: `${res.data.message || res.data.status}${res.data.executionHealthy === true ? " The write login works too." : ""}`, warning: res.data.warning }
-    : { ok: false, text: res.error, warning: "" });
+    ? { ok: res.data.healthy, text: res.data.message || res.data.status, warning: res.data.warning, executionHealthy: res.data.executionHealthy, discoveryCanWrite: res.data.discoveryCanWrite }
+    : { ok: false, text: res.error, warning: "", executionHealthy: null });
+
+// Write-login badge. After a passing test: true = OK, false = failed, null = none saved. Otherwise: just saved or not.
+function WriteBadge({ source, result }) {
+    const title = source.executionUser ? `Username: ${source.executionUser}` : undefined;
+    if (result?.executionHealthy === true) return <Pill tone="ok" title={title}>Write OK</Pill>;
+    if (result?.executionHealthy === false) return <Pill tone="bad" title={title}>Write failed</Pill>;
+    if (result?.ok) return <Pill tone="muted">Write not set</Pill>;
+    return <Pill tone={source.hasExecution ? "ok" : "muted"} title={title}>Write {source.hasExecution ? "set" : "not set"}</Pill>;
+}
 
 const checkbox = "mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong text-brand focus:ring-focus";
 
@@ -159,10 +169,12 @@ function SourceForm({ source, onClose, onSaved }) {
         const res = editing ? await updateDataSource(source.id, form) : await createDataSource(form);
         if (!res.ok) { setAction(""); return setError(res.error); }
         const name = form.name.trim();
-        if (!andTest) {
+        // Every save of an external source is tested right away.
+        if (internal) {
             setAction("");
-            return onSaved(editing ? `"${name}" updated.${internal ? "" : ' Run "Test connection" to check it.'}` : `Data source "${name}" added.${internal ? "" : ' Run "Test connection" to check it.'}`);
+            return onSaved(`"${name}" ${editing ? "updated" : "saved"}.`);
         }
+        if (!andTest) setAction("test");
         const id = res.data?.id || source?.id;
         const test = toResult(await testDataSource(id));
         setAction("");
@@ -186,7 +198,7 @@ function SourceForm({ source, onClose, onSaved }) {
                     <p className="text-sm text-muted">Data connectors{orgName ? ` / ${orgName}` : ""}</p>
                 </div>
                 <label className={lbl}>Source name
-                    <input value={form.name} onChange={set("name")} disabled={busy} maxLength={120} placeholder="e.g. Hostel database" className={field} />
+                    <input value={form.name} onChange={only("title", set("name"))} disabled={busy} maxLength={120} placeholder="e.g. Hostel database" className={field} />
                     <span className={errText}>{errors.name}</span>
                 </label>
                 <div className="grid gap-x-4 sm:grid-cols-3">
@@ -197,7 +209,7 @@ function SourceForm({ source, onClose, onSaved }) {
                         </select>
                     </label>
                     <label className={lbl}>Connector mode
-                        <select value={form.mode} onChange={set("mode")} disabled={busy} className={field}>
+                        <select value={form.mode} onChange={set("mode")} disabled={busy || internal} className={field}>
                             {CONNECTION_MODES.map((m) => <option key={m.value} value={m.value} disabled={!m.enabled}>{m.enabled ? m.label : `${m.label} (coming soon)`}</option>)}
                         </select>
                     </label>
@@ -215,7 +227,7 @@ function SourceForm({ source, onClose, onSaved }) {
 
                         <div className="grid gap-x-4 sm:grid-cols-3">
                             <label className={lbl}>Host
-                                <input value={form.host} onChange={set("host")} disabled={busy} maxLength={255} autoComplete="off" spellCheck={false} placeholder="e.g. hosteldb.university.edu" className={field} />
+                                <input value={form.host} onChange={only("host", set("host"))} disabled={busy} maxLength={255} autoComplete="off" spellCheck={false} placeholder="e.g. hosteldb.university.edu" className={field} />
                                 <span className={errText}>{errors.host}</span>
                             </label>
                             <label className={lbl}>Port
@@ -223,7 +235,7 @@ function SourceForm({ source, onClose, onSaved }) {
                                 <span className={errText}>{errors.port}</span>
                             </label>
                             <label className={lbl}>Database
-                                <input value={form.databaseName} onChange={set("databaseName")} disabled={busy} maxLength={128} autoComplete="off" spellCheck={false} placeholder="e.g. hostel_db" className={field} />
+                                <input value={form.databaseName} onChange={only("dbName", set("databaseName"))} disabled={busy} maxLength={128} autoComplete="off" spellCheck={false} placeholder="e.g. hostel_db" className={field} />
                                 <span className={errText}>{errors.databaseName}</span>
                             </label>
                         </div>
@@ -248,7 +260,7 @@ function SourceForm({ source, onClose, onSaved }) {
                                 {editing && saved?.hasExecution ? (
                                     <label className="flex items-center gap-2 text-sm text-ink-2">
                                         <input type="checkbox" checked={form.removeExecution} onChange={(e) => patch({ removeExecution: e.target.checked })} disabled={busy} className={checkbox} />
-                                        Remove the saved write login
+                                        Write login hatao
                                     </label>
                                 ) : (
                                     <button type="button" onClick={() => patch({ writeOpen: false, execUser: "", execPass: "" })} disabled={busy} className="text-sm font-semibold text-ink-3 hover:underline disabled:opacity-50">Do not add a write login</button>
@@ -261,11 +273,11 @@ function SourceForm({ source, onClose, onSaved }) {
                 <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
                     <div className="flex flex-wrap items-center gap-2.5">
                         {!internal && <button type="button" onClick={() => run(true)} disabled={blocked} className={ghostBtn}>{action === "test" ? "Saving and testing..." : "Test connection"}</button>}
-                        <button type="submit" disabled={blocked} className={primaryBtn}>{action === "save" ? "Saving..." : loading ? "Loading..." : editing ? "Save changes" : "Save source"}</button>
+                        <button type="submit" disabled={blocked} className={primaryBtn}>{action === "save" ? "Saving..." : action === "test" ? "Testing..." : loading ? "Loading..." : editing ? "Save changes" : "Save source"}</button>
                     </div>
                     <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
                 </div>
-                {!internal && <p className="text-xs text-muted">Test connection saves the source first, then tests it.</p>}
+                {!internal && <p className="text-xs text-muted">Saving also tests the connection.</p>}
             </form>
         </Modal>
     );
@@ -358,7 +370,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                         <tr key={s.id} className="align-top hover:bg-soft">
                                             <td className={`${td} pl-5`}><p className="font-medium text-ink">{s.name}</p><p className="text-xs text-muted">Added {formatDate(s.createdAt)}</p></td>
                                             <td className={td}>{labelOf(DB_TYPES, s.dbType)}{s.serverVersion && <span className="mt-0.5 block text-xs text-muted">{s.serverVersion}</span>}</td>
-                                            <td className={td}>{modeLabel(s.mode)}</td>
+                                            <td className={td}>{internal ? "Built-in" : modeLabel(s.mode)}</td>
                                             <td className={td}>
                                                 {internal ? <span className="text-muted">Kavach internal database</span>
                                                     : s.host ? (
@@ -373,8 +385,8 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                                 {internal ? <span className="text-muted">Not needed</span> : (
                                                     <div className="flex flex-wrap gap-1.5">
                                                         <Pill tone={s.hasDiscovery ? "ok" : "muted"} title={s.discoveryUser ? `Username: ${s.discoveryUser}` : undefined}>Read {s.hasDiscovery ? "set" : "not set"}</Pill>
-                                                        <Pill tone={s.hasExecution ? "ok" : "muted"} title={s.executionUser ? `Username: ${s.executionUser}` : undefined}>Write {s.hasExecution ? "set" : "not set"}</Pill>
-                                                        {s.discoveryCanWrite === true && <Pill tone="warn" title="The last test showed that the read-only login can change data. Ask the DBA for a login that can only read.">Read login can write</Pill>}
+                                                        <WriteBadge source={s} result={r} />
+                                                        {(r?.discoveryCanWrite ?? s.discoveryCanWrite) === true && <Pill tone="warn" title="The last test showed that the read-only login can change data. Ask the DBA for a login that can only read.">Read login can write</Pill>}
                                                     </div>
                                                 )}
                                             </td>

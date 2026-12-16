@@ -5,6 +5,7 @@ import { getOrgHierarchy } from "../../api/orgUnit.js";
 import Alert from "../../components/shared/Alert.jsx";
 import AddDataSource from "../../components/connectors/AddDataSource.jsx";
 import MappingReview from "../../components/connectors/MappingReview.jsx";
+import { Pill } from "../../components/admin/connector/bits.jsx";
 import { flatten } from "../../utils/orgUnit.js";
 
 // /dashboard/connectors/new           -> add a data source, then its mapping review below
@@ -27,19 +28,27 @@ export default function DataSourceNew() {
     }, [savedId]);
 
     const check = (v) => {
+        if (Number(v.dbType) === 0) return ""; // Internal: nothing to connect to
         if (!v.host.trim()) return "Host is required.";
         const port = Number(v.port);
         if (!Number.isInteger(port) || port < 1 || port > 65535) return "Port must be a number from 1 to 65535.";
         if (!v.databaseName.trim()) return "Database is required.";
         if (!v.discUser.trim()) return "Read-only username is required.";
         if (!savedId && !v.discPass) return "Password is required.";
+        if (v.writeOpen) {
+            const eu = v.execUser.trim();
+            if (!eu) return "Enter the write login username, or remove the write login.";
+            if (eu.toLowerCase() === v.discUser.trim().toLowerCase()) return "The write login must be a different user from the read-only login.";
+            if (!v.execPass) return "Write login password is required.";
+        }
         return "";
     };
 
     // Saves (or updates the copy already saved) and returns the source id, or "" on failure.
     const persist = async (v) => {
         const unit = units.find((u) => u.id === v.orgUnitId);
-        const form = { ...v, name: `${v.databaseName.trim()}${unit ? ` (${unit.name})` : ""}` };
+        const base = Number(v.dbType) === 0 ? "Internal (Kavach)" : v.databaseName.trim();
+        const form = { ...v, name: `${base}${unit ? ` (${unit.name})` : ""}` };
         const res = savedId ? await updateDataSource(savedId, form) : await createDataSource(form);
         if (!res.ok) { setMsg({ tone: "error", text: res.error || "Could not save the data source." }); return ""; }
         const id = savedId || res.data?.id;
@@ -52,11 +61,18 @@ export default function DataSourceNew() {
         if (problem) { setMsg({ tone: "error", text: problem }); return; }
         setBusy(kind); setMsg(null);
         const id = await persist(v);
-        if (id && kind === "test") {
+        if (id && Number(v.dbType) !== 0) {
+            // Every save of an external source is tested right away.
+            setBusy("test");
             const t = await testDataSource(id);
-            setMsg(t.ok && t.data?.healthy ? { tone: "success", text: `Connection works. ${t.data.message || ""}`.trim() } : { tone: "warning", text: `Saved, but the connection test failed: ${t.error || t.data?.message || "no answer from the server."}` });
+            if (t.ok && t.data.healthy) {
+                const { executionHealthy, discoveryCanWrite, message, warning } = t.data;
+                setMsg({ tone: executionHealthy === false || discoveryCanWrite === true ? "warning" : "success", text: `Saved. ${message} ${warning}`.trim(), badges: { executionHealthy, discoveryCanWrite } });
+            } else {
+                setMsg({ tone: "warning", text: `Saved, but the connection test failed: ${t.error || t.data?.message || "no answer from the server."}` });
+            }
         } else if (id) {
-            setMsg({ tone: "success", text: 'Data source saved. Use "Test connection" to check it, then open Table inventory to scan its tables.' });
+            setMsg({ tone: "success", text: "Data source saved." });
         }
         setBusy("");
     };
@@ -71,6 +87,12 @@ export default function DataSourceNew() {
             </div>
             {!existing && msg && (
                 <Alert tone={msg.tone}>{msg.text}
+                    {msg.badges && (
+                        <span className="ml-2 inline-flex flex-wrap gap-1.5">
+                            <Pill tone={msg.badges.executionHealthy === true ? "ok" : msg.badges.executionHealthy === false ? "bad" : "muted"}>{msg.badges.executionHealthy === true ? "Write OK" : msg.badges.executionHealthy === false ? "Write failed" : "Write not set"}</Pill>
+                            {msg.badges.discoveryCanWrite === true && <Pill tone="warn">Read login can write</Pill>}
+                        </span>
+                    )}
                     {savedId && msg.tone !== "error" && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${savedId}`)} className="ml-3 font-semibold underline">Open Table inventory</button>}
                 </Alert>
             )}

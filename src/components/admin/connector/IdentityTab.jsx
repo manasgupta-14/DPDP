@@ -8,6 +8,7 @@ import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
+import { only } from "../../../utils/validate.js";
 
 function LinkForm({ principal, sources, onClose, onSaved }) {
     const [sourceId, setSourceId] = useState("");
@@ -38,7 +39,7 @@ function LinkForm({ principal, sources, onClose, onSaved }) {
                 </div>
                 <label className={lbl}>Data source<SourceSelect value={sourceId} onChange={(v) => { setSourceId(v); setErrors((e) => ({ ...e, source: undefined })); }} sources={sources} disabled={busy} /><span className={errText}>{errors.source}</span></label>
                 <label className={lbl}>External key
-                    <input value={key} onChange={(e) => { setKey(e.target.value); setErrors((er) => ({ ...er, key: undefined })); }} disabled={busy} autoComplete="off" placeholder="e.g. 2021CS104" className={field} />
+                    <input value={key} onChange={only("key", (e) => { setKey(e.target.value); setErrors((er) => ({ ...er, key: undefined })); })} disabled={busy} autoComplete="off" placeholder="e.g. 2021CS104" className={field} />
                     <span className={errText}>{errors.key}</span>
                     <span className="mt-1 block text-xs text-muted">Stored encrypted. Only a masked version is shown afterwards.</span>
                 </label>
@@ -159,7 +160,7 @@ function Resolver({ sources }) {
             <p className="text-xs text-muted">Find which data principal a Roll No / Student ID belongs to.</p>
             <div className="grid gap-x-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <label className={lbl}>Data source<SourceSelect value={sourceId} onChange={setSourceId} sources={sources} /></label>
-                <label className={lbl}>External key<input value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" className={field} /></label>
+                <label className={lbl}>External key<input value={key} onChange={only("key", (e) => setKey(e.target.value))} autoComplete="off" className={field} /></label>
                 <button type="submit" disabled={busy} className={`${ghostBtn} mt-1.5`}>{busy ? "Looking up..." : "Look up"}</button>
             </div>
             {out && <Alert tone={out.ok ? "success" : "error"}>{out.text}</Alert>}

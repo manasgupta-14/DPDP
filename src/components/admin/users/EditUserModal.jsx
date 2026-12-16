@@ -5,6 +5,7 @@ import { canAssignRoleName, isAdminLevelRoleName } from "../../../auth/access.js
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { cleanPhoneInput, normalisePhone, phoneSubmitError } from "../../../utils/phone.js";
+import { only, isEmail, nameError, addErrors } from "../../../utils/validate.js";
 
 const input = "mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-focus/40";
 
@@ -62,11 +63,12 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
         setApiError("");
         const next = {};
         if (form.name.trim().length < 2) next.name = "Enter the full name.";
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Enter a valid email address.";
+        if (!isEmail(form.email)) next.email = "Enter a valid email address.";
         const phoneError = phoneSubmitError(form.phone, { required: true });
         if (phoneError) next.phone = phoneError;
         if (!roleId) next.roleId = "Select a role for this user.";
         if (users.some((u) => u.id !== user.id && sameText(u.email, form.email))) next.email = "This email is already used by another user.";
+        addErrors(next, { name: nameError(form.name) });
         setErrors(next);
         if (Object.keys(next).length) return;
 
@@ -94,13 +96,13 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
 
                 <label className="block text-sm font-medium text-ink-2">
                     Full name
-                    <input value={form.name} onChange={set("name")} autoComplete="off" className={input} />
+                    <input value={form.name} onChange={only("name", set("name"))} autoComplete="off" className={input} />
                     {errors.name && <span className="mt-1 block text-xs text-bad-ink">{errors.name}</span>}
                 </label>
 
                 <label className="block text-sm font-medium text-ink-2">
                     Email
-                    <input type="email" value={form.email} onChange={set("email")} autoComplete="off" className={input} />
+                    <input type="email" value={form.email} onChange={only("email", set("email"))} autoComplete="off" className={input} />
                     {errors.email && <span className="mt-1 block text-xs text-bad-ink">{errors.email}</span>}
                 </label>
 

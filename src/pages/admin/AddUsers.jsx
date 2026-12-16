@@ -16,6 +16,7 @@ import { cleanPhoneInput, phoneSubmitError } from "../../utils/phone.js";
 import { canAssignRoleName, canNow, currentUserId, isAdminLevelRoleName, isOrgWideNow } from "../../auth/access.js";
 import { Avatar, Chip, SegTabs, StatusPill } from "../../components/shared/People.jsx";
 import { actionBtn, dangerAct, okAct } from "../../components/shared/peopleUi.js";
+import { only, isEmail, nameError, addErrors } from "../../utils/validate.js";
 
 const EMPTY = { name: "", email: "", phone: "", password: "", roleId: "", orgUnitId: "" };
 // Deactivate is offered for every staff role the backend allows. Admin-level roles (SuperAdmin, SystemAdmin, Admin, DPO)
@@ -122,7 +123,7 @@ export default function AddUsers() {
         setApiError("");
         const next = {};
         if (form.name.trim().length < 2) next.name = "Enter the full name.";
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) next.email = "Enter a valid email address.";
+        if (!isEmail(form.email)) next.email = "Enter a valid email address.";
         const phoneError = phoneSubmitError(form.phone);
         if (phoneError) next.phone = phoneError;
         if (form.password.length < 8) next.password = "Password must be at least 8 characters.";
@@ -130,6 +131,7 @@ export default function AddUsers() {
         if (!roles.length) next.roleId = rolesError || "No roles are available yet. Create a role in Roles & permissions first.";
         if (unitRequired && !form.orgUnitId) next.orgUnitId = "Select an org unit within your branch.";
         if (users.some((u) => u.email.toLowerCase() === form.email.trim().toLowerCase())) next.email = "This email is already registered.";
+        addErrors(next, { name: nameError(form.name) });
         setErrors(next);
         if (Object.keys(next).length) return;
 
@@ -260,7 +262,7 @@ export default function AddUsers() {
                         <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
                             <label className="block text-sm font-medium text-ink-2">
                                 Full name
-                                <input value={form.name} onChange={set("name")} placeholder="e.g. Priya Singh" autoComplete="off" className={input} />
+                                <input value={form.name} onChange={only("name", set("name"))} placeholder="e.g. Priya Singh" autoComplete="off" className={input} />
                                 {errors.name && <span className="mt-1 block text-xs text-bad-ink">{errors.name}</span>}
                             </label>
 
@@ -272,7 +274,7 @@ export default function AddUsers() {
 
                             <label className="block text-sm font-medium text-ink-2">
                                 Email
-                                <input type="email" value={form.email} onChange={set("email")} placeholder="name@company.com" autoComplete="off" className={input} />
+                                <input type="email" value={form.email} onChange={only("email", set("email"))} placeholder="name@company.com" autoComplete="off" className={input} />
                                 {errors.email && <span className="mt-1 block text-xs text-bad-ink">{errors.email}</span>}
                             </label>
 

@@ -152,7 +152,7 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
                 <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={doImport} />
                 <button type="button" className={ghostBtn} disabled={off} onClick={() => setSubmitOpen(true)}>Send to DPO for approval ↗</button>
             </div>
-        {submitOpen && <SubmitModal dataSourceId={dataSourceId} onClose={() => setSubmitOpen(false)} onSubmitted={(v) => { setSubmitOpen(false); setMsg({ tone: "success", text: `Version ${v.versionNumber} sent to the DPO for approval. The DPO can review it under Data connectors → Mapping approval.` }); }} />}
+        {submitOpen && <SubmitModal dataSourceId={dataSourceId} onClose={() => setSubmitOpen(false)} onSubmitted={(v) => { setSubmitOpen(false); setMsg({ tone: "success", text: `Version ${v.versionNumber} sent for approval. Approvers are notified and can review it under Mapping approvals.` }); }} />}
         </section>
     );
 }

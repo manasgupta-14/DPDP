@@ -1,5 +1,5 @@
 import { apiFetch as rawFetch } from "./client.js";
-import { requiredPermission } from "./permissionMap.js";
+import { APPROVER_ONLY_MESSAGE, APPROVER_PERMS, requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
 // Backend: MappingVersionsController (/api/MappingVersions). Step 4 of the Direct DB connector:
@@ -12,6 +12,7 @@ async function apiFetch(path, opts = {}) {
     const res = await rawFetch(path, opts);
     if (res.ok || res.status !== 403) return res;
     const perm = requiredPermission(opts.method || "GET", path);
+    if (APPROVER_PERMS.includes(perm)) return { ...res, denied: true, error: APPROVER_ONLY_MESSAGE };
     return { ...res, denied: true, error: `${DENIED_PREFIX} ${perm ? `Your role does not have the "${perm}" permission.` : "Your role does not have permission for this."} Ask an administrator to add it in Roles & permissions.` };
 }
 
@@ -96,6 +97,19 @@ function normStatus(s) {
 export async function getVersionStatus(dataSourceId) {
     const res = await apiFetch(`/api/MappingVersions/datasource/${seg(dataSourceId)}/status`);
     return res.ok ? { ...res, data: normStatus(res.data) } : res;
+}
+
+// Approver's inbox: every waiting version of the organisation in one call (needs Mapping.Approve).
+export async function getPendingVersions() {
+    const res = await apiFetch("/api/MappingVersions/pending");
+    if (!res.ok) return res;
+    const data = asArray(res.data).map((row) => ({
+        ...normSummary(g(row, "version") || {}),
+        sourceName: str(row, "dataSourceName", "DataSourceName"),
+        submittedByName: str(row, "submittedByName", "SubmittedByName"),
+        canApprove: !!g(row, "canApprove"),
+    }));
+    return { ...res, data };
 }
 
 export async function getVersions(dataSourceId) {
