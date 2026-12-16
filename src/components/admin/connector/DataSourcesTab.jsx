@@ -103,7 +103,7 @@ function LoginFields({ idPrefix, userLabel, passLabel, user, pass, onUser, onPas
                 <span className={errText}>{userError}</span>
             </label>
             <label className={lbl}>{passLabel} {keepHint && <span className="font-normal text-muted">(blank keeps saved)</span>}
-                <input id={`${idPrefix}-pass`} type="password" value={pass} onChange={onPass} disabled={disabled} maxLength={256} autoComplete="new-password" spellCheck={false} placeholder={keepHint ? "Saved password is kept" : ""} className={field} />
+                <input id={`${idPrefix}-pass`} type="password" value={pass} onChange={onPass} disabled={disabled} maxLength={256} autoComplete="new-password" spellCheck={false} placeholder={keepHint ? "Khaali chhodein to purana password rahega" : ""} className={field} />
                 <span className={errText}>{passError}</span>
             </label>
         </div>
@@ -249,12 +249,13 @@ function SourceForm({ source, onClose, onSaved }) {
                                 <span className="mt-0.5 block text-xs text-muted">The connection is always encrypted. Tick this only for a server with a self-signed certificate: the data is still encrypted, but Kavach cannot verify that it reached the right server.</span>
                             </span>
                         </label>
+                        {form.trust && <Alert tone="warning">Certificate check band hai, production mein mat use kijiye.</Alert>}
 
                         {!form.writeOpen ? (
                             <button type="button" onClick={() => patch({ writeOpen: true })} disabled={busy} className="text-sm font-semibold text-brand-ink hover:underline disabled:opacity-50">+ Add write login</button>
                         ) : (
                             <fieldset className="space-y-2 rounded-[12px] border border-line p-4">
-                                <legend className="px-1.5 text-sm font-semibold text-ink">Write login (execution)</legend>
+                                <legend className="px-1.5 text-sm font-semibold text-ink">Write login (erasure ke liye)</legend>
                                 <p className="text-xs text-muted">Optional. Allowed to mask, nullify or delete rows. Normally added after the DPO has approved the mapping.</p>
                                 <LoginFields idPrefix="exec" userLabel="Write username" passLabel="Password" user={form.execUser} pass={form.execPass} onUser={set("execUser")} onPass={set("execPass")} userError={errors.execUser} passError={errors.execPass} disabled={execOff} keepHint={keepExec} userPlaceholder="e.g. kavach_writer" />
                                 {editing && saved?.hasExecution ? (

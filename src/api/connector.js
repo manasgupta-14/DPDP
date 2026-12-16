@@ -167,10 +167,9 @@ function sourceBody(f, creating) {
     body.discovery = login(f.discUser, f.discPass);
     // The write login is optional. null keeps whatever is saved; removeExecution:true deletes the saved one.
     if (!creating && f.removeExecution) {
-        body.execution = null;
         body.removeExecution = true;
-    } else {
-        body.execution = f.writeOpen && f.execUser.trim() ? login(f.execUser, f.execPass) : null;
+    } else if (f.writeOpen && f.execUser.trim()) {
+        body.execution = login(f.execUser, f.execPass);
     }
     return body;
 }

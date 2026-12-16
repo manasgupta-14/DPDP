@@ -110,6 +110,8 @@ function VerifiedCell({ s, dsar }) {
     return "-";
 }
 
+const OWN_JOB_TIP = "Aapne ye job banaya hai; koi doosra DPO / Deputy DPO approve karega.";
+
 function StepError({ s, jobStatus }) {
     const { permanent, message } = parseStepError(s.error);
     if (!message) return null;
@@ -189,7 +191,7 @@ function NewJobForm({ sources, onClose, onCreated }) {
                 </div>
                 <label className={lbl}>Job type
                     <select value={type} onChange={(e) => setType(Number(e.target.value))} disabled={busy} className={field}>
-                        {JOB_TYPES.map((t) => <option key={t.value} value={t.value} disabled={!t.enabled}>{t.enabled ? t.label : `${t.label} (not available yet)`}</option>)}
+                        {JOB_TYPES.filter((t) => t.value === 0 || t.value === 2).map((t) => <option key={t.value} value={t.value} disabled={!t.enabled}>{t.enabled ? t.label : `${t.label} (not available yet)`}</option>)}
                     </select>
                     <span className="mt-1 block text-xs text-muted">Erasure, Retention sweep and DSAR export can run. A DSAR export only reads the data (it changes nothing in the sources) and needs a data principal. Correction is rejected by the server until it is enabled.</span>
                     <span className={errText}>{errors.type}</span>
@@ -307,6 +309,12 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                             </div>
                             <p className="mt-1 break-all font-mono text-[11px] text-muted">ID {j.id}{j.dataPrincipalId ? ` · principal ${j.dataPrincipalId}` : ""}</p>
                         </div>
+                        {j.status === 7 && j.steps.some((s) => parseStepError(s.error).message) && (
+                            <Alert tone="error">
+                                <b>Job blocked: ye theek karna hai</b>
+                                {j.steps.filter((s) => parseStepError(s.error).message).map((s, k) => <span key={s.id ?? k} className="mt-1 block text-sm break-words">{s.dataSourceName ? `${s.dataSourceName}: ` : ""}{parseStepError(s.error).message}</span>)}
+                            </Alert>
+                        )}
                         {j.status === 7 && <Alert tone="warning">A source is blocked by an active legal hold, so this job cannot be approved or completed. Release the hold, or cancel the job.</Alert>}
                         {j.status === 2 && <Alert tone="info">Queued. The worker runs it as soon as it is due. If a source fails for a temporary reason (timeout, deadlock, network) the job is retried up to {RETRY_POLICY.maxAttempts} times with a growing wait ({RETRY_POLICY.backoff}). After that it is marked Failed.</Alert>}
                         {j.status === 3 && <Alert tone="info">Running. If you cancel it now, the worker notices at its next check and stops without changing the job any further.</Alert>}
@@ -333,8 +341,8 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                             {canRun && CANCELLABLE.has(j.status) && <button type="button" onClick={() => act("cancel")} disabled={!!busy} className={ghostBtn}>{busy === "cancel" ? "Cancelling..." : "Cancel job"}</button>}
                             {canRun && RETRYABLE.has(j.status) && !confirmRetry && <button type="button" onClick={() => setConfirmRetry(true)} className={primaryBtn}><Icon name="refresh" className="h-4 w-4" />Retry job</button>}
                             {canRun && RETRYABLE.has(j.status) && confirmRetry && <button type="button" onClick={() => act("retry")} disabled={!!busy} className={dangerBtn}>{busy === "retry" ? "Queuing..." : "Yes, retry failed steps"}</button>}
-                            {canApprove && j.status === APPROVABLE && !confirm && <button type="button" onClick={() => setConfirm(true)} disabled={ownJob} className={primaryBtn}>Approve &amp; queue</button>}
-                            {canApprove && j.status === APPROVABLE && confirm && <button type="button" onClick={() => act("approve")} disabled={!!busy || ownJob} className={dangerBtn}>{busy === "approve" ? "Approving..." : "Yes, approve and queue"}</button>}
+                            {canApprove && j.status === APPROVABLE && !confirm && <button type="button" onClick={() => setConfirm(true)} disabled={ownJob} title={ownJob ? OWN_JOB_TIP : undefined} className={primaryBtn}>Approve &amp; queue</button>}
+                            {canApprove && j.status === APPROVABLE && confirm && <button type="button" onClick={() => act("approve")} disabled={!!busy || ownJob} title={ownJob ? OWN_JOB_TIP : undefined} className={dangerBtn}>{busy === "approve" ? "Approving..." : "Yes, approve and queue"}</button>}
                         </div>
                     </>
                 )}
