@@ -213,7 +213,7 @@ export default function RoleEditor({ mode }) {
             ) : !loadError && modules.length === 0 ? (
                 <p className={`${panel} px-5 py-6 text-sm text-ink-3`}>No permissions are available yet.</p>
             ) : (
-                !loadError && <PermissionPicker modules={modules} selected={effective} onToggle={toggle} onToggleModule={toggleModule} readOnly={readOnly} lockedIds={lockedIds} showOwnHint={!!ownLockedIds?.size} />
+                !loadError && <PermissionPicker modules={modules} selected={effective} onToggle={toggle} onToggleModule={toggleModule} readOnly={readOnly} lockedIds={lockedIds} approvalIds={approvalBlocked} showOwnHint={!!ownLockedIds?.size} />
             )}
             {errors.permissions && <p role="alert" className="text-sm text-bad-ink">{errors.permissions}</p>}
 
