@@ -43,7 +43,7 @@ function TaskCard({ campaign, busy, onAct }) {
     );
 }
 
-export default function TasksBoard() {
+export default function TasksBoard({ hideEmpty = false }) {
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -101,14 +101,14 @@ export default function TasksBoard() {
 
             {loading ? (
                 <p className="text-sm text-ink-3">Loading your tasks...</p>
-            ) : items.length === 0 && !error ? (
+            ) : items.length === 0 && !error ? (hideEmpty ? null : (
                 <div className={`${panel} p-10 text-center`}>
                     <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-brand-soft text-brand-ink"><Icon name="check" className="h-7 w-7" /></span>
                     <p className="mt-4 text-base font-semibold">You are all caught up</p>
                     <p className="mt-1 text-sm text-ink-3">No pending approvals right now.</p>
                     <p className="mx-auto mt-2 max-w-md text-xs text-muted">New campaigns show up here only while they are running (between their start and end dates) and only if they were sent to you: to everyone, to your role, or to you by name. Ones you already answered are removed.</p>
                 </div>
-            ) : (
+            )) : (
                 <ul className="space-y-4">
                     {items.map((c) => <TaskCard key={c.id ?? c.title} campaign={c} busy={busyId === c.id} onAct={onAct} />)}
                 </ul>

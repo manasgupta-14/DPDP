@@ -27,19 +27,27 @@ export default function DataSourceNew() {
     }, [savedId]);
 
     const check = (v) => {
+        if (Number(v.dbType) === 0) return ""; // Internal: nothing to connect to
         if (!v.host.trim()) return "Host is required.";
         const port = Number(v.port);
         if (!Number.isInteger(port) || port < 1 || port > 65535) return "Port must be a number from 1 to 65535.";
         if (!v.databaseName.trim()) return "Database is required.";
         if (!v.discUser.trim()) return "Read-only username is required.";
         if (!savedId && !v.discPass) return "Password is required.";
+        if (v.writeOpen) {
+            const eu = v.execUser.trim();
+            if (!eu) return "Enter the write login username, or remove the write login.";
+            if (eu.toLowerCase() === v.discUser.trim().toLowerCase()) return "The write login must be a different user from the read-only login.";
+            if (!v.execPass) return "Write login password is required.";
+        }
         return "";
     };
 
     // Saves (or updates the copy already saved) and returns the source id, or "" on failure.
     const persist = async (v) => {
         const unit = units.find((u) => u.id === v.orgUnitId);
-        const form = { ...v, name: `${v.databaseName.trim()}${unit ? ` (${unit.name})` : ""}` };
+        const base = Number(v.dbType) === 0 ? "Internal (Kavach)" : v.databaseName.trim();
+        const form = { ...v, name: `${base}${unit ? ` (${unit.name})` : ""}` };
         const res = savedId ? await updateDataSource(savedId, form) : await createDataSource(form);
         if (!res.ok) { setMsg({ tone: "error", text: res.error || "Could not save the data source." }); return ""; }
         const id = savedId || res.data?.id;
