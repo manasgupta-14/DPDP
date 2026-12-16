@@ -18,9 +18,9 @@ import Icon from "../../components/shared/Icon.jsx";
 import StatTile from "../../components/shared/StatTile.jsx";
 import { Avatar, Chip, SegTabs, StatusPill } from "../../components/shared/People.jsx";
 import { actionBtn, dangerAct, okAct } from "../../components/shared/peopleUi.js";
+import { only, isEmail, nameError, addErrors } from "../../utils/validate.js";
 
 const EMPTY = { name: "", email: "", password: "", orgUnitId: "" };
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UNASSIGNED = "";
 // Only people whose role is exactly "Staff" can be deactivated or activated from this screen.
 const isStaffRole = (role) => /^staff$/i.test(String(role ?? "").trim());
@@ -47,10 +47,11 @@ function AddStaffForm({ roles, units, onSaved, onClose }) {
         setApiError("");
         const found = {};
         if (form.name.trim().length < 2) found.name = "Enter the staff member's name.";
-        if (!EMAIL.test(form.email.trim())) found.email = "Enter a valid email address.";
+        if (!isEmail(form.email.trim())) found.email = "Enter a valid email address.";
         if (form.password.length < 8) found.password = "Use at least 8 characters.";
         if (!staffRole) found.roleId = "The Staff role was not found in your organisation.";
         if (unitRequired && !form.orgUnitId) found.orgUnitId = "Select the org unit (branch) for this staff member.";
+        addErrors(found, { name: nameError(form.name, "staff member's name") });
         setErrors(found);
         if (Object.keys(found).length) return;
 
@@ -68,12 +69,12 @@ function AddStaffForm({ roles, units, onSaved, onClose }) {
             <div className="mt-5 space-y-4">
                 <label className="block text-sm font-medium text-ink-2">
                     Name <span className="text-bad-ink">*</span>
-                    <input value={form.name} onChange={set("name")} className={field} aria-invalid={!!errors.name} autoFocus />
+                    <input value={form.name} onChange={only("name", set("name"))} className={field} aria-invalid={!!errors.name} autoFocus />
                     <span className="mt-1 block text-xs text-bad-ink">{errors.name}</span>
                 </label>
                 <label className="block text-sm font-medium text-ink-2">
                     Email <span className="text-bad-ink">*</span>
-                    <input type="email" value={form.email} onChange={set("email")} className={field} aria-invalid={!!errors.email} />
+                    <input type="email" value={form.email} onChange={only("email", set("email"))} className={field} aria-invalid={!!errors.email} />
                     <span className="mt-1 block text-xs text-bad-ink">{errors.email}</span>
                 </label>
                 <label className="block text-sm font-medium text-ink-2">

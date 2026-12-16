@@ -1,3 +1,4 @@
+import { addErrors, textError } from "./validate.js";
 import { getProfile } from "../auth/authStore.js";
 
 const pick = (obj, keys) => {
@@ -172,6 +173,8 @@ export function validateStep(step, f) {
         if (f.safeguardNotes.trim().length < 10) e.safeguardNotes = "Describe the security measures that reduce this risk (at least 10 characters).";
     }
     if (step === 3 && !f.confirm) e.confirm = "Please confirm the information is accurate before submitting.";
+    if (step === 0) addErrors(e, { title: textError(f.title, "project or process name"), department: textError(f.department, "department", { min: 2 }), description: textError(f.description, "description", { min: 20 }) });
+    if (step === 1) addErrors(e, { dataTypes: textError(f.dataTypes, "personal data list"), dataSubjects: textError(f.dataSubjects, "people whose data this is"), retention: textError(f.retention, "retention period") });
     return e;
 }
 

@@ -4,6 +4,7 @@ import { raiseGrievance } from "../../api/grievance.js";
 import Alert from "../../components/shared/Alert.jsx";
 import { field, panel, primaryBtn } from "../../components/shared/ui.js";
 import { CATEGORIES } from "../../utils/grievance.js";
+import { only, textError, firstError } from "../../utils/validate.js";
 
 export default function RaiseGrievance() {
     const [form, setForm] = useState({ subject: "", description: "", category: "Other" });
@@ -15,6 +16,8 @@ export default function RaiseGrievance() {
         e.preventDefault();
         if (form.subject.trim().length < 5) return setError("Enter a subject (at least 5 characters).");
         if (form.description.trim().length < 20) return setError("Describe the problem in at least 20 characters.");
+        const problem = firstError(textError(form.subject, "subject", { min: 5 }), textError(form.description, "description", { min: 20 }));
+        if (problem) return setError(problem);
         setBusy(true);
         setError("");
         const res = await raiseGrievance(form);
@@ -46,7 +49,7 @@ export default function RaiseGrievance() {
                     <span className="mt-1 block text-xs font-normal text-muted">To see, correct or delete your data, use Privacy settings instead.</span>
                 </label>
                 <label className="block text-sm font-medium">Subject
-                    <input className={field} value={form.subject} maxLength={255} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Short summary of the problem" />
+                    <input className={field} value={form.subject} maxLength={255} onChange={only("title", (e) => setForm({ ...form, subject: e.target.value }))} placeholder="Short summary of the problem" />
                 </label>
                 <label className="block text-sm font-medium">Details
                     <textarea className={field} rows={6} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What happened? Which data is involved?" />

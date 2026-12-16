@@ -1,3 +1,4 @@
+import { textError } from "../../utils/validate.js";
 import { useCallback, useEffect, useState } from "react";
 import { getMyPrivacyRequests, raisePrivacyRequest } from "../../api/privacyRequest.js";
 import { getProfile, isDataPrincipal } from "../../auth/authStore.js";
@@ -22,6 +23,8 @@ function RaiseForm({ onSubmitted }) {
             setError(`Please describe your request in at least ${MIN_DETAILS} characters.`);
             return;
         }
+        const problem = textError(details, "request", { min: MIN_DETAILS });
+        if (problem) return setError(problem);
         setBusy(true);
         setError("");
         const res = await raisePrivacyRequest({ requestType: type, requestDetails: details });

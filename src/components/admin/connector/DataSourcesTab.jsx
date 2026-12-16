@@ -11,6 +11,7 @@ import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, Shimmer, td, th } from "./bits.jsx";
+import { only } from "../../../utils/validate.js";
 
 // Host goes into a connection string on the server, so these characters are never valid in it.
 const HOST_BAD = /[\s'"`;]/;
@@ -186,7 +187,7 @@ function SourceForm({ source, onClose, onSaved }) {
                     <p className="text-sm text-muted">Data connectors{orgName ? ` / ${orgName}` : ""}</p>
                 </div>
                 <label className={lbl}>Source name
-                    <input value={form.name} onChange={set("name")} disabled={busy} maxLength={120} placeholder="e.g. Hostel database" className={field} />
+                    <input value={form.name} onChange={only("title", set("name"))} disabled={busy} maxLength={120} placeholder="e.g. Hostel database" className={field} />
                     <span className={errText}>{errors.name}</span>
                 </label>
                 <div className="grid gap-x-4 sm:grid-cols-3">
@@ -215,7 +216,7 @@ function SourceForm({ source, onClose, onSaved }) {
 
                         <div className="grid gap-x-4 sm:grid-cols-3">
                             <label className={lbl}>Host
-                                <input value={form.host} onChange={set("host")} disabled={busy} maxLength={255} autoComplete="off" spellCheck={false} placeholder="e.g. hosteldb.university.edu" className={field} />
+                                <input value={form.host} onChange={only("host", set("host"))} disabled={busy} maxLength={255} autoComplete="off" spellCheck={false} placeholder="e.g. hosteldb.university.edu" className={field} />
                                 <span className={errText}>{errors.host}</span>
                             </label>
                             <label className={lbl}>Port
@@ -223,7 +224,7 @@ function SourceForm({ source, onClose, onSaved }) {
                                 <span className={errText}>{errors.port}</span>
                             </label>
                             <label className={lbl}>Database
-                                <input value={form.databaseName} onChange={set("databaseName")} disabled={busy} maxLength={128} autoComplete="off" spellCheck={false} placeholder="e.g. hostel_db" className={field} />
+                                <input value={form.databaseName} onChange={only("dbName", set("databaseName"))} disabled={busy} maxLength={128} autoComplete="off" spellCheck={false} placeholder="e.g. hostel_db" className={field} />
                                 <span className={errText}>{errors.databaseName}</span>
                             </label>
                         </div>

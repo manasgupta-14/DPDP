@@ -5,6 +5,7 @@ import Alert from "../../shared/Alert.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
 import NoticePreview from "./NoticePreview.jsx";
+import { only, textError, urlError, addErrors } from "../../../utils/validate.js";
 
 const hint = "mt-1 block text-xs font-normal text-ink-3";
 const err = "mt-1 block text-xs text-bad-ink";
@@ -56,6 +57,7 @@ export default function TemplateFormModal({ template, templates, purposeOptions,
         const others = editing ? templates.filter((t) => t.id !== template.id) : templates;
         if (others.some((t) => norm(t.code) === norm(code))) found.code = "A template with this code already exists.";
         else if (others.some((t) => norm(t.name) === norm(form.name))) found.name = "A template with this name already exists.";
+        addErrors(found, { name: textError(form.name, "template name"), description: textError(form.description, "description", { min: 10 }), logoUrl: urlError(form.logoUrl) });
         setErrors(found);
         if (Object.keys(found).length) return;
 
@@ -81,12 +83,12 @@ export default function TemplateFormModal({ template, templates, purposeOptions,
                         <div className="grid gap-4 sm:grid-cols-2">
                             <label className="block text-sm font-medium text-ink-2">
                                 Name
-                                <input value={form.name} onChange={set("name")} maxLength={150} disabled={busy} placeholder="General service notice" className={field} aria-invalid={!!errors.name} />
+                                <input value={form.name} onChange={only("title", set("name"))} maxLength={150} disabled={busy} placeholder="General service notice" className={field} aria-invalid={!!errors.name} />
                                 <span className={err}>{errors.name}</span>
                             </label>
                             <label className="block text-sm font-medium text-ink-2">
                                 Code
-                                <input value={code} onChange={(e) => { setCodeTouched(true); set("code")(e); }} readOnly={editing} maxLength={100} disabled={busy} placeholder="general_service_notice" className={`${field} font-mono ${editing ? "cursor-not-allowed bg-subtle" : ""}`} aria-invalid={!!errors.code} />
+                                <input value={code} onChange={only("code", (e) => { setCodeTouched(true); set("code")(e); })} readOnly={editing} maxLength={100} disabled={busy} placeholder="general_service_notice" className={`${field} font-mono ${editing ? "cursor-not-allowed bg-subtle" : ""}`} aria-invalid={!!errors.code} />
                                 <span className={hint}>{editing ? "Codes cannot be changed once created." : "Short unique code for this template."}</span>
                                 <span className={err}>{errors.code}</span>
                             </label>
@@ -121,14 +123,14 @@ export default function TemplateFormModal({ template, templates, purposeOptions,
                         <div className="grid gap-4 sm:grid-cols-2">
                             <label className="block text-sm font-medium text-ink-2">
                                 <span className="flex items-center gap-2">Logo URL</span>
-                                <input type="url" value={form.logoUrl} onChange={set("logoUrl")} disabled={busy} placeholder="https://example.com/logo.png" className={field} />
+                                <input type="url" value={form.logoUrl} onChange={only("url", set("logoUrl"))} disabled={busy} placeholder="https://example.com/logo.png" className={field} />
                                 <span className={hint}>Optional. Shown at the top of the notice.</span>
                             </label>
                             <label className="block text-sm font-medium text-ink-2">
                                 <span className="flex items-center gap-2">Primary colour</span>
                                 <div className="flex items-center gap-2">
                                     <input type="color" value={isHex(form.primaryColor) ? form.primaryColor : DEFAULT_COLOR} onChange={set("primaryColor")} disabled={busy} aria-label="Pick colour" className="mt-1.5 h-[42px] w-12 shrink-0 cursor-pointer rounded-xl border border-line bg-surface p-1" />
-                                    <input value={form.primaryColor} onChange={set("primaryColor")} disabled={busy} maxLength={7} className={`${field} font-mono uppercase`} aria-invalid={!!errors.primaryColor} />
+                                    <input value={form.primaryColor} onChange={only("hex", set("primaryColor"))} disabled={busy} maxLength={7} className={`${field} font-mono uppercase`} aria-invalid={!!errors.primaryColor} />
                                 </div>
                                 <span className={err}>{errors.primaryColor}</span>
                             </label>

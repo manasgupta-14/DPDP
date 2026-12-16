@@ -17,6 +17,7 @@ import { toDate, toTime } from "../../utils/audit.js";
 import { formatWhen } from "../../utils/bulkImport.js";
 import { cleanPhoneInput, phoneSubmitError } from "../../utils/phone.js";
 import { GUARDIAN_CLASSES, allowedClassValues, classDobError, classDobHint, classForDob } from "../../utils/dataPrincipals.js";
+import { only, isEmail, nameError, addErrors } from "../../utils/validate.js";
 
 const PAGE_SIZE = 10;
 const CLASSES = [
@@ -263,6 +264,7 @@ function UnitNote({ mine }) {
     );
 }
 
+const RULE_OF = { fullName: "name", mobile: "mobile", email: "email", consumerNo: "reference" };
 const EMPTY = { fullName: "", mobile: "", email: "", consumerNo: "", dateOfBirth: "", class: "adult", preferredLocale: "en-IN", password: "", confirm: "" };
 
 function AddForm({ onClose, onAdded, editing = null }) {
@@ -317,7 +319,7 @@ function AddForm({ onClose, onAdded, editing = null }) {
         if (!isEdit && !f.mobile.trim() && !f.email.trim()) found.mobile = "Enter a mobile number or an email.";
         const mobileError = phoneSubmitError(f.mobile, { required: false });
         if (mobileError) found.mobile = mobileError;
-        if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) found.email = "Enter a valid email.";
+        if (f.email.trim() && !isEmail(f.email)) found.email = "Enter a valid email.";
         if (f.dateOfBirth && new Date(f.dateOfBirth) > new Date()) found.dateOfBirth = "Date of birth cannot be in the future.";
         else if (f.dateOfBirth || !isEdit) {
             const mismatch = classDobError(f.dateOfBirth, f.class);
@@ -328,6 +330,7 @@ function AddForm({ onClose, onAdded, editing = null }) {
             if (f.password.length < 8) found.password = "Use at least 8 characters.";
             else if (f.password !== f.confirm) found.confirm = "Passwords do not match.";
         }
+        addErrors(found, { fullName: nameError(f.fullName, "full name", { required: false }) });
         setErrors(found);
         if (Object.keys(found).length) return;
         setBusy(true);
@@ -343,7 +346,7 @@ function AddForm({ onClose, onAdded, editing = null }) {
     const input = (k, label, props = {}) => (
         <label className="block text-sm font-medium text-ink-2">
             {label}
-            <input value={form[k]} onChange={set(k)} disabled={busy} className={field} aria-invalid={!!errors[k]} {...props} />
+            <input value={form[k]} onChange={RULE_OF[k] ? only(RULE_OF[k], set(k)) : set(k)} disabled={busy} className={field} aria-invalid={!!errors[k]} {...props} />
             <span className="mt-1 block text-xs text-bad-ink">{errors[k]}</span>
         </label>
     );

@@ -26,6 +26,7 @@ import {
     todayInput,
     typeLabel,
 } from "../../utils/campaign.js";
+import { only, textError, addErrors } from "../../utils/validate.js";
 
 const EMPTY = () => ({
     title: "",
@@ -49,6 +50,7 @@ function validate(f) {
     if (!f.startDate) e.startDate = "Select a start date.";
     if (!f.endDate) e.endDate = "Select an end date.";
     else if (f.startDate && f.endDate < f.startDate) e.endDate = "End date cannot be before the start date.";
+    addErrors(e, { title: textError(f.title, "title", { min: 5 }), description: textError(f.description, "description", { min: 10 }) });
     return e;
 }
 
@@ -122,7 +124,7 @@ function CreateForm({ onCreated, onDone }) {
             <div className="mt-5 space-y-4">
                 <label className="block text-sm font-medium text-ink-2">
                     Title
-                    <input value={form.title} onChange={set("title")} maxLength={150} placeholder="e.g. Marketing data use consent" className={field} aria-invalid={!!errors.title} />
+                    <input value={form.title} onChange={only("title", set("title"))} maxLength={150} placeholder="e.g. Marketing data use consent" className={field} aria-invalid={!!errors.title} />
                     <span className="mt-1 block text-xs text-bad-ink">{errors.title}</span>
                 </label>
 

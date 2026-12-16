@@ -1,3 +1,5 @@
+import { textError } from "../../../utils/validate.js";
+import { only } from "../../../utils/validate.js";
 import { useMemo, useState } from "react";
 import { addPurpose } from "../../../api/consent.js";
 import Modal from "../../shared/Modal.jsx";
@@ -30,6 +32,11 @@ export default function CreateConsentModal({ existing, onClose, onCreated }) {
         setError("");
         if (items.length === 0) {
             setError("Select at least one detail.");
+            return;
+        }
+        const bad = customs.filter((c) => c.name.trim()).map((c) => textError(c.name, "detail name")).find(Boolean);
+        if (bad) {
+            setError(bad);
             return;
         }
         const seen = new Set();
@@ -91,7 +98,7 @@ export default function CreateConsentModal({ existing, onClose, onCreated }) {
                     <ul className="mt-2 space-y-2">
                         {customs.map((c) => (
                             <li key={c.id} className="flex items-center gap-2">
-                                <input value={c.name} onChange={(e) => setCustoms((l) => l.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x)))} placeholder="e.g. Use of my address" className={`${dkInput} mt-0`} />
+                                <input value={c.name} onChange={only("title", (e) => setCustoms((l) => l.map((x) => (x.id === c.id ? { ...x, name: e.target.value } : x))))} placeholder="e.g. Use of my address" className={`${dkInput} mt-0`} />
                                 <button type="button" onClick={() => setCustoms((l) => l.filter((x) => x.id !== c.id))} className="shrink-0 px-2 text-xs font-semibold text-bad-ink hover:underline">Remove</button>
                             </li>
                         ))}

@@ -12,6 +12,7 @@ import RowDetail, { RowLink } from "../../components/shared/RowDetail.jsx";
 import { useRowDetail } from "../../components/shared/useRowDetail.js";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { formatDate } from "../../utils/breach.js";
+import { only, textError, addErrors } from "../../utils/validate.js";
 
 const th = "px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted";
 const td = "px-3 py-3 text-sm text-ink-2";
@@ -42,6 +43,7 @@ function CreateModal({ onClose, onCreated }) {
         else if (form.code.trim().length > 100) found.code = "Max 100 characters.";
         if (!form.title.trim()) found.title = "Title is required.";
         else if (form.title.trim().length > 500) found.title = "Max 500 characters.";
+        addErrors(found, { title: textError(form.title, "title") });
         setErrors(found);
         if (Object.keys(found).length) return;
         setBusy(true);
@@ -60,7 +62,7 @@ function CreateModal({ onClose, onCreated }) {
                     <p className="mt-1 text-sm text-ink-3">It starts as a Draft. Next you pick a template, purposes and translations, then publish.</p>
                 </div>
                 <div className="grid gap-x-4 sm:grid-cols-2">
-                    <label className="block text-sm font-medium text-ink-2">Code<input value={form.code} onChange={set("code")} disabled={busy} maxLength={100} placeholder="e.g. GENERAL_NOTICE" className={field} /><span className="mt-1 block text-xs text-bad-ink">{errors.code}</span></label>
+                    <label className="block text-sm font-medium text-ink-2">Code<input value={form.code} onChange={only("anyCode", set("code"))} disabled={busy} maxLength={100} placeholder="e.g. GENERAL_NOTICE" className={field} /><span className="mt-1 block text-xs text-bad-ink">{errors.code}</span></label>
                     <label className="block text-sm font-medium text-ink-2">
                         Primary language
                         <select value={form.primaryLanguage} onChange={set("primaryLanguage")} disabled={busy} className={field}>
@@ -68,7 +70,7 @@ function CreateModal({ onClose, onCreated }) {
                         </select>
                     </label>
                 </div>
-                <label className="block text-sm font-medium text-ink-2">Title<input value={form.title} onChange={set("title")} disabled={busy} maxLength={500} placeholder="e.g. How we use your personal data" className={field} /><span className="mt-1 block text-xs text-bad-ink">{errors.title}</span></label>
+                <label className="block text-sm font-medium text-ink-2">Title<input value={form.title} onChange={only("title", set("title"))} disabled={busy} maxLength={500} placeholder="e.g. How we use your personal data" className={field} /><span className="mt-1 block text-xs text-bad-ink">{errors.title}</span></label>
                 <label className="block text-sm font-medium text-ink-2">Summary<textarea value={form.summary} onChange={set("summary")} disabled={busy} rows={4} placeholder="Short explanation shown to the customer." className={field} /></label>
                 <Alert>{error}</Alert>
                 <div className="flex justify-end gap-2.5">
@@ -213,7 +215,7 @@ function EditorModal({ id, onClose, onChanged }) {
                                     })}
                                 </div>
                             </div>
-                            <label className="mt-2 block text-sm font-medium text-ink-2">Title<input value={current.title} onChange={setText("title")} disabled={locked || !!busy} maxLength={500} className={field} /></label>
+                            <label className="mt-2 block text-sm font-medium text-ink-2">Title<input value={current.title} onChange={only("title", setText("title"))} disabled={locked || !!busy} maxLength={500} className={field} /></label>
                             <label className="mt-2 block text-sm font-medium text-ink-2">Summary<textarea value={current.summary} onChange={setText("summary")} disabled={locked || !!busy} rows={5} className={field} /></label>
                             <p className="mt-1 text-xs text-muted">Leave a language empty to skip it. Users get English if their language is missing.</p>
                         </div>

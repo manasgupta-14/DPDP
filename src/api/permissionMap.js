@@ -135,6 +135,7 @@ const RULES = [
     ["POST", "/api/PrincipalIdentityMaps", "IdentityMap.Manage"],
     ["GET", "/api/PrincipalIdentityMaps/resolve/{id:guid}", "IdentityMap.Manage"],
     ["DELETE", "/api/PrincipalIdentityMaps/{id:guid}", "IdentityMap.Manage"],
+    ["GET", "/api/MappingVersions/pending", "Mapping.Approve"],
     ["GET", "/api/MappingVersions/datasource/{id:guid}/status", "DataSource.View"],
     ["GET", "/api/MappingVersions/datasource/{id:guid}", "DataSource.View"],
     ["GET", "/api/MappingVersions/{id:guid}", "DataSource.View"],

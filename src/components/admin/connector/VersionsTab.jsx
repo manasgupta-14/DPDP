@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getVersionStatus, getVersions, versionStatusLabel, versionStatusTone } from "../../../api/mappingVersions.js";
+import { getPendingVersions, getVersionStatus, getVersions, versionStatusLabel, versionStatusTone } from "../../../api/mappingVersions.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
@@ -8,6 +8,19 @@ import { Empty, ErrorState, lbl, Pill, Shimmer, SourceSelect, td, th } from "./b
 import { shortId } from "./helpers.js";
 import SubmitModal from "./SubmitModal.jsx";
 import VersionDetail from "./VersionDetail.jsx";
+
+// Approvers get everything waiting in one call; others are checked source by source.
+async function fetchWaiting(sources, canApprove) {
+    if (canApprove) {
+        const res = await getPendingVersions();
+        if (res.ok) return res.data.map((v) => ({ source: { id: v.dataSourceId, name: v.sourceName }, version: v }));
+    }
+    const all = await Promise.all(sources.map(async (src) => {
+        const res = await getVersionStatus(src.id);
+        return res.ok && res.data.approvalRequired && res.data.pending ? { source: src, version: res.data.pending } : null;
+    }));
+    return all.filter(Boolean);
+}
 
 export default function VersionsTab({ sources, query }) {
     const canManage = canNow(["Mapping.Manage"]);
@@ -21,12 +34,8 @@ export default function VersionsTab({ sources, query }) {
     const [waiting, setWaiting] = useState([]);
 
     const loadWaiting = useCallback(async (rows) => {
-        const all = await Promise.all(rows.map(async (src) => {
-            const res = await getVersionStatus(src.id);
-            return res.ok && res.data.approvalRequired && res.data.pending ? { source: src, version: res.data.pending } : null;
-        }));
-        setWaiting(all.filter(Boolean));
-    }, []);
+        setWaiting(await fetchWaiting(rows, canApprove));
+    }, [canApprove]);
 
     const loadAll = useCallback(async (id) => {
         if (!id) return;
@@ -44,12 +53,9 @@ export default function VersionsTab({ sources, query }) {
 
     useEffect(() => {
         let active = true;
-        Promise.all(sources.rows.map(async (src) => {
-            const res = await getVersionStatus(src.id);
-            return res.ok && res.data.approvalRequired && res.data.pending ? { source: src, version: res.data.pending } : null;
-        })).then((all) => { if (active) setWaiting(all.filter(Boolean)); });
+        fetchWaiting(sources.rows, canApprove).then((all) => { if (active) setWaiting(all); });
         return () => { active = false; };
-    }, [sources.rows]);
+    }, [sources.rows, canApprove]);
 
     const rows = useMemo(() => {
         const q = (query || "").trim().toLowerCase();
@@ -80,9 +86,9 @@ export default function VersionsTab({ sources, query }) {
                             <div key={w.version.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
                                 <div>
                                     <p className="text-sm font-semibold text-ink">{w.source.name} · Version {w.version.versionNumber}</p>
-                                    <p className="text-xs text-muted">{w.version.mappingCount} col · {w.version.tableCount} tables · submitted {formatDate(w.version.submittedAt)}{w.version.submitNote ? ` · "${w.version.submitNote}"` : ""}</p>
+                                    <p className="text-xs text-muted">{w.version.mappingCount} col · {w.version.tableCount} tables · submitted {formatDate(w.version.submittedAt)}{w.version.submittedByName ? ` by ${w.version.submittedByName}` : ""}{w.version.submitNote ? ` · "${w.version.submitNote}"` : ""}</p>
                                 </div>
-                                <button type="button" onClick={() => review(w)} className={canApprove ? primaryBtn : ghostBtn}>{canApprove ? "Review and decide" : "View"}</button>
+                                <button type="button" onClick={() => review(w)} className={canApprove && w.version.canApprove !== false ? primaryBtn : ghostBtn}>{canApprove && w.version.canApprove !== false ? "Review and decide" : "View"}</button>
                             </div>
                         ))}
                     </div>
@@ -141,7 +147,7 @@ export default function VersionsTab({ sources, query }) {
                     </div>
                 </>
             )}
-            {modal?.kind === "submit" && <SubmitModal dataSourceId={sourceId} onClose={() => setModal(null)} onSubmitted={(v) => done(`Version ${v.versionNumber} submitted for approval.`)} />}
+            {modal?.kind === "submit" && <SubmitModal dataSourceId={sourceId} onClose={() => setModal(null)} onSubmitted={(v) => done(`Version ${v.versionNumber} submitted for approval. Approvers have been notified.`)} />}
             {modal?.kind === "detail" && <VersionDetail id={modal.id} canManage={canManage} canApprove={canApprove} onClose={() => setModal(null)} onChanged={() => { loadAll(sourceId); loadWaiting(sources.rows); }} />}
         </>
     );

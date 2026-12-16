@@ -6,6 +6,7 @@ import Modal from "../../components/shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { formatDate } from "../../utils/breach.js";
 import { RIGHT_STATUSES, RIGHT_TYPES, TONES, isFinal, rightLabel, statusInfo } from "../../utils/rightsRequest.js";
+import { textError } from "../../utils/validate.js";
 
 const PAGE_SIZE = 10;
 const th = "px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted";
@@ -44,6 +45,7 @@ function DetailModal({ id, onClose, onSaved }) {
     const save = async (e) => {
         e.preventDefault();
         if (!remarks.trim()) return setError("Add a short note explaining this update.");
+        if (textError(remarks, "note", { min: 5 })) return setError(textError(remarks, "note", { min: 5 }));
         setBusy(true);
         setError("");
         const res = await resolvePrivacyRequest(id, { status, resolutionRemarks: remarks });

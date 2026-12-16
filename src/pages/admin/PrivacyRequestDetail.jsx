@@ -1,3 +1,4 @@
+import { textError } from "../../utils/validate.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getPrivacyRequestDetail, resolvePrivacyRequest } from "../../api/privacyRequest.js";
@@ -85,6 +86,10 @@ export default function PrivacyRequestDetail() {
     const submit = async (nextStatus) => {
         if (!remarks.trim()) {
             setFormError("Add a short note for the user explaining this update.");
+            return;
+        }
+        if (textError(remarks, "note", { min: 5 })) {
+            setFormError(textError(remarks, "note", { min: 5 }));
             return;
         }
         if (nextStatus === "Fulfilled" && request.type === "Erasure" && !window.confirm("Fulfilling an erasure request permanently anonymises this data principal's record. This cannot be undone. Continue?")) return;

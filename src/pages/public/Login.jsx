@@ -4,8 +4,8 @@ import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components
 import { inputClass } from "../../components/public/authStyles.js";
 import { getSession, homePath, isAuthenticated, loginUser } from "../../auth/authStore.js";
 import { clearSessionExpired, takeReturnTo } from "../../auth/tokenStorage.js";
+import { only, isEmail } from "../../utils/validate.js";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function Login() {
     const navigate = useNavigate();
@@ -31,7 +31,7 @@ export default function Login() {
     const validate = () => {
         const next = {};
         if (!form.email.trim()) next.email = "Enter your email address.";
-        else if (!EMAIL_RE.test(form.email.trim())) next.email = "Enter a valid email address.";
+        else if (!isEmail(form.email.trim())) next.email = "Enter a valid email address.";
         if (!form.password) next.password = "Enter your password.";
         setErrors(next);
         return Object.keys(next).length === 0;
@@ -94,7 +94,7 @@ export default function Login() {
                             id="email"
                             type="email"
                             value={form.email}
-                            onChange={set("email")}
+                            onChange={only("email", set("email"))}
                             placeholder="name@company.com"
                             autoComplete="email"
                             aria-invalid={!!errors.email}

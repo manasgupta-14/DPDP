@@ -9,6 +9,7 @@ import Modal from "../../components/shared/Modal.jsx";
 import StatTile from "../../components/shared/StatTile.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { formatDate } from "../../utils/breach.js";
+import { only, textError, urlError, addErrors } from "../../utils/validate.js";
 
 
 const EMPTY = { title: "", category: "DPDP_Act", description: "", documentUrl: "" };
@@ -39,6 +40,7 @@ function RuleForm({ onSaved, onCancel }) {
         else if (form.title.trim().length > RULE_LIMITS.title) e.title = `Keep the title under ${RULE_LIMITS.title} characters.`;
         if (form.description.length > RULE_LIMITS.description) e.description = `Keep it under ${RULE_LIMITS.description} characters.`;
         if (form.documentUrl.trim() && !safeUrl(form.documentUrl)) e.documentUrl = "Enter a full link starting with https://";
+        addErrors(e, { title: textError(form.title, "title"), description: textError(form.description, "description", { min: 10, required: false }), documentUrl: urlError(form.documentUrl) });
         return e;
     };
 
@@ -64,7 +66,7 @@ function RuleForm({ onSaved, onCancel }) {
 
             <label className="block text-sm font-medium text-ink-2">
                 Title
-                <input value={form.title} onChange={set("title")} maxLength={RULE_LIMITS.title} placeholder="e.g. Digital Personal Data Protection Act, 2023" className={field} aria-invalid={!!errors.title} autoFocus />
+                <input value={form.title} onChange={only("title", set("title"))} maxLength={RULE_LIMITS.title} placeholder="e.g. Digital Personal Data Protection Act, 2023" className={field} aria-invalid={!!errors.title} autoFocus />
                 <span className="mt-1 block text-xs text-bad-ink">{errors.title}</span>
             </label>
 
@@ -92,7 +94,7 @@ function RuleForm({ onSaved, onCancel }) {
 
             <label className="block text-sm font-medium text-ink-2">
                 Document link (optional)
-                <input value={form.documentUrl} onChange={set("documentUrl")} type="url" inputMode="url" placeholder="https://www.meity.gov.in/..." className={field} aria-invalid={!!errors.documentUrl} />
+                <input value={form.documentUrl} onChange={only("url", set("documentUrl"))} type="url" inputMode="url" placeholder="https://www.meity.gov.in/..." className={field} aria-invalid={!!errors.documentUrl} />
                 <span className="mt-1 block text-xs text-bad-ink">{errors.documentUrl}</span>
                 <span className="block text-xs font-normal text-muted">Link to the official copy, so the team can always open the latest version.</span>
             </label>

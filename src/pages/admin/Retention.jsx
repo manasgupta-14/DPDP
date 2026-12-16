@@ -12,6 +12,7 @@ import StatTile from "../../components/shared/StatTile.jsx";
 import DataPrincipal360Modal from "../../components/admin/principals/DataPrincipal360Modal.jsx";
 import { toTime } from "../../utils/audit.js";
 import { canNow } from "../../auth/access.js";
+import { only, textError, addErrors } from "../../utils/validate.js";
 
 const th = "px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted";
 const td = "px-3 py-3 text-sm text-ink-2";
@@ -44,6 +45,7 @@ function PolicyForm({ policy, onClose, onSaved }) {
         else if (form.name.trim().length > 200) found.name = "Max 200 characters.";
         const days = Number(form.days);
         if (!Number.isInteger(days) || days < 1 || days > 3650) found.days = "Enter a whole number of days between 1 and 3650 (10 years).";
+        addErrors(found, { name: textError(form.name, "policy name") });
         setErrors(found);
         if (Object.keys(found).length) return;
         setBusy(true);
@@ -63,7 +65,7 @@ function PolicyForm({ policy, onClose, onSaved }) {
                 </div>
                 <label className="block text-sm font-medium text-ink-2">
                     Policy name
-                    <input value={form.name} onChange={set("name")} disabled={busy} maxLength={200} placeholder="e.g. Inactive consumer data" className={field} />
+                    <input value={form.name} onChange={only("title", set("name"))} disabled={busy} maxLength={200} placeholder="e.g. Inactive consumer data" className={field} />
                     <span className="mt-1 block text-xs text-bad-ink">{errors.name}</span>
                 </label>
                 <label className="block text-sm font-medium text-ink-2">

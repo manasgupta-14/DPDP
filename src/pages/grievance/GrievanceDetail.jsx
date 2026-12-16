@@ -9,6 +9,7 @@ import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.j
 import useLiveGrievance from "../../hooks/useLiveGrievance.js";
 import { formatDate, severityTone } from "../../utils/breach.js";
 import { ESC_SEVERITIES, PERM, buildTimeline, grievanceStatusToneLight, isClosedStatus } from "../../utils/grievance.js";
+import { only, textError, firstError } from "../../utils/validate.js";
 
 const pill = "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ring-1";
 
@@ -30,6 +31,8 @@ function EscalateDialog({ ticket, onClose, onDone }) {
         e.preventDefault();
         if (form.title.trim().length < 3) return setError("Enter a breach title.");
         if (form.breachDescription.trim().length < 10) return setError("Describe the breach in at least 10 characters.");
+        const problem = firstError(textError(form.title, "breach title"), textError(form.breachDescription, "breach description", { min: 10 }));
+        if (problem) return setError(problem);
         setBusy(true);
         setError("");
         const res = await escalateGrievance(ticket.id, form);
@@ -45,7 +48,7 @@ function EscalateDialog({ ticket, onClose, onDone }) {
             <p className="text-sm text-ink-3">This creates a breach incident from {ticket.referenceId}. Use it only when the complaint points to a real data breach.</p>
             <Alert>{error}</Alert>
             <label className="block text-sm font-medium">Breach title
-                <input className={field} value={form.title} maxLength={200} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                <input className={field} value={form.title} maxLength={200} onChange={only("title", (e) => setForm({ ...form, title: e.target.value }))} />
             </label>
             <label className="block text-sm font-medium">Severity
                 <select className={field} value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value })}>
