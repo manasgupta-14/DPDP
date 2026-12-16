@@ -4,6 +4,7 @@ import { updateCategory, updateProcessor } from "../../../api/purposeRegistry.js
 import Modal from "../../shared/Modal.jsx";
 import { dkBtn, dkInput, dkModal, dkPrimary } from "../consent/styles.js";
 import { Check, Field } from "./FormBits.jsx";
+import { only, textError } from "../../../utils/validate.js";
 
 const SENSITIVITIES = ["Low", "Medium", "High", "Critical"];
 const RELATIONSHIPS = ["Processor", "Sub Processor", "Fiduciary"];
@@ -35,6 +36,8 @@ export function CategoryModal({ item, existing, onClose, onCreated }) {
     const submit = async () => {
         setError("");
         if (!form.name.trim()) return setError("Enter a category name.");
+        const nameProblem = textError(form.name, "category name");
+        if (nameProblem) return setError(nameProblem);
         if (!code.trim() || !/^[a-z0-9_]+$/.test(code)) return setError("Code can only have lowercase letters, numbers and underscores.");
         if (existing.some((c) => c.id !== item?.id && (norm(c.name) === norm(form.name) || norm(c.code) === norm(code)))) return setError("A category with this name or code already exists.");
         setBusy(true);
@@ -52,8 +55,8 @@ export function CategoryModal({ item, existing, onClose, onCreated }) {
                 <h2 className="pr-8 text-lg font-semibold">{editing ? `Edit ${item.name}` : "Add data category"}</h2>
                 <p className="mt-0.5 text-xs text-muted">A type of personal data you collect, such as contact details.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Category name"><input value={form.name} onChange={set("name")} disabled={busy} placeholder="Contact details" className={dkInput} /></Field>
-                    <Field label="Code"><input value={code} onChange={(e) => { setCodeTouched(true); set("code")(e); }} disabled={busy || editing} placeholder="contact_details" className={`${dkInput} font-mono`} /></Field>
+                    <Field label="Category name"><input value={form.name} onChange={only("title", set("name"))} disabled={busy} placeholder="Contact details" className={dkInput} /></Field>
+                    <Field label="Code"><input value={code} onChange={only("code", (e) => { setCodeTouched(true); set("code")(e); })} disabled={busy || editing} placeholder="contact_details" className={`${dkInput} font-mono`} /></Field>
                 </div>
                 <Field label="Description">
                     <textarea value={form.description} onChange={set("description")} disabled={busy} rows={3} placeholder="Registered mobile number, e-mail address and postal address of the connection." className={`${dkInput} h-auto py-2`} />
@@ -79,6 +82,8 @@ export function ProcessorModal({ item, existing, onClose, onCreated }) {
     const submit = async () => {
         setError("");
         if (!form.legalName.trim()) return setError("Enter the processor's legal name.");
+        const nameProblem = textError(form.legalName, "legal name", { min: 2 });
+        if (nameProblem) return setError(nameProblem);
         if (!code.trim() || !/^[a-z0-9_]+$/.test(code)) return setError("Code can only have lowercase letters, numbers and underscores.");
         if (!/^[A-Za-z]{2}$/.test(form.country.trim())) return setError("Country must be a 2-letter code, for example IN.");
         if (existing.some((p) => p.id !== item?.id && (norm(p.name) === norm(form.legalName) || norm(p.code) === norm(code)))) return setError("A processor with this name or code already exists.");
@@ -97,14 +102,14 @@ export function ProcessorModal({ item, existing, onClose, onCreated }) {
                 <h2 className="pr-8 text-lg font-semibold">{editing ? `Edit ${item.name}` : "Add data processor"}</h2>
                 <p className="mt-0.5 text-xs text-muted">A company that processes personal data on your behalf.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Legal name"><input value={form.legalName} onChange={set("legalName")} disabled={busy} placeholder="BillDesk Payment Gateway" className={dkInput} /></Field>
-                    <Field label="Code"><input value={code} onChange={(e) => { setCodeTouched(true); set("code")(e); }} disabled={busy || editing} placeholder="billdesk" className={`${dkInput} font-mono`} /></Field>
+                    <Field label="Legal name"><input value={form.legalName} onChange={only("org", set("legalName"))} disabled={busy} placeholder="BillDesk Payment Gateway" className={dkInput} /></Field>
+                    <Field label="Code"><input value={code} onChange={only("code", (e) => { setCodeTouched(true); set("code")(e); })} disabled={busy || editing} placeholder="billdesk" className={`${dkInput} font-mono`} /></Field>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Relationship">
                         <select value={form.relationship} onChange={set("relationship")} disabled={busy} className={dkInput}>{RELATIONSHIPS.map((v) => <option key={v} value={v}>{v}</option>)}</select>
                     </Field>
-                    <Field label="Country (2-letter code)"><input value={form.country} maxLength={2} onChange={set("country")} disabled={busy} className={`${dkInput} uppercase`} /></Field>
+                    <Field label="Country (2-letter code)"><input value={form.country} maxLength={2} onChange={only("country", set("country"))} disabled={busy} className={`${dkInput} uppercase`} /></Field>
                 </div>
                 <Check label="Data leaves India" checked={form.dataLeavesIndia} onChange={set("dataLeavesIndia")} disabled={busy} hint="Tick this when the processor stores or handles the data outside India." />
                 <Footer busy={busy} error={error} onClose={onClose} onSubmit={submit} label={editing ? "Save changes" : "Add processor"} />

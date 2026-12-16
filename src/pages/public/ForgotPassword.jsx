@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components/public/Authui.jsx";
 import { inputClass } from "../../components/public/authStyles.js";
 import { homePath, isAuthenticated, requestPasswordResetOtp, resetPassword } from "../../auth/authStore.js";
+import { only, isEmail } from "../../utils/validate.js";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const OTP_LENGTH = 6;
 const MIN_PASSWORD = 8; // ResetPasswordDto.NewPassword [MinLength(8)]
 const RESEND_SECONDS = 30;
@@ -47,7 +47,7 @@ export default function ForgotPassword() {
         e?.preventDefault();
         const value = email.trim();
         if (!value) return setEmailError("Enter your email address.");
-        if (!EMAIL_RE.test(value)) return setEmailError("Enter a valid email address.");
+        if (!isEmail(value)) return setEmailError("Enter a valid email address.");
         setLoading(true);
         const result = await requestPasswordResetOtp({ email: value });
         setLoading(false);
@@ -131,7 +131,7 @@ export default function ForgotPassword() {
                             autoComplete="one-time-code"
                             maxLength={OTP_LENGTH}
                             value={form.otp}
-                            onChange={set("otp")}
+                            onChange={only("digits", set("otp"))}
                             placeholder="------"
                             aria-invalid={!!errors.otp}
                             aria-describedby={errors.otp ? "otp-error" : undefined}
@@ -165,7 +165,7 @@ export default function ForgotPassword() {
                             id="email"
                             type="email"
                             value={email}
-                            onChange={(e) => { setEmail(e.target.value); setEmailError(""); }}
+                            onChange={only("email", (e) => { setEmail(e.target.value); setEmailError(""); })}
                             placeholder="name@company.com"
                             autoComplete="email"
                             aria-invalid={!!emailError}

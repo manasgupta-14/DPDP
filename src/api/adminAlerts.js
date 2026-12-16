@@ -8,8 +8,8 @@ import { getAllGrievances } from "./grievance.js";
 import { getPrivacyRequestList } from "./privacyRequest.js";
 import { formatDate, isFinished, sameText } from "../utils/breach.js";
 import { toTime } from "../utils/audit.js";
-import { getDataSources } from "./connector.js";
-import { getVersionStatus } from "./mappingVersions.js";
+import { getPendingVersions } from "./mappingVersions.js";
+import { getNotifications } from "./notifications.js";
 import { canNow } from "../auth/access.js";
 
 const DONE_REQUEST = /^(fulfilled|rejected|withdrawn|expired)$/i;
@@ -90,18 +90,39 @@ export async function getAdminAlerts() {
         );
     }
 
-    if (canNow(["Mapping.Approve"]) && canNow(["DataSource.View"])) {
-        const list = await getDataSources();
-        if (list.ok) {
-            const statuses = await Promise.all(list.data.map(async (src) => ({ src, res: await getVersionStatus(src.id) })));
-            statuses.forEach(({ src, res }) => {
-                if (res.ok && res.data.approvalRequired && res.data.pending) {
-                    const v = res.data.pending;
-                    items.push({ kind: "mapping", key: `m-${v.id}`, title: `${src.name} mapping version ${v.versionNumber}`, meta: ["Mapping approval", "Waiting for approval", day(v.submittedAt)].filter(Boolean).join(" · "), to: "/dashboard/mapping-approvals", at: time(v.submittedAt) });
-                }
+    const [pending, notes] = await Promise.all([
+        canNow(["Mapping.Approve"]) ? getPendingVersions() : skip,
+        getNotifications(),
+    ]);
+    const alerts = notes.ok ? notes.data.filter((n) => n.id) : [];
+    const used = new Set();
+    if (pending.ok) {
+        pending.data.filter((v) => v.id && v.canApprove).forEach((v) => {
+            const note = alerts.find((n) => n.entityId === v.id);
+            if (note) used.add(note.id);
+            items.push({
+                kind: "mapping",
+                key: `m-${v.id}`,
+                title: `${v.sourceName} mapping version ${v.versionNumber}`,
+                meta: ["Mapping approval", v.submittedByName ? `by ${v.submittedByName}` : "Waiting for approval", day(v.submittedAt)].filter(Boolean).join(" · "),
+                to: `/dashboard/mapping-approvals?version=${encodeURIComponent(v.id)}`,
+                at: time(v.submittedAt),
+                notificationId: note?.id,
             });
-        }
+        });
     }
+    alerts.filter((n) => !used.has(n.id)).forEach((n) => {
+        const mapping = n.entityType === "MappingVersion" && n.entityId;
+        items.push({
+            kind: "mapping",
+            key: mapping ? `m-${n.entityId}` : `m-n-${n.id}`,
+            title: n.title,
+            meta: n.message,
+            to: mapping ? `/dashboard/mapping-approvals?version=${encodeURIComponent(n.entityId)}` : undefined,
+            at: time(n.createdAt),
+            notificationId: n.id,
+        });
+    });
 
     items.sort((a, b) => b.at - a.at);
     return { total: items.length, items, all: items.map(({ kind, key }) => ({ kind, key })) };

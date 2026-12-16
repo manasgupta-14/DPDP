@@ -12,6 +12,7 @@ import {
     buildDetails, buildPayload, deleteDraft, displayStatus, emptyForm, formFromRecord, getDraft, saveDraft, validateStep,
 } from "../../utils/dpia.js";
 import { useDpiaBase } from "./useDpiaBase.js";
+import { only } from "../../utils/validate.js";
 
 const err = "mt-1 block text-xs text-bad-ink";
 
@@ -137,12 +138,12 @@ function Wizard({ initial, draftId: initialDraftId, feedback }) {
                         <p className="mt-0.5 text-xs text-muted">Name the project and the team that owns it.</p>
                         <label className="block text-sm font-medium text-ink-2">
                             Project / process name
-                            <input value={form.title} onChange={text("title")} maxLength={200} placeholder="e.g. Employee health screening programme" className={field} aria-invalid={!!errors.title} />
+                            <input value={form.title} onChange={only("title", text("title"))} maxLength={200} placeholder="e.g. Employee health screening programme" className={field} aria-invalid={!!errors.title} />
                             <span className={err}>{errors.title}</span>
                         </label>
                         <label className="block text-sm font-medium text-ink-2">
                             Department whose data is processed
-                            <input value={form.department} onChange={text("department")} maxLength={100} placeholder="e.g. Human Resources" className={field} aria-invalid={!!errors.department} />
+                            <input value={form.department} onChange={only("org", text("department"))} maxLength={100} placeholder="e.g. Human Resources" className={field} aria-invalid={!!errors.department} />
                             <span className={err}>{errors.department}</span>
                         </label>
                         <label className="block text-sm font-medium text-ink-2">

@@ -8,6 +8,7 @@ import ConsentTable from "../../components/admin/consent/ConsentTable.jsx";
 import { dkAlert, dkBtn, dkCard, dkInput, dkPage } from "../../components/admin/consent/styles.js";
 import Icon from "../../components/shared/Icon.jsx";
 import { CHANNEL_OPTIONS, consentsToCsv, downloadCsv, RECORD_STATUS_OPTIONS, REMOVED_PURPOSE, STATUS_LABEL, withVersions } from "../../utils/consent.js";
+import { only } from "../../utils/validate.js";
 
 const usablePurposes = (list) => Array.isArray(list) && list.length > 0 && !list.every((p) => p.name === REMOVED_PURPOSE);
 
@@ -159,7 +160,7 @@ export default function ConsentManagement() {
             <section aria-label="Filters" className={`${dkCard} p-4`}>
                 <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.3fr_1fr_1.4fr_1fr_1fr_1fr_auto]">
                     <Filter label="Consent reference">
-                        <input type="text" value={draft.reference} onChange={setFilter("reference")} placeholder="CNS-2026-000123" className={dkInput} />
+                        <input type="text" value={draft.reference} onChange={only("reference", setFilter("reference"))} placeholder="CNS-2026-000123" className={dkInput} />
                     </Filter>
                     <Filter label="Status">
                         <select value={draft.status} onChange={setFilter("status")} className={dkInput}>

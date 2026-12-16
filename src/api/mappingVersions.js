@@ -98,6 +98,19 @@ export async function getVersionStatus(dataSourceId) {
     return res.ok ? { ...res, data: normStatus(res.data) } : res;
 }
 
+// Approver's inbox: every waiting version of the organisation in one call (needs Mapping.Approve).
+export async function getPendingVersions() {
+    const res = await apiFetch("/api/MappingVersions/pending");
+    if (!res.ok) return res;
+    const data = asArray(res.data).map((row) => ({
+        ...normSummary(g(row, "version") || {}),
+        sourceName: str(row, "dataSourceName", "DataSourceName"),
+        submittedByName: str(row, "submittedByName", "SubmittedByName"),
+        canApprove: !!g(row, "canApprove"),
+    }));
+    return { ...res, data };
+}
+
 export async function getVersions(dataSourceId) {
     const res = await apiFetch(`/api/MappingVersions/datasource/${seg(dataSourceId)}`);
     return res.ok ? { ...res, data: asArray(res.data).map(normSummary) } : res;

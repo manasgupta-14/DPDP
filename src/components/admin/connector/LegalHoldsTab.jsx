@@ -8,6 +8,7 @@ import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
+import { only, textError, addErrors } from "../../../utils/validate.js";
 
 function PlaceForm({ sources, onClose, onSaved }) {
     const [principal, setPrincipal] = useState(null);
@@ -25,6 +26,7 @@ function PlaceForm({ sources, onClose, onSaved }) {
         else if (reason.trim().length > 500) found.reason = "Max 500 characters.";
         if (caseRef.length > 120) found.caseRef = "Max 120 characters.";
         setErrors(found);
+        addErrors(found, { reason: textError(reason, "reason", { min: 5 }) });
         if (Object.keys(found).length) return;
         setBusy(true);
         setError("");
@@ -49,7 +51,7 @@ function PlaceForm({ sources, onClose, onSaved }) {
                     <span className={errText}>{errors.reason}</span>
                 </label>
                 <label className={lbl}>Case reference (optional)
-                    <input value={caseRef} onChange={(e) => setCaseRef(e.target.value)} disabled={busy} maxLength={120} placeholder="e.g. CASE/2026/0142" className={field} />
+                    <input value={caseRef} onChange={only("reference", (e) => setCaseRef(e.target.value))} disabled={busy} maxLength={120} placeholder="e.g. CASE/2026/0142" className={field} />
                     <span className={errText}>{errors.caseRef}</span>
                 </label>
                 <Alert>{error}</Alert>

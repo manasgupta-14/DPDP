@@ -1,3 +1,4 @@
+import { textError } from "../../utils/validate.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getDpia, reviewDpia } from "../../api/dpia.js";
@@ -122,6 +123,10 @@ function DpiaDetailInner({ id }) {
         setDone("");
         if (ACTIONS[action].notesRequired && notes.trim().length < 10) {
             setNotesError("Write what needs to change or why (at least 10 characters).");
+            return;
+        }
+        if (textError(notes, "note", { required: false })) {
+            setNotesError(textError(notes, "note", { required: false }));
             return;
         }
         setNotesError("");

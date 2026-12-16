@@ -6,6 +6,7 @@ import { GUARDIAN_CLASSES, PRINCIPAL_CLASSES, PRINCIPAL_LOCALES, allowedClassVal
 import Modal from "../../shared/Modal.jsx";
 import { cleanPhoneInput, phoneSubmitError } from "../../../utils/phone.js";
 import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
+import { only } from "../../../utils/validate.js";
 
 const label = "block text-sm font-medium text-ink-2";
 const EMPTY = { mobile: "", email: "", consumerNo: "", fullName: "", displayName: "", dateOfBirth: "", cls: "adult", preferredLocale: "en-IN", orgUnitId: "", password: "", confirm: "" };
@@ -110,9 +111,9 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Row title="Mobile" error={errors.mobile} hint="10 digits"><input type="tel" value={form.mobile} onChange={setMobile} onBlur={checkMobile} inputMode="numeric" autoComplete="off" placeholder="9876543210" disabled={busy} aria-invalid={!!errors.mobile} className={field} /></Row>
-                    <Row title="Email" error={errors.email}><input type="email" value={form.email} onChange={set("email")} placeholder="name@example.com" disabled={busy} className={field} /></Row>
-                    <Row title="Consumer no."><input value={form.consumerNo} onChange={set("consumerNo")} maxLength={50} placeholder="CN-10021" disabled={busy} className={field} /></Row>
-                    <Row title="Full name"><input value={form.fullName} onChange={set("fullName")} maxLength={150} placeholder="Jayesh Suresh Mane" disabled={busy} className={field} /></Row>
+                    <Row title="Email" error={errors.email}><input type="email" value={form.email} onChange={only("email", set("email"))} placeholder="name@example.com" disabled={busy} className={field} /></Row>
+                    <Row title="Consumer no."><input value={form.consumerNo} onChange={only("reference", set("consumerNo"))} maxLength={50} placeholder="CN-10021" disabled={busy} className={field} /></Row>
+                    <Row title="Full name"><input value={form.fullName} onChange={only("name", set("fullName"))} maxLength={150} placeholder="Jayesh Suresh Mane" disabled={busy} className={field} /></Row>
                     <Row title="Date of birth" error={errors.dateOfBirth}><input type="date" value={form.dateOfBirth} onChange={setDob} max={new Date().toISOString().slice(0, 10)} disabled={busy} className={field} /></Row>
                     <Row title="Class" error={errors.cls} hint={GUARDIAN_CLASSES.includes(form.cls) ? `${classDobHint(form.dateOfBirth)} Guardian consent will be required (DPDP rule).` : classDobHint(form.dateOfBirth)}>
                         <select value={form.cls} onChange={set("cls")} disabled={busy} className={field}>{classOptions.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>

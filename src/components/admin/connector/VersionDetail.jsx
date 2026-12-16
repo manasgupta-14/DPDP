@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { approveVersion, getVersion, rejectVersion, versionStatusLabel, versionStatusTone, withdrawVersion } from "../../../api/mappingVersions.js";
+import { approveVersion, getPendingVersions, getVersion, rejectVersion, versionStatusLabel, versionStatusTone, withdrawVersion } from "../../../api/mappingVersions.js";
+import { markEntityAlertsRead } from "../../../api/notifications.js";
+import { refreshAlerts } from "../../../hooks/useAlertFeed.js";
 import { formatDate } from "../../../utils/breach.js";
 import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
@@ -45,6 +47,15 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
     const [busy, setBusy] = useState("");
     const [note, setNote] = useState("");
     const [mode, setMode] = useState(""); // "approve" | "reject" | ""
+    const [inbox, setInbox] = useState(null); // this version's row in the approver's pending list
+
+    useEffect(() => {
+        if (!canApprove) return undefined;
+        let active = true;
+        getPendingVersions().then((res) => { if (active && res.ok) setInbox(res.data.find((r) => r.id === id) || null); });
+        markEntityAlertsRead(id).then((changed) => { if (changed) refreshAlerts(); });
+        return () => { active = false; };
+    }, [id, canApprove]);
 
     const load = useCallback(async () => {
         setState((s) => ({ ...s, loading: true }));
@@ -63,11 +74,14 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
         const res = await fn();
         setBusy("");
         if (!res.ok) { setState((s) => ({ ...s, error: res.error })); return; }
+        refreshAlerts();
         onChanged();
         onClose();
     };
 
     const v = state.detail?.version;
+    const selfBlocked = inbox?.id === id && !inbox.canApprove;
+    const mayApprove = canApprove && !selfBlocked;
     return (
         <Modal title="Mapping version" onClose={() => !busy && onClose()}>
             <div className={`${panel} max-h-[88vh] space-y-4 overflow-y-auto p-5 sm:p-6`}>
@@ -77,11 +91,12 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
                             <h2 className="text-lg font-semibold">Version {v.versionNumber}</h2>
                             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
                                 <Pill tone={versionStatusTone(v.status)}>{versionStatusLabel(v.status)}</Pill>
-                                <span>Submitted {formatDate(v.submittedAt)}</span>
+                                <span>Submitted {formatDate(v.submittedAt)}{inbox?.submittedByName ? ` by ${inbox.submittedByName}` : ""}</span>
                                 {v.decidedAt && <span>· Decided {formatDate(v.decidedAt)}</span>}
                             </div>
                         </div>
                         {state.detail.liveChangedSinceSubmit && v.status === PENDING && <Alert tone="warning">The live mappings have changed since this version was submitted. The approver is reviewing a snapshot that is now out of date — consider withdrawing and submitting again.</Alert>}
+                        {selfBlocked && v.status === PENDING && <Alert tone="info">You submitted this version, so you cannot approve it. Ask the DPO or another approver.</Alert>}
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                             <div className="rounded-lg border border-line p-3"><p className="text-xs text-muted">Columns</p><p className="text-lg font-semibold text-ink">{v.mappingCount}</p></div>
                             <div className="rounded-lg border border-line p-3"><p className="text-xs text-muted">Tables</p><p className="text-lg font-semibold text-ink">{v.tableCount}</p></div>
@@ -109,8 +124,8 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
                             {v.status === PENDING && canManage && !mode && <button type="button" onClick={() => act(() => withdrawVersion(v.id), "withdraw")} disabled={!!busy} className={ghostBtn}>{busy === "withdraw" ? "Withdrawing..." : "Withdraw"}</button>}
                             {v.status === PENDING && canApprove && mode !== "approve" && <button type="button" onClick={() => setMode(mode === "reject" ? "" : "reject")} disabled={!!busy} className={ghostBtn}>{mode === "reject" ? "Cancel" : "Reject"}</button>}
                             {v.status === PENDING && canApprove && mode === "reject" && <button type="button" onClick={() => act(() => rejectVersion(v.id, note), "reject")} disabled={!!busy} className={primaryBtn}>{busy === "reject" ? "Rejecting..." : "Confirm reject"}</button>}
-                            {v.status === PENDING && canApprove && mode !== "reject" && !mode && <button type="button" onClick={() => setMode("approve")} className={primaryBtn}>Approve</button>}
-                            {v.status === PENDING && canApprove && mode === "approve" && <button type="button" onClick={() => act(() => approveVersion(v.id, note), "approve")} disabled={!!busy} className={primaryBtn}>{busy === "approve" ? "Approving..." : "Confirm approve"}</button>}
+                            {v.status === PENDING && mayApprove && !mode && <button type="button" onClick={() => setMode("approve")} className={primaryBtn}>Approve</button>}
+                            {v.status === PENDING && mayApprove && mode === "approve" && <button type="button" onClick={() => act(() => approveVersion(v.id, note), "approve")} disabled={!!busy} className={primaryBtn}>{busy === "approve" ? "Approving..." : "Confirm approve"}</button>}
                         </div>
                     </>
                 )}

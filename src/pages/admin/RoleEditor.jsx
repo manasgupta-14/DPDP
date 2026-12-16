@@ -8,6 +8,7 @@ import Alert from "../../components/shared/Alert.jsx";
 import PageLoader from "../../components/shared/PageLoader.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
 import { allPermissionIds, isDataPrincipalRole, isLockedRole, lockedPermissionIds, reservedNameError, validateRole } from "../../utils/roles.js";
+import { only, textError, addErrors } from "../../utils/validate.js";
 
 const EMPTY = { roleName: "", description: "" };
 
@@ -115,6 +116,7 @@ export default function RoleEditor({ mode }) {
         const found = validateRole(form, selected.size);
         const reserved = nameLocked ? "" : reservedNameError(form.roleName, { isSuper, original: originalName });
         if (reserved) found.roleName = reserved;
+        addErrors(found, { roleName: textError(form.roleName, "role name", { min: 2 }) });
         setErrors(found);
         if (Object.keys(found).length) return;
 
@@ -167,7 +169,7 @@ export default function RoleEditor({ mode }) {
             <div className={`${panel} space-y-4 p-5 sm:p-6`}>
                 <label className="block text-sm font-medium text-ink-2">
                     Role name
-                    <input value={form.roleName} onChange={set("roleName")} disabled={readOnly || nameLocked || loading} maxLength={100} placeholder="e.g. Compliance Officer" className={field} aria-invalid={!!errors.roleName} />
+                    <input value={form.roleName} onChange={only("title", set("roleName"))} disabled={readOnly || nameLocked || loading} maxLength={100} placeholder="e.g. Compliance Officer" className={field} aria-invalid={!!errors.roleName} />
                     {errors.roleName && <span className="mt-1 block text-xs text-bad-ink">{errors.roleName}</span>}
                     {nameLocked && !readOnly && <span className="mt-1 block text-xs text-muted">This role cannot be renamed.</span>}
                     {lockedForMe && <span className="mt-1 block text-xs text-muted">Admin-level roles are read-only. Only a super admin can change them.</span>}

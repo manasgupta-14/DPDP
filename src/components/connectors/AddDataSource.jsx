@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CONNECTION_MODES, DB_TYPES, defaultPortOf } from "../../api/connector.js";
 import { field, ghostBtn, panel } from "../shared/ui.js";
+import { only } from "../../utils/validate.js";
 
 const ENGINES = DB_TYPES.filter((t) => t.value !== 0);
 
@@ -43,13 +44,13 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", onT
                     <select className={field} value={v.dbType} onChange={setEngine} disabled={off}>{ENGINES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
                 </label>
                 <label className="block"><Label>Host</Label>
-                    <input className={field} value={v.host} onChange={set("host")} disabled={off} placeholder="hosteldb.example.internal" autoComplete="off" spellCheck={false} maxLength={255} />
+                    <input className={field} value={v.host} onChange={only("host", set("host"))} disabled={off} placeholder="hosteldb.example.internal" autoComplete="off" spellCheck={false} maxLength={255} />
                 </label>
                 <label className="block"><Label>Port</Label>
-                    <input className={field} value={v.port} onChange={set("port")} disabled={off} inputMode="numeric" />
+                    <input className={field} value={v.port} onChange={only("port", set("port"))} disabled={off} inputMode="numeric" />
                 </label>
                 <label className="block"><Label>Database</Label>
-                    <input className={field} value={v.databaseName} onChange={set("databaseName")} disabled={off} autoComplete="off" spellCheck={false} maxLength={128} />
+                    <input className={field} value={v.databaseName} onChange={only("dbName", set("databaseName"))} disabled={off} autoComplete="off" spellCheck={false} maxLength={128} />
                 </label>
                 <label className="block"><Label>Read-only username</Label>
                     <input className={field} value={v.discUser} onChange={set("discUser")} disabled={off} autoComplete="off" spellCheck={false} />

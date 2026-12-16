@@ -8,6 +8,7 @@ import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
+import { only } from "../../../utils/validate.js";
 
 const APPROVABLE = 1; // AwaitingApproval
 const CANCELLABLE = new Set([0, 1, 2, 3, 7]); // backend cancels anything except Completed; a Running job stops at its next lease check
@@ -206,7 +207,7 @@ function NewJobForm({ sources, onClose, onCreated }) {
                     </div>
                 </fieldset>
                 <label className={lbl}>Rights request ID (optional)
-                    <input value={sourceRequestId} onChange={(e) => { setSourceRequestId(e.target.value); setErrors((er) => ({ ...er, req: undefined })); }} disabled={busy} placeholder="The privacy request this job fulfils" className={`${field} font-mono text-xs`} />
+                    <input value={sourceRequestId} onChange={only("guid", (e) => { setSourceRequestId(e.target.value); setErrors((er) => ({ ...er, req: undefined })); })} disabled={busy} placeholder="The privacy request this job fulfils" className={`${field} font-mono text-xs`} />
                     <span className={errText}>{errors.req}</span>
                 </label>
                 <Alert>{error}</Alert>

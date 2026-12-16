@@ -4,6 +4,7 @@ import { updatePurpose } from "../../../api/purposeRegistry.js";
 import Modal from "../../shared/Modal.jsx";
 import { dkBtn, dkInput, dkModal, dkPrimary } from "../consent/styles.js";
 import { Check, Field } from "./FormBits.jsx";
+import { only, textError } from "../../../utils/validate.js";
 
 const norm = (v) => String(v || "").trim().toLowerCase();
 const toCode = (v) => String(v || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
@@ -63,6 +64,8 @@ export default function PurposeFormModal({ purpose, existing, categories, proces
     const submit = async () => {
         setError("");
         if (!form.name.trim()) return setError("Enter a display name.");
+        const nameProblem = textError(form.name, "display name");
+        if (nameProblem) return setError(nameProblem);
         if (!code.trim()) return setError("Enter a code.");
         if (!/^[a-z0-9_]+$/.test(code)) return setError("Code can only have lowercase letters, numbers and underscores.");
         const textRetention = editing && !parsed;
@@ -101,10 +104,10 @@ export default function PurposeFormModal({ purpose, existing, categories, proces
 
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Field label="Code" hint={editing ? "Code stays the same across versions." : "Short unique code, shown on consent records"}>
-                        <input value={code} placeholder="billing_metering" onChange={(e) => { setCodeTouched(true); set("code")(e); }} disabled={busy || editing} className={`${dkInput} font-mono`} />
+                        <input value={code} placeholder="billing_metering" onChange={only("code", (e) => { setCodeTouched(true); set("code")(e); })} disabled={busy || editing} className={`${dkInput} font-mono`} />
                     </Field>
                     <Field label="Display name">
-                        <input value={form.name} placeholder="Billing & metering" onChange={set("name")} disabled={busy} className={dkInput} />
+                        <input value={form.name} placeholder="Billing & metering" onChange={only("title", set("name"))} disabled={busy} className={dkInput} />
                     </Field>
                 </div>
 

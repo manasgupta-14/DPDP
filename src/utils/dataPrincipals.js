@@ -1,3 +1,5 @@
+import { addErrors, emailError, nameError } from "./validate.js";
+import { phoneSubmitError } from "./phone.js";
 export const PRINCIPAL_CLASSES = [
     { value: "adult", label: "Adult" },
     { value: "child", label: "Child" },
@@ -54,8 +56,11 @@ export function validatePrincipal(f) {
     const mobile = f.mobile.trim();
     const email = f.email.trim();
     if (!mobile && !email) errors.identifier = "Enter a mobile number or an email.";
-    if (mobile && !/^\d{10}$/.test(mobile)) errors.mobile = "Mobile number must be exactly 10 digits.";
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Enter a valid email address.";
+    addErrors(errors, {
+        mobile: phoneSubmitError(mobile, { required: false }),
+        email: emailError(email, { required: false }),
+        fullName: nameError(f.fullName, "full name", { required: false }),
+    });
     if (f.dateOfBirth && (Number.isNaN(Date.parse(f.dateOfBirth)) || new Date(f.dateOfBirth) > new Date())) errors.dateOfBirth = "Enter a valid date of birth.";
     if (!PRINCIPAL_CLASSES.some((c) => c.value === f.cls)) errors.cls = "Class must be adult, child, or person_with_disability.";
     else if (!errors.dateOfBirth) {
