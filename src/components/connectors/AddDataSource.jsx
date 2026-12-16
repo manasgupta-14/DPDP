@@ -85,7 +85,7 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", onT
 
                     <label className="mt-3 flex items-start gap-2.5 text-sm text-ink-2">
                         <input type="checkbox" checked={v.trust} onChange={(e) => patch({ trust: e.target.checked })} disabled={off} className={checkbox} />
-                        <span><span className="font-medium">Trust server certificate (testing only)</span>
+                        <span><span className="font-medium">Trust server certificate</span>
                             <span className="mt-0.5 block text-xs text-muted">The connection stays encrypted. Tick this only for a test server with a self-signed certificate: Kavach then cannot verify it reached the right server.</span>
                         </span>
                     </label>

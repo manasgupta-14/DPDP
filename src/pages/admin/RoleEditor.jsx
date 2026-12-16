@@ -7,7 +7,7 @@ import PermissionPicker from "../../components/admin/roles/PermissionPicker.jsx"
 import Alert from "../../components/shared/Alert.jsx";
 import PageLoader from "../../components/shared/PageLoader.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
-import { allPermissionIds, isDataPrincipalRole, isLockedRole, lockedPermissionIds, reservedNameError, validateRole } from "../../utils/roles.js";
+import { allPermissionIds, approvalPermissionIds, isApproverRoleName, isDataPrincipalRole, isDeputyDpoName, isLockedRole, lockedPermissionIds, reservedNameError, validateRole } from "../../utils/roles.js";
 import { only, textError, addErrors } from "../../utils/validate.js";
 
 const EMPTY = { roleName: "", description: "" };
@@ -40,6 +40,7 @@ export default function RoleEditor({ mode }) {
     const [userCount, setUserCount] = useState(null);
     const [permissionsKnown, setPermissionsKnown] = useState(true);
     const [selected, setSelected] = useState(() => new Set());
+    const [original, setOriginal] = useState(() => new Set()); // permissions the role had when it was opened
     const [errors, setErrors] = useState({});
     const [apiError, setApiError] = useState("");
     const [busy, setBusy] = useState(false);
@@ -59,6 +60,7 @@ export default function RoleEditor({ mode }) {
                     setForm({ roleName: role.data.name, description: role.data.description });
                     setOriginalName(role.data.name);
                     setSelected(new Set(role.data.permissionIds));
+                    setOriginal(new Set(role.data.permissionIds));
                     setUserCount(role.data.userCount ?? null);
                     setPermissionsKnown(role.data.permissionIdsKnown ?? role.data.permissionsKnown ?? true);
                 }
@@ -78,7 +80,15 @@ export default function RoleEditor({ mode }) {
     const readOnly = mode === "view" || lockedForMe;
     const nameLocked = isEdit && !!originalName && (isDataPrincipalRole(originalName) || isLockedRole(originalName, true));
     // Permissions the signed-in user does not hold themselves cannot be given to a role.
-    const lockedIds = useMemo(() => lockedPermissionIds(modules, sessionPermissions()), [modules]);
+    const ownLockedIds = useMemo(() => lockedPermissionIds(modules, sessionPermissions()), [modules]);
+    // On other roles the approval switches stay off. One that is already on can still be turned off.
+    const approvalBlocked = useMemo(
+        () => new Set(isApproverRoleName(form.roleName) ? [] : approvalPermissionIds(modules).filter((pid) => !original.has(pid))),
+        [modules, form.roleName, original],
+    );
+    const lockedIds = useMemo(() => new Set([...(ownLockedIds ?? []), ...approvalBlocked]), [ownLockedIds, approvalBlocked]);
+    // Ticks made before the role was renamed away from DPO / DeputyDPO are not shown or saved.
+    const effective = useMemo(() => new Set([...selected].filter((pid) => !approvalBlocked.has(pid))), [selected, approvalBlocked]);
     const grantableIds = useMemo(() => allPermissionIds(modules).filter((pid) => !lockedIds?.has(pid)), [modules, lockedIds]);
 
     const retry = () => {
@@ -113,7 +123,7 @@ export default function RoleEditor({ mode }) {
     const submit = async (e) => {
         e.preventDefault();
         setApiError("");
-        const found = validateRole(form, selected.size);
+        const found = validateRole(form, effective.size);
         const reserved = nameLocked ? "" : reservedNameError(form.roleName, { isSuper, original: originalName });
         if (reserved) found.roleName = reserved;
         addErrors(found, { roleName: textError(form.roleName, "role name", { min: 2 }) });
@@ -121,7 +131,7 @@ export default function RoleEditor({ mode }) {
         if (Object.keys(found).length) return;
 
         setBusy(true);
-        const payload = { roleName: form.roleName, description: form.description, permissionIds: [...selected] };
+        const payload = { roleName: form.roleName, description: form.description, permissionIds: [...effective] };
         const res = isEdit ? await updateRole(id, payload) : await createRole(payload);
         setBusy(false);
 
@@ -171,6 +181,8 @@ export default function RoleEditor({ mode }) {
                     Role name
                     <input value={form.roleName} onChange={only("title", set("roleName"))} disabled={readOnly || nameLocked || loading} maxLength={100} placeholder="e.g. Compliance Officer" className={field} aria-invalid={!!errors.roleName} />
                     {errors.roleName && <span className="mt-1 block text-xs text-bad-ink">{errors.roleName}</span>}
+                    {isDeputyDpoName(form.roleName) && <span className="mt-1 block text-xs text-muted">Give this role only while the DPO is on leave.</span>}
+                    {!readOnly && approvalBlocked.size > 0 && <span className="mt-1 block text-xs text-muted">Approval permissions can be turned on only for the DPO and DeputyDPO roles.</span>}
                     {nameLocked && !readOnly && <span className="mt-1 block text-xs text-muted">This role cannot be renamed.</span>}
                     {lockedForMe && <span className="mt-1 block text-xs text-muted">Admin-level roles are read-only. Only a super admin can change them.</span>}
                 </label>
@@ -184,7 +196,7 @@ export default function RoleEditor({ mode }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-lg font-semibold">Permissions</h2>
-                    <p className="text-sm text-ink-3">{readOnly && !permissionsKnown ? "Not available yet" : `${selected.size} of ${total} ${readOnly ? "granted" : "selected"}`}</p>
+                    <p className="text-sm text-ink-3">{readOnly && !permissionsKnown ? "Not available yet" : `${effective.size} of ${total} ${readOnly ? "granted" : "selected"}`}</p>
                 </div>
                 {!readOnly && (
                     <div className="flex gap-2.5">
@@ -201,7 +213,7 @@ export default function RoleEditor({ mode }) {
             ) : !loadError && modules.length === 0 ? (
                 <p className={`${panel} px-5 py-6 text-sm text-ink-3`}>No permissions are available yet.</p>
             ) : (
-                !loadError && <PermissionPicker modules={modules} selected={selected} onToggle={toggle} onToggleModule={toggleModule} readOnly={readOnly} lockedIds={lockedIds} />
+                !loadError && <PermissionPicker modules={modules} selected={effective} onToggle={toggle} onToggleModule={toggleModule} readOnly={readOnly} lockedIds={lockedIds} showOwnHint={!!ownLockedIds?.size} />
             )}
             {errors.permissions && <p role="alert" className="text-sm text-bad-ink">{errors.permissions}</p>}
 

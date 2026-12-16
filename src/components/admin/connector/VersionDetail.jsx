@@ -47,12 +47,12 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
     const [busy, setBusy] = useState("");
     const [note, setNote] = useState("");
     const [mode, setMode] = useState(""); // "approve" | "reject" | ""
-    const [inbox, setInbox] = useState(null); // this version's row in the approver's pending list
+    const [inbox, setInbox] = useState(undefined); // this version's row in the approver's pending list (undefined = still loading)
 
     useEffect(() => {
         if (!canApprove) return undefined;
         let active = true;
-        getPendingVersions().then((res) => { if (active && res.ok) setInbox(res.data.find((r) => r.id === id) || null); });
+        getPendingVersions().then((res) => { if (active) setInbox(res.ok ? res.data.find((r) => r.id === id) || null : null); });
         markEntityAlertsRead(id).then((changed) => { if (changed) refreshAlerts(); });
         return () => { active = false; };
     }, [id, canApprove]);
@@ -81,7 +81,7 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
 
     const v = state.detail?.version;
     const selfBlocked = inbox?.id === id && !inbox.canApprove;
-    const mayApprove = canApprove && !selfBlocked;
+    const decisionOff = selfBlocked || inbox === undefined;
     return (
         <Modal title="Mapping version" onClose={() => !busy && onClose()}>
             <div className={`${panel} max-h-[88vh] space-y-4 overflow-y-auto p-5 sm:p-6`}>
@@ -96,7 +96,7 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
                             </div>
                         </div>
                         {state.detail.liveChangedSinceSubmit && v.status === PENDING && <Alert tone="warning">The live mappings have changed since this version was submitted. The approver is reviewing a snapshot that is now out of date — consider withdrawing and submitting again.</Alert>}
-                        {selfBlocked && v.status === PENDING && <Alert tone="info">You submitted this version, so you cannot approve it. Ask the DPO or another approver.</Alert>}
+                        {selfBlocked && v.status === PENDING && <Alert tone="info">You submitted this version, so you cannot approve or reject it. Ask the DPO or Deputy DPO.</Alert>}
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                             <div className="rounded-lg border border-line p-3"><p className="text-xs text-muted">Columns</p><p className="text-lg font-semibold text-ink">{v.mappingCount}</p></div>
                             <div className="rounded-lg border border-line p-3"><p className="text-xs text-muted">Tables</p><p className="text-lg font-semibold text-ink">{v.tableCount}</p></div>
@@ -122,10 +122,10 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
                         <div className="flex flex-wrap justify-end gap-2.5">
                             <button type="button" onClick={load} disabled={!!busy} className={ghostBtn}><Icon name="refresh" className="h-4 w-4" />Refresh</button>
                             {v.status === PENDING && canManage && !mode && <button type="button" onClick={() => act(() => withdrawVersion(v.id), "withdraw")} disabled={!!busy} className={ghostBtn}>{busy === "withdraw" ? "Withdrawing..." : "Withdraw"}</button>}
-                            {v.status === PENDING && canApprove && mode !== "approve" && <button type="button" onClick={() => setMode(mode === "reject" ? "" : "reject")} disabled={!!busy} className={ghostBtn}>{mode === "reject" ? "Cancel" : "Reject"}</button>}
-                            {v.status === PENDING && canApprove && mode === "reject" && <button type="button" onClick={() => act(() => rejectVersion(v.id, note), "reject")} disabled={!!busy} className={primaryBtn}>{busy === "reject" ? "Rejecting..." : "Confirm reject"}</button>}
-                            {v.status === PENDING && mayApprove && !mode && <button type="button" onClick={() => setMode("approve")} className={primaryBtn}>Approve</button>}
-                            {v.status === PENDING && mayApprove && mode === "approve" && <button type="button" onClick={() => act(() => approveVersion(v.id, note), "approve")} disabled={!!busy} className={primaryBtn}>{busy === "approve" ? "Approving..." : "Confirm approve"}</button>}
+                            {v.status === PENDING && canApprove && mode !== "approve" && <button type="button" onClick={() => setMode(mode === "reject" ? "" : "reject")} disabled={!!busy || decisionOff} className={ghostBtn}>{mode === "reject" ? "Cancel" : "Reject"}</button>}
+                            {v.status === PENDING && canApprove && mode === "reject" && <button type="button" onClick={() => act(() => rejectVersion(v.id, note), "reject")} disabled={!!busy || decisionOff} className={primaryBtn}>{busy === "reject" ? "Rejecting..." : "Confirm reject"}</button>}
+                            {v.status === PENDING && canApprove && !mode && <button type="button" onClick={() => setMode("approve")} disabled={!!busy || decisionOff} className={primaryBtn}>Approve</button>}
+                            {v.status === PENDING && canApprove && mode === "approve" && <button type="button" onClick={() => act(() => approveVersion(v.id, note), "approve")} disabled={!!busy || decisionOff} className={primaryBtn}>{busy === "approve" ? "Approving..." : "Confirm approve"}</button>}
                         </div>
                     </>
                 )}

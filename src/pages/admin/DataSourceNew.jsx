@@ -5,6 +5,7 @@ import { getOrgHierarchy } from "../../api/orgUnit.js";
 import Alert from "../../components/shared/Alert.jsx";
 import AddDataSource from "../../components/connectors/AddDataSource.jsx";
 import MappingReview from "../../components/connectors/MappingReview.jsx";
+import { Pill } from "../../components/admin/connector/bits.jsx";
 import { flatten } from "../../utils/orgUnit.js";
 
 // /dashboard/connectors/new           -> add a data source, then its mapping review below
@@ -60,11 +61,18 @@ export default function DataSourceNew() {
         if (problem) { setMsg({ tone: "error", text: problem }); return; }
         setBusy(kind); setMsg(null);
         const id = await persist(v);
-        if (id && kind === "test") {
+        if (id && Number(v.dbType) !== 0) {
+            // Every save of an external source is tested right away.
+            setBusy("test");
             const t = await testDataSource(id);
-            setMsg(t.ok && t.data?.healthy ? { tone: "success", text: `Connection works. ${t.data.message || ""}`.trim() } : { tone: "warning", text: `Saved, but the connection test failed: ${t.error || t.data?.message || "no answer from the server."}` });
+            if (t.ok && t.data.healthy) {
+                const { executionHealthy, discoveryCanWrite, message, warning } = t.data;
+                setMsg({ tone: executionHealthy === false || discoveryCanWrite === true ? "warning" : "success", text: `Saved. ${message} ${warning}`.trim(), badges: { executionHealthy, discoveryCanWrite } });
+            } else {
+                setMsg({ tone: "warning", text: `Saved, but the connection test failed: ${t.error || t.data?.message || "no answer from the server."}` });
+            }
         } else if (id) {
-            setMsg({ tone: "success", text: 'Data source saved. Use "Test connection" to check it, then open Table inventory to scan its tables.' });
+            setMsg({ tone: "success", text: "Data source saved." });
         }
         setBusy("");
     };
@@ -79,6 +87,12 @@ export default function DataSourceNew() {
             </div>
             {!existing && msg && (
                 <Alert tone={msg.tone}>{msg.text}
+                    {msg.badges && (
+                        <span className="ml-2 inline-flex flex-wrap gap-1.5">
+                            <Pill tone={msg.badges.executionHealthy === true ? "ok" : msg.badges.executionHealthy === false ? "bad" : "muted"}>{msg.badges.executionHealthy === true ? "Write OK" : msg.badges.executionHealthy === false ? "Write failed" : "Write not set"}</Pill>
+                            {msg.badges.discoveryCanWrite === true && <Pill tone="warn">Read login can write</Pill>}
+                        </span>
+                    )}
                     {savedId && msg.tone !== "error" && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${savedId}`)} className="ml-3 font-semibold underline">Open Table inventory</button>}
                 </Alert>
             )}

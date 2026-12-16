@@ -19,11 +19,11 @@ export function Switch({ checked, onChange, label, onDark = false, disabled = fa
     );
 }
 
-export default function PermissionPicker({ modules, selected, onToggle, onToggleModule, readOnly = false, lockedIds = null }) {
+export default function PermissionPicker({ modules, selected, onToggle, onToggleModule, readOnly = false, lockedIds = null, showOwnHint = false }) {
     const isLocked = (id) => !!lockedIds && lockedIds.has(id);
     return (
         <div className="space-y-4">
-            {lockedIds && lockedIds.size > 0 && !readOnly && (
+            {showOwnHint && !readOnly && (
                 <p className="rounded-xl bg-soft px-4 py-2.5 text-xs text-ink-3 ring-1 ring-line">Greyed-out permissions are ones you do not have yourself, so you cannot give them to a role.</p>
             )}
             {modules.map((m, ki) => {

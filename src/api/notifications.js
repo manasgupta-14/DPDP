@@ -18,6 +18,11 @@ export async function getNotifications({ unreadOnly = true, take = 100 } = {}) {
     return res.ok ? { ...res, data: asArray(res.data).map(normNotification) } : res;
 }
 
+export async function getUnreadCount() {
+    const res = await apiFetch("/api/Notifications/unread-count");
+    return res.ok ? { ...res, data: Number(g(res.data, "count") ?? 0) } : res;
+}
+
 export const markNotificationRead = (id) => apiFetch(`/api/Notifications/${encodeURIComponent(id)}/read`, { method: "POST" });
 
 export const markAllNotificationsRead = () => apiFetch("/api/Notifications/read-all", { method: "POST" });

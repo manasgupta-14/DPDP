@@ -9,7 +9,7 @@ import { getPrivacyRequestList } from "./privacyRequest.js";
 import { formatDate, isFinished, sameText } from "../utils/breach.js";
 import { toTime } from "../utils/audit.js";
 import { getPendingVersions } from "./mappingVersions.js";
-import { getNotifications } from "./notifications.js";
+import { getNotifications, getUnreadCount } from "./notifications.js";
 import { canNow } from "../auth/access.js";
 
 const DONE_REQUEST = /^(fulfilled|rejected|withdrawn|expired)$/i;
@@ -17,6 +17,12 @@ const DONE_ERASURE = /complete|done|erased|executed|cancel|fail/i;
 const OPEN_GRIEVANCE = (s) => sameText(s, "open") || sameText(s, "in progress");
 const time = (d) => toTime(d);
 const day = (d) => (d ? formatDate(d) : "");
+
+// The cheap count call decides whether the list is needed. If it fails, ask for the list anyway.
+async function getUnreadNotifications() {
+    const count = await getUnreadCount();
+    return count.ok && count.data === 0 ? { ok: true, data: [] } : getNotifications();
+}
 
 export async function getAdminAlerts() {
     const skip = { ok: false, denied: true, error: "" };
@@ -92,9 +98,12 @@ export async function getAdminAlerts() {
 
     const [pending, notes] = await Promise.all([
         canNow(["Mapping.Approve"]) ? getPendingVersions() : skip,
-        getNotifications(),
+        getUnreadNotifications(),
     ]);
-    const alerts = notes.ok ? notes.data.filter((n) => n.id) : [];
+    // Mapping-approval alerts belong only to people who can approve. An old unread alert must not show again
+    // after the permission was taken away.
+    const canApproveMapping = canNow(["Mapping.Approve"]);
+    const alerts = notes.ok ? notes.data.filter((n) => n.id && (canApproveMapping || n.entityType !== "MappingVersion")) : [];
     const used = new Set();
     if (pending.ok) {
         pending.data.filter((v) => v.id && v.canApprove).forEach((v) => {

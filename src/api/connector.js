@@ -1,6 +1,6 @@
 import { apiFetch as rawFetch, BASE_URL } from "./client.js";
 import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
-import { requiredPermission } from "./permissionMap.js";
+import { APPROVER_ONLY_MESSAGE, APPROVER_PERMS, requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
 // Connector permissions (R1). A 403 from any connector endpoint is turned into an "Access denied" error that
@@ -13,7 +13,7 @@ async function apiFetch(path, opts = {}) {
     const res = await rawFetch(path, opts);
     if (res.ok || res.status !== 403) return res;
     const perm = requiredPermission(opts.method || "GET", path);
-    return { ...res, denied: true, error: deniedMessage(perm) };
+    return { ...res, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
 }
 
 // Backend enums are sent as NUMBERS (no JsonStringEnumConverter in Program.cs), and the
@@ -191,7 +191,7 @@ export async function deleteDataSource(id) {
 }
 
 export async function testDataSource(id) {
-    const res = await apiFetch(`/api/DataSources/${seg(id)}/test-connection`, { method: "POST" });
+    const res = await apiFetch(`/api/DataSources/${seg(id)}/test-connection`, { method: "POST", timeoutMs: 45000 });
     if (!res.ok) return res;
     const d = res.data || {};
     return {
@@ -455,6 +455,8 @@ function normJob(j) {
         dryRun: str(j, "dryRunSummaryJson", "DryRunSummaryJson"),
         approvedBy: g(j, "approvedByUserId") ? str(j, "approvedByUserId") : "",
         approvedAt: g(j, "approvedAtUtc"),
+        // Who created the job: that person must not approve it. Empty when the server does not send it.
+        requestedBy: g(j, "requestedByUserId") ? str(j, "requestedByUserId") : "",
         correlationId: str(j, "correlationId", "CorrelationId"),
         idempotencyKey: str(j, "idempotencyKey", "IdempotencyKey"),
         createdAt: g(j, "createdAtUtc"),
@@ -538,7 +540,10 @@ export async function downloadJobFile(jobId, kind) {
             window.location.assign("/login?expired=1");
             return { ok: false, error: "Your session has expired. Please sign in again." };
         }
-        if (res.status === 403) return { ok: false, denied: true, error: deniedMessage(requiredPermission("GET", path)) };
+        if (res.status === 403) {
+            const perm = requiredPermission("GET", path);
+            return { ok: false, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
+        }
         let message = res.status === 404 ? "This job was not found." : "The file could not be downloaded.";
         try {
             const data = await res.json();

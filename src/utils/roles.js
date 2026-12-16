@@ -1,4 +1,6 @@
 import { asArray } from "./breach.js";
+import { toSystemName } from "../auth/permissionNames.js";
+import { APPROVER_PERMS } from "../api/permissionMap.js";
 
 const pick = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
@@ -13,6 +15,7 @@ export function normalizeModules(data) {
                 .map((a) => ({
                     id: Number(pick(a, "permissionId", "PermissionId")),
                     name: String(pick(a, "actionName", "ActionName") ?? ""),
+                    systemName: String(pick(a, "systemName", "SystemName") ?? toSystemName(pick(m, "moduleName", "ModuleName"), pick(a, "actionName", "ActionName")) ?? ""),
                 }))
                 .filter((a) => Number.isFinite(a.id)),
         }))
@@ -20,6 +23,12 @@ export function normalizeModules(data) {
 }
 
 export const allPermissionIds = (modules) => modules.flatMap((m) => m.actions.map((a) => a.id));
+
+// Approval permissions may be given to the DPO and DeputyDPO roles only.
+export const isApproverRoleName = (name) => /^(dpo|deputydpo)$/i.test(String(name ?? "").replace(/[\s_-]/g, ""));
+export const isDeputyDpoName = (name) => /^deputydpo$/i.test(String(name ?? "").replace(/[\s_-]/g, ""));
+export const approvalPermissionIds = (modules) =>
+    modules.flatMap((m) => m.actions.filter((a) => APPROVER_PERMS.includes(a.systemName)).map((a) => a.id));
 
 export function validateRole({ roleName, description }, selectedCount) {
     const e = {};
