@@ -114,10 +114,39 @@ export async function getErasureQueue() {
     };
 }
 
+// Step 10: people already anonymised in Kavach who are still linked to an external database get a RetentionSweep job.
+// RetentionSweepRunResult: checked, jobsCreated, autoApproved, blocked, skipped. null when the server did not send it.
+function normSweep(o) {
+    if (!o || typeof o !== "object") return null;
+    return {
+        checked: Number(pick(o, "checked", "Checked") ?? 0),
+        jobsCreated: Number(pick(o, "jobsCreated", "JobsCreated") ?? 0),
+        autoApproved: Number(pick(o, "autoApproved", "AutoApproved") ?? 0),
+        blocked: Number(pick(o, "blocked", "Blocked") ?? 0),
+        skipped: Number(pick(o, "skipped", "Skipped") ?? 0),
+    };
+}
+
 export async function runRetentionJob() {
-    const res = await apiFetch("/api/RetentionPolicy/run", { method: "POST" });
+    const res = await apiFetch("/api/RetentionPolicy/run", { method: "POST", timeoutMs: 60000 });
     if (!res.ok) return permission(res);
-    return { ...res, data: { processed: Number(pick(res.data, "processedRecords", "ProcessedRecords") ?? 0), failed: Number(pick(res.data, "failedRecords", "FailedRecords", "failedCount", "FailedCount") ?? 0), executedAt: pick(res.data, "executedAtUtc", "ExecutedAtUtc") } };
+    return { ...res, data: { processed: Number(pick(res.data, "processedRecords", "ProcessedRecords") ?? 0), failed: Number(pick(res.data, "failedRecords", "FailedRecords", "failedCount", "FailedCount") ?? 0), executedAt: pick(res.data, "executedAtUtc", "ExecutedAtUtc"), externalSweep: normSweep(pick(res.data, "externalSweep", "ExternalSweep")) } };
+}
+
+export async function queueExternalSweep() {
+    const res = await apiFetch("/api/RetentionPolicy/external-sweep", { method: "POST", timeoutMs: 60000 });
+    if (!res.ok) return permission(res);
+    return { ...res, data: normSweep(res.data) ?? { checked: 0, jobsCreated: 0, autoApproved: 0, blocked: 0, skipped: 0 } };
+}
+
+export function sweepSummary(sw) {
+    if (!sw) return "";
+    if (!sw.checked) return "No anonymised person is waiting for an external-database sweep.";
+    const parts = [`${sw.jobsCreated} sweep job${sw.jobsCreated === 1 ? "" : "s"} created`];
+    if (sw.autoApproved) parts.push(`${sw.autoApproved} auto-approved`);
+    if (sw.blocked) parts.push(`${sw.blocked} blocked`);
+    if (sw.skipped) parts.push(`${sw.skipped} skipped (not linked to any external source)`);
+    return `${sw.checked} person${sw.checked === 1 ? "" : "s"} checked: ${parts.join(", ")}.`;
 }
 
 export async function getErasedRecords() {

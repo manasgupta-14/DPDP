@@ -49,6 +49,7 @@ const SYSTEM_NAMES = new Map([
     ["Multi-DB Connector::View Data Sources", "DataSource.View"],
     ["Multi-DB Connector::Manage Data Sources", "DataSource.Manage"],
     ["Multi-DB Connector::Manage Schema Mappings", "Mapping.Manage"],
+    ["Multi-DB Connector::Approve Mapping Versions", "Mapping.Approve"],
     ["Multi-DB Connector::Manage Identity Links", "IdentityMap.Manage"],
     ["Multi-DB Connector::View Compliance Jobs", "ComplianceJob.View"],
     ["Multi-DB Connector::Run Compliance Jobs", "ComplianceJob.Run"],

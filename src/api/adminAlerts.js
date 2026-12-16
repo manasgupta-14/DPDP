@@ -8,6 +8,8 @@ import { getAllGrievances } from "./grievance.js";
 import { getPrivacyRequestList } from "./privacyRequest.js";
 import { formatDate, isFinished, sameText } from "../utils/breach.js";
 import { toTime } from "../utils/audit.js";
+import { getDataSources } from "./connector.js";
+import { getVersionStatus } from "./mappingVersions.js";
 import { canNow } from "../auth/access.js";
 
 const DONE_REQUEST = /^(fulfilled|rejected|withdrawn|expired)$/i;
@@ -86,6 +88,19 @@ export async function getAdminAlerts() {
         batches.data.filter((b) => b.id && /staged/i.test(b.status)).forEach((b) =>
             items.push({ kind: "import", key: `i-${b.id}`, title: b.fileName || "Bulk import", meta: ["Bulk import", "Ready to import", day(b.createdAt)].filter(Boolean).join(" · "), to: "/dashboard/imports", at: time(b.createdAt) }),
         );
+    }
+
+    if (canNow(["Mapping.Approve"]) && canNow(["DataSource.View"])) {
+        const list = await getDataSources();
+        if (list.ok) {
+            const statuses = await Promise.all(list.data.map(async (src) => ({ src, res: await getVersionStatus(src.id) })));
+            statuses.forEach(({ src, res }) => {
+                if (res.ok && res.data.approvalRequired && res.data.pending) {
+                    const v = res.data.pending;
+                    items.push({ kind: "mapping", key: `m-${v.id}`, title: `${src.name} mapping version ${v.versionNumber}`, meta: ["Mapping approval", "Waiting for approval", day(v.submittedAt)].filter(Boolean).join(" · "), to: "/dashboard/mapping-approvals", at: time(v.submittedAt) });
+                }
+            });
+        }
     }
 
     items.sort((a, b) => b.at - a.at);

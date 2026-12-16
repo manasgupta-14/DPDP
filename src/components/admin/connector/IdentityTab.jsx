@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { getIdentityMapsByPrincipal, linkIdentity, resolveIdentity, unlinkIdentity } from "../../../api/connector.js";
+import { confirmIdentityLink, DISCOVERY_OUTCOMES, discoverIdentity, getIdentityMapsByPrincipal, labelOf, linkIdentity, resolveIdentity, toneOf, unlinkIdentity } from "../../../api/connector.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
-import { Empty, ErrorState, errText, lbl, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
+import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
 import { shortId } from "./helpers.js";
 
 function LinkForm({ principal, sources, onClose, onSaved }) {
@@ -51,6 +51,94 @@ function LinkForm({ principal, sources, onClose, onSaved }) {
         </Modal>
     );
 }
+
+// Step 8: Kavach searches the approved e-mail / phone columns of each external source for this person and offers the keys
+// it finds. Nothing is linked until a person confirms one candidate. The real key never reaches the browser.
+function DiscoverPanel({ principal, sources, manage, onLinked }) {
+    const [sourceId, setSourceId] = useState("");
+    const [state, setState] = useState({ loading: false, data: null, error: "" });
+    const [busyToken, setBusyToken] = useState("");
+    const [note, setNote] = useState("");
+
+    const run = async () => {
+        setState({ loading: true, data: null, error: "" });
+        setNote("");
+        const res = await discoverIdentity(principal.id, sourceId);
+        setState(res.ok ? { loading: false, data: res.data, error: "" } : { loading: false, data: null, error: res.error });
+    };
+
+    const confirm = async (c) => {
+        setBusyToken(c.token);
+        setNote("");
+        const res = await confirmIdentityLink(c.token);
+        setBusyToken("");
+        if (!res.ok) return setState((s) => ({ ...s, error: res.error }));
+        setNote(`Linked ${c.maskedKey} to ${res.data.dataSourceName || "the data source"}. Create a new dry run for any job that was blocked by this missing link.`);
+        setState((s) => ({ ...s, error: "" }));
+        onLinked();
+        const again = await discoverIdentity(principal.id, sourceId);
+        if (again.ok) setState({ loading: false, data: again.data, error: "" });
+    };
+
+    const d = state.data;
+    return (
+        <div className={`${panel} overflow-hidden`}>
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-3.5">
+                <div>
+                    <p className="text-sm font-semibold text-ink">Find in external databases</p>
+                    <p className="mt-0.5 max-w-xl text-xs text-muted">Searches the approved e-mail and phone columns of each source for this person. Nothing is linked until you confirm a match. A match stays valid for 30 minutes.</p>
+                </div>
+                {manage && (
+                    <div className="flex flex-wrap items-end gap-2">
+                        <label className={`${lbl} w-56`}>Data source<SourceSelect value={sourceId} onChange={setSourceId} sources={sources} allowAll allLabel="All external sources" disabled={state.loading} /></label>
+                        <button type="button" onClick={run} disabled={state.loading} className={`${primaryBtn} mb-0.5`}><Icon name="search" className={`h-4 w-4 ${state.loading ? "animate-pulse" : ""}`} />{state.loading ? "Searching..." : "Find matches"}</button>
+                    </div>
+                )}
+            </div>
+            <ErrorState error={state.error} onRetry={manage ? run : undefined} />
+            {note && <div className="px-5 pt-4"><Alert tone="success">{note}</Alert></div>}
+            {state.loading ? <Shimmer rows={2} /> : !d ? (
+                <Empty title="No search run yet">{manage ? "Press \"Find matches\" to look for this person in the connected databases." : "You need the IdentityMap.Manage permission to search for matches."}</Empty>
+            ) : d.sources.length === 0 ? (
+                <Empty title="No external sources searched">There is no active external data source to search.</Empty>
+            ) : (
+                <div className="divide-y divide-line">
+                    {d.sources.map((s) => (
+                        <div key={s.dataSourceId} className="space-y-2 px-5 py-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold text-ink">{s.sourceName || nameFallback(sources, s.dataSourceId)}</span>
+                                <Pill tone={toneOf(DISCOVERY_OUTCOMES, s.outcome)}>{labelOf(DISCOVERY_OUTCOMES, s.outcome)}</Pill>
+                                {s.existingMaskedKey && <span className="font-mono text-xs text-muted">linked key {s.existingMaskedKey}</span>}
+                            </div>
+                            {s.candidates.length > 0 && (
+                                <div className="overflow-x-auto rounded-lg border border-line">
+                                    <table className="w-full min-w-[520px]">
+                                        <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Key found</th><th className={th}>Matched on</th><th className={`${th} pr-4`} /></tr></thead>
+                                        <tbody className="divide-y divide-line">
+                                            {s.candidates.map((c) => (
+                                                <tr key={c.token || c.maskedKey} className="align-top">
+                                                    <td className={`${td} pl-4 font-mono text-[13px]`}>{c.maskedKey}</td>
+                                                    <td className={td}>{c.matchedIn.length ? c.matchedIn.join(", ") : "-"}{c.linkedToAnother && <p className="mt-1 text-xs font-semibold text-bad-ink">Already linked to another data principal</p>}</td>
+                                                    <td className={`${td} pr-4 text-right`}>
+                                                        {manage && !c.linkedToAnother && s.outcome !== 0 && <button type="button" onClick={() => confirm(c)} disabled={!!busyToken} className={`${ghostBtn} !px-3 !py-1.5`}>{busyToken === c.token ? "Linking..." : "Confirm & link"}</button>}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                            {s.outcome === 2 && <p className="text-xs text-warn-ink">More than one record matched. Check which one is really this person before you confirm, or use "Link identity" with the right key.</p>}
+                            {s.notes.length > 0 && <ul className="list-disc space-y-0.5 pl-5 text-xs text-ink-3">{s.notes.map((n, k) => <li key={k}>{n}</li>)}</ul>}
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+const nameFallback = (sources, id) => sources.find((x) => x.id === id)?.name || shortId(id);
 
 function Resolver({ sources }) {
     const [sourceId, setSourceId] = useState("");
@@ -151,6 +239,7 @@ export default function IdentityTab({ sources }) {
                     </div>
                 </>
             )}
+            {principal && <DiscoverPanel key={principal.id} principal={principal} sources={sources.rows} manage={manage} onLinked={() => load(principal.id)} />}
             <Resolver sources={sources.rows} />
             {modal?.kind === "link" && <LinkForm principal={principal} sources={sources.rows} onClose={() => setModal(null)} onSaved={(m) => { setModal(null); setFlash(m); load(principal.id); }} />}
             {modal?.kind === "unlink" && (

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { acceptHighConfidence, acceptSuggestion, downloadSuggestionsCsv, FIELD_LABEL, generateSuggestions, getSuggestions, importSuggestionsCsv, rejectSuggestion, reopenSuggestion, setLookupKey, STATUS, TIER } from "../../api/tableInventory.js";
 import { canNow } from "../../auth/access.js";
 import Alert from "../shared/Alert.jsx";
+import SubmitModal from "../admin/connector/SubmitModal.jsx";
 import { field, ghostBtn, panel } from "../shared/ui.js";
 
 const TIER_UI = { [TIER.High]: ["High", "bg-ok-soft text-ok-ink"], [TIER.Medium]: ["Medium", "bg-warn-soft text-warn-ink"], [TIER.Low]: ["Low", "bg-subtle text-muted"] };
@@ -25,6 +27,7 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
     const [open, setOpen] = useState(null);
     const [keys, setKeys] = useState({});
     const fileRef = useRef(null);
+    const [submitOpen, setSubmitOpen] = useState(false);
 
     const load = useCallback(async () => {
         const res = await getSuggestions(dataSourceId);
@@ -88,7 +91,7 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
                 <Stat label="Need review" value={s?.open ?? 0} />
             </div>
 
-            {msg && <div className="mt-4"><Alert tone={msg.tone}>{msg.text}</Alert></div>}
+            {msg && <div className="mt-4"><Alert tone={msg.tone} action={msg.tone === "success" && msg.text.includes("Mapping approval") ? <Link to="/dashboard/connectors?tab=versions" className="shrink-0 font-semibold underline">Open Mapping approval</Link> : null}>{msg.text}</Alert></div>}
 
             {needKey.length > 0 && (
                 <div className="mt-4 rounded-xl border border-line bg-soft p-4">
@@ -147,8 +150,9 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
                 <button type="button" className={ghostBtn} disabled={!!busy || !data.items.length} onClick={doExport}>Export to Excel</button>
                 <button type="button" className={ghostBtn} disabled={off || !data.items.length} onClick={() => fileRef.current?.click()}>Import CSV</button>
                 <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={doImport} />
-                <button type="button" className={ghostBtn} disabled title="Not available yet: the backend has no DPO approval step for mappings.">Send to DPO for approval ↗</button>
+                <button type="button" className={ghostBtn} disabled={off} onClick={() => setSubmitOpen(true)}>Send to DPO for approval ↗</button>
             </div>
+        {submitOpen && <SubmitModal dataSourceId={dataSourceId} onClose={() => setSubmitOpen(false)} onSubmitted={(v) => { setSubmitOpen(false); setMsg({ tone: "success", text: `Version ${v.versionNumber} sent to the DPO for approval. The DPO can review it under Data connectors → Mapping approval.` }); }} />}
         </section>
     );
 }

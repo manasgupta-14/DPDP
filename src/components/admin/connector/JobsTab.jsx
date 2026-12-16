@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { approveJob, cancelJob, dryRunJob, getComplianceJob, getComplianceJobs, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
+import { approveJob, cancelJob, downloadJobFile, dryRunJob, getComplianceJob, getComplianceJobs, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPE_DSAR, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
@@ -14,33 +14,87 @@ const CANCELLABLE = new Set([0, 1, 2, 3, 7]); // backend cancels anything except
 const RETRYABLE = new Set([4, 6]); // PartiallyCompleted / Failed never restart by themselves (manual retry only)
 const ACTIVE = new Set([2, 3]); // Queued / Running: keep refreshing
 
+// The dry-run JSON is written with the default System.Text.Json settings: top-level names are camelCase, but the nested
+// records (identity candidates, schema issues) keep their C# PascalCase names, so read both spellings.
+const pk = (o, ...keys) => {
+    for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
+    return null;
+};
+
+// Step 6 / Step 8 results of the dry run: why a source is blocked and what to do about it.
+function DryRunChecks({ list }) {
+    const items = list.map((s) => {
+        const lines = [];
+        const identity = s.identityCheck;
+        const outcome = String(pk(identity, "outcome", "Outcome") ?? "");
+        const candidates = (pk(identity, "candidates", "Candidates") ?? []).filter((c) => !pk(c, "linkedToAnotherPrincipal", "LinkedToAnotherPrincipal"));
+        if (outcome === "UniqueMatch" || outcome === "AmbiguousMatch") {
+            const keys = candidates.map((c) => pk(c, "maskedKey", "MaskedKey")).filter(Boolean).join(", ");
+            lines.push({ tone: "warn", text: `${outcome === "UniqueMatch" ? "A matching record was found" : "Several possible records were found"} in this source${keys ? ` (key ${keys})` : ""}, but the person is not linked yet. Open the Identity tab, find the match, confirm it, then create a new dry run.` });
+        } else if (outcome === "Unavailable") {
+            lines.push({ tone: "warn", text: "The source could not be read to look for this person's identity. Check the connection and run the dry run again." });
+        }
+        const schema = s.schemaCheck;
+        const issues = pk(schema, "issues", "Issues") ?? [];
+        const total = Number(pk(schema, "totalIssues", "TotalIssues") ?? issues.length);
+        if (total > 0) {
+            lines.push({
+                tone: "bad",
+                text: `Schema check: ${total} problem${total === 1 ? "" : "s"} would break or miss data in this erasure (see Sync → Erasure readiness).`,
+                sub: issues.slice(0, 5).map((i) => `${pk(i, "schemaName", "SchemaName") ?? ""}.${pk(i, "tableName", "TableName") ?? ""}${pk(i, "columnName", "ColumnName") ? `.${pk(i, "columnName", "ColumnName")}` : ""}${pk(i, "detail", "Detail") ? `: ${pk(i, "detail", "Detail")}` : ""}`),
+            });
+        }
+        if (s.blockedReason && !s.onLegalHold && !lines.length) lines.push({ tone: "warn", text: s.blockedReason });
+        return { s, lines };
+    }).filter((x) => x.lines.length);
+    if (!items.length) return null;
+    return (
+        <div className="mt-3 space-y-2">
+            {items.map(({ s, lines }) => (
+                <Alert key={s.dataSourceId ?? s.sourceName} tone={lines.some((l) => l.tone === "bad") ? "error" : "warning"}>
+                    <b>{s.sourceName}</b>
+                    {lines.map((l, k) => (
+                        <span key={k} className="mt-1 block text-sm">{l.text}{l.sub?.length > 0 && <span className="mt-1 block font-mono text-xs">{l.sub.map((t, n) => <span key={n} className="block break-words">{t}</span>)}</span>}</span>
+                    ))}
+                </Alert>
+            ))}
+        </div>
+    );
+}
+
 function DryRunTable({ job }) {
     const d = parseDryRun(job.dryRun);
     if (!d) return null;
     if (d.raw) return <pre className="max-h-40 overflow-auto rounded-lg bg-subtle p-3 text-xs">{d.raw}</pre>;
     const list = Array.isArray(d.sources) ? d.sources : [];
+    const dsar = job.type === JOB_TYPE_DSAR;
     return (
-        <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[520px]">
-                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Columns to erase</th><th className={th}>Exempt</th><th className={th}>Legal hold</th><th className={`${th} pr-4`}>Est. rows</th></tr></thead>
-                <tbody className="divide-y divide-line">
-                    {list.map((s) => (
-                        <tr key={s.dataSourceId ?? s.sourceName}>
-                            <td className={`${td} pl-4 font-medium text-ink`}>{s.sourceName}</td>
-                            <td className={td}>{s.eligibleColumns}</td>
-                            <td className={td}>{s.exemptColumns}</td>
-                            <td className={td}>{s.onLegalHold ? <Pill tone="bad">Blocked</Pill> : <Pill tone="ok">None</Pill>}</td>
-                            <td className={`${td} pr-4`}>{s.estimatedRows}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
+        <>
+            <div className="overflow-x-auto rounded-lg border border-line">
+                <table className="w-full min-w-[620px]">
+                    <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Mapping version</th><th className={th}>{dsar ? "Columns to export" : "Columns to erase"}</th><th className={th}>Exempt</th><th className={th}>Legal hold</th><th className={`${th} pr-4`}>Est. rows</th></tr></thead>
+                    <tbody className="divide-y divide-line">
+                        {list.map((s) => (
+                            <tr key={s.dataSourceId ?? s.sourceName}>
+                                <td className={`${td} pl-4 font-medium text-ink`}>{s.sourceName}</td>
+                                <td className={td}>{s.mappingVersion ? `v${s.mappingVersion}` : "-"}</td>
+                                <td className={td}>{s.eligibleColumns}</td>
+                                <td className={td}>{dsar ? "Included" : s.exemptColumns}</td>
+                                <td className={td}>{dsar ? "-" : s.onLegalHold ? <Pill tone="bad">Blocked</Pill> : <Pill tone="ok">None</Pill>}</td>
+                                <td className={`${td} pr-4`}>{s.estimatedRows}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <DryRunChecks list={list} />
+        </>
     );
 }
 
 // R3: Completed + not verified is NOT the same as "erased and checked". Say so clearly.
-function VerifiedCell({ s }) {
+function VerifiedCell({ s, dsar }) {
+    if (dsar) return s.status === 2 ? <span className="text-xs text-ink-3">Not applicable: nothing is changed</span> : "-";
     if (s.status === 2) {
         if (s.verifiedZero) return <Pill tone="ok" title="Re-checked after execution: no matching rows remain">Verified zero</Pill>;
         return (
@@ -72,12 +126,13 @@ function StepError({ s, jobStatus }) {
 }
 
 function Steps({ job, sources }) {
+    const dsar = job.type === JOB_TYPE_DSAR;
     const nameOf = (s) => s.dataSourceName || sources.find((x) => x.id === s.dataSourceId)?.name || shortId(s.dataSourceId);
     if (!job.steps.length) return <p className="text-sm text-muted">No steps.</p>;
     return (
         <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[780px]">
-                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Status</th><th className={th}>Estimated</th><th className={th}>Matched</th><th className={th}>Affected</th><th className={th}>Verification</th><th className={`${th} pr-4`}>Retries</th></tr></thead>
+                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Status</th><th className={th}>Estimated</th><th className={th}>{dsar ? "Rows exported" : "Matched"}</th><th className={th}>{dsar ? "Changed" : "Affected"}</th><th className={th}>{dsar ? "Re-check" : "Verification"}</th><th className={`${th} pr-4`}>Retries</th></tr></thead>
                 <tbody className="divide-y divide-line">
                     {job.steps.map((s) => (
                         <tr key={s.id} className="align-top">
@@ -86,7 +141,7 @@ function Steps({ job, sources }) {
                             <td className={td}>{s.estimated}</td>
                             <td className={td}>{s.matched}</td>
                             <td className={td}>{s.affected}</td>
-                            <td className={td}><VerifiedCell s={s} /></td>
+                            <td className={td}><VerifiedCell s={s} dsar={dsar} /></td>
                             <td className={`${td} pr-4`}>{s.retries}</td>
                         </tr>
                     ))}
@@ -135,7 +190,7 @@ function NewJobForm({ sources, onClose, onCreated }) {
                     <select value={type} onChange={(e) => setType(Number(e.target.value))} disabled={busy} className={field}>
                         {JOB_TYPES.map((t) => <option key={t.value} value={t.value} disabled={!t.enabled}>{t.enabled ? t.label : `${t.label} (not available yet)`}</option>)}
                     </select>
-                    <span className="mt-1 block text-xs text-muted">Only Erasure and Retention sweep can run today. Correction and DSAR export are rejected by the server until they are enabled.</span>
+                    <span className="mt-1 block text-xs text-muted">Erasure, Retention sweep and DSAR export can run. A DSAR export only reads the data (it changes nothing in the sources) and needs a data principal. Correction is rejected by the server until it is enabled.</span>
                     <span className={errText}>{errors.type}</span>
                 </label>
                 <div className={lbl}>Data principal {!needsPrincipal && <span className="font-normal text-muted">(optional for a retention sweep)</span>}
@@ -190,6 +245,13 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
     const [error, setError] = useState("");
     const [confirm, setConfirm] = useState(false);
     const [confirmRetry, setConfirmRetry] = useState(false);
+    const [file, setFile] = useState({ busy: "", done: null, error: "" });
+
+    const download = async (kind) => {
+        setFile({ busy: kind, done: null, error: "" });
+        const res = await downloadJobFile(jobId, kind);
+        setFile(res.ok ? { busy: "", done: res, error: "" } : { busy: "", done: null, error: res.error });
+    };
 
     const load = useCallback(async (silent) => {
         if (!silent) setState((s) => ({ ...s, loading: true }));
@@ -224,7 +286,9 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
 
     const j = state.job;
     const partialMasks = usePartialMaskCount(j);
-    const verifyGap = !!j && j.status !== 0 && j.steps.some((s) => s.status === 2 && !s.verifiedZero);
+    const isDsar = j?.type === JOB_TYPE_DSAR;
+    const finished = !!j && (j.status === 4 || j.status === 5); // PartiallyCompleted / Completed: the server issues files for both
+    const verifyGap = !!j && !isDsar && j.status !== 0 && j.steps.some((s) => s.status === 2 && !s.verifiedZero);
     const permanentSteps = j ? j.steps.filter((s) => s.status === 4 && parseStepError(s.error).permanent).length : 0;
     return (
         <Modal title="Compliance job" onClose={() => !busy && onClose()}>
@@ -254,9 +318,15 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         <div><p className="mb-2 text-sm font-semibold text-ink">Steps</p><Steps job={j} sources={sources} /></div>
                         <Alert>{error || state.error}</Alert>
                         {confirmRetry && <Alert tone="warning">Retry resets the retry counter and runs only the failed steps again. Completed and blocked steps stay as they are. Make sure the cause shown on the step is fixed first.</Alert>}
-                        {confirm && <Alert tone="warning">Approving queues this job. Matching rows will be masked, nullified or deleted in the connected databases. This cannot be undone.</Alert>}
+                        {confirm && !isDsar && <Alert tone="warning">Approving queues this job. Matching rows will be masked, nullified or deleted in the connected databases. This cannot be undone.</Alert>}
+                        {confirm && isDsar && <Alert tone="info">Approving queues this export. The sources are only read, nothing is changed. The ZIP holds personal data, so only approvers can download it and it is kept for a limited time.</Alert>}
+                        {isDsar && finished && <Alert tone="info">The export is ready. The ZIP holds README.txt, data.json and one CSV per table, and the download is written to the audit log. It expires after a few days: run a new DSAR export if it is gone.</Alert>}
+                        {file.done && <Alert tone="success">Saved <b>{file.done.fileName}</b>.{file.done.hash && <span className="mt-1 block break-all font-mono text-xs">SHA-256 {file.done.hash}</span>}</Alert>}
+                        <Alert>{file.error}</Alert>
                         <div className="flex flex-wrap justify-end gap-2.5">
                             <button type="button" onClick={() => load(false)} disabled={!!busy} className={ghostBtn}><Icon name="refresh" className="h-4 w-4" />Refresh</button>
+                            {isDsar && finished && canApprove && <button type="button" onClick={() => download("dsar")} disabled={!!file.busy} className={ghostBtn}><Icon name="download" className="h-4 w-4" />{file.busy === "dsar" ? "Preparing ZIP..." : "Download export (ZIP)"}</button>}
+                            {!isDsar && finished && canNow(["ComplianceJob.View"]) && <button type="button" onClick={() => download("certificate")} disabled={!!file.busy} className={ghostBtn}><Icon name="download" className="h-4 w-4" />{file.busy === "certificate" ? "Preparing PDF..." : "Erasure certificate (PDF)"}</button>}
                             {canRun && CANCELLABLE.has(j.status) && <button type="button" onClick={() => act("cancel")} disabled={!!busy} className={ghostBtn}>{busy === "cancel" ? "Cancelling..." : "Cancel job"}</button>}
                             {canRun && RETRYABLE.has(j.status) && !confirmRetry && <button type="button" onClick={() => setConfirmRetry(true)} className={primaryBtn}><Icon name="refresh" className="h-4 w-4" />Retry job</button>}
                             {canRun && RETRYABLE.has(j.status) && confirmRetry && <button type="button" onClick={() => act("retry")} disabled={!!busy} className={dangerBtn}>{busy === "retry" ? "Queuing..." : "Yes, retry failed steps"}</button>}
@@ -308,7 +378,7 @@ export default function JobsTab({ sources, query }) {
     return (
         <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="max-w-3xl text-sm text-ink-3">Every erasure or retention sweep starts with a dry run. Review what would change per data source, then approve to queue it. A background worker picks queued jobs up automatically. You only see and run your own organisation's jobs.</p>
+                <p className="max-w-3xl text-sm text-ink-3">Every erasure, retention sweep or DSAR export starts with a dry run. Review what would change per data source, then approve to queue it. A background worker picks queued jobs up automatically. You only see and run your own organisation's jobs.</p>
                 <div className="flex flex-wrap items-center gap-2">
                     <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status" className={`${field} !mt-0 w-48`}>
                         <option value="">All statuses</option>
