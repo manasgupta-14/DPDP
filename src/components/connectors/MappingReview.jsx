@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { acceptHighConfidence, acceptSuggestion, downloadSuggestionsCsv, FIELD_LABEL, generateSuggestions, getSuggestions, importSuggestionsCsv, rejectSuggestion, reopenSuggestion, setLookupKey, STATUS, TIER } from "../../api/tableInventory.js";
+import { getVersionStatus } from "../../api/mappingVersions.js";
 import { canNow } from "../../auth/access.js";
 import Alert from "../shared/Alert.jsx";
 import SubmitModal from "../admin/connector/SubmitModal.jsx";
@@ -28,6 +29,7 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
     const [keys, setKeys] = useState({});
     const fileRef = useRef(null);
     const [submitOpen, setSubmitOpen] = useState(false);
+    const [pending, setPending] = useState(null); // version already waiting for the DPO, if any
 
     const load = useCallback(async () => {
         const res = await getSuggestions(dataSourceId);
@@ -44,6 +46,12 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
             else setMsg({ tone: "error", text: res.error || "Could not load the suggestions." });
             setLoading(false);
         });
+        return () => { on = false; };
+    }, [dataSourceId]);
+
+    useEffect(() => {
+        let on = true;
+        getVersionStatus(dataSourceId).then((res) => { if (on && res.ok) setPending(res.data.pending); });
         return () => { on = false; };
     }, [dataSourceId]);
 
@@ -144,15 +152,16 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
             </div>
 
             {s && <p className="mt-4 text-sm text-muted">Showing {data.items.length} suggestions. High {s.high}, Medium {s.medium}, Low {s.low}. Rejected {s.rejected}.</p>}
+            {pending && <div className="mt-4"><Alert tone="warning" action={<Link to="/dashboard/connectors?tab=versions" className="shrink-0 font-semibold underline">Open Mapping approval</Link>}>Version {pending.versionNumber} is already waiting for DPO approval. You can send a new one after it is approved, rejected or withdrawn.</Alert></div>}
             <div className="mt-4 flex flex-wrap gap-2.5">
                 <button type="button" className={ghostBtn} disabled={off} onClick={generate}>{busy === "gen" ? "Reading columns..." : "Generate suggestions"}</button>
                 <button type="button" className={ghostBtn} disabled={off || !data.items.length} onClick={acceptHigh}>Accept all high confidence</button>
                 <button type="button" className={ghostBtn} disabled={!!busy || !data.items.length} onClick={doExport}>Export to Excel</button>
                 <button type="button" className={ghostBtn} disabled={off || !data.items.length} onClick={() => fileRef.current?.click()}>Import CSV</button>
                 <input ref={fileRef} type="file" accept=".csv" className="hidden" onChange={doImport} />
-                <button type="button" className={ghostBtn} disabled={off} onClick={() => setSubmitOpen(true)}>Send to DPO for approval ↗</button>
+                <button type="button" className={ghostBtn} disabled={off || !!pending} title={pending ? `Version ${pending.versionNumber} is already waiting for approval` : undefined} onClick={() => setSubmitOpen(true)}>Send to DPO for approval ↗</button>
             </div>
-        {submitOpen && <SubmitModal dataSourceId={dataSourceId} onClose={() => setSubmitOpen(false)} onSubmitted={(v) => { setSubmitOpen(false); setMsg({ tone: "success", text: `Version ${v.versionNumber} sent for approval. Approvers are notified and can review it under Mapping approvals.` }); }} />}
+        {submitOpen && <SubmitModal dataSourceId={dataSourceId} onClose={() => setSubmitOpen(false)} onSubmitted={(v) => { setSubmitOpen(false); setPending(v); setMsg({ tone: "success", text: `Version ${v.versionNumber} sent for approval. Approvers are notified and can review it under Mapping approvals.` }); }} />}
         </section>
     );
 }
