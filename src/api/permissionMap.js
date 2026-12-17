@@ -183,7 +183,7 @@ export function requiredPermission(method, path) {
 
 // Approval APIs are for the DPO / Deputy DPO only, so their 403 gets one plain message.
 export const APPROVER_PERMS = ["Mapping.Approve", "ComplianceJob.Approve"];
-export const APPROVER_ONLY_MESSAGE = "Ye kaam sirf DPO ya Deputy DPO kar sakta hai.";
+export const APPROVER_ONLY_MESSAGE = "Only the DPO or Deputy DPO is authorized to perform this task.";
 
 export function permissionMessage(method, path) {
     const perm = requiredPermission(method, path);

@@ -20,7 +20,14 @@ export function sessionPermissions() {
     return getSession()?.permissions ?? [];
 }
 
-export const canNow = (permissions) => hasAnyPermission(sessionPermissions(), permissions);
+// The server allows approval permissions only to the DPO / DeputyDPO roles (403 for everyone else), even if the token lists them.
+const APPROVAL_ONLY = ["mapping.approve", "compliancejob.approve"];
+function usablePermissions() {
+    const approver = [].concat(getSession()?.role ?? []).some((r) => /^(dpo|deputydpo)$/i.test(String(r).trim()));
+    return approver ? sessionPermissions() : sessionPermissions().filter((p) => !APPROVAL_ONLY.includes(String(p).toLowerCase()));
+}
+
+export const canNow = (permissions) => hasAnyPermission(usablePermissions(), permissions);
 
 // Org-wide roles see every branch. Everyone else is limited to their own org unit ("deny by default").
 const ORG_WIDE_ROLES = ["superadmin", "systemadmin", "admin", "dpo"];
@@ -44,7 +51,7 @@ export const canAssignRoleName = (name) => isSuperNow() || !isAdminLevelRoleName
 
 export function useAccess() {
     return useMemo(() => {
-        const list = sessionPermissions();
+        const list = usablePermissions();
         const can = (permissions) => hasAnyPermission(list, permissions);
         return { permissions: list, can };
     }, []);
