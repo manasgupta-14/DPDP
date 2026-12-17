@@ -16,6 +16,7 @@ function SettingsForm({ dataSourceId, settings, onClose, onSaved }) {
 
     const submit = async (e) => {
         e.preventDefault();
+        if (enabled && interval.trim() !== "" && (Number(interval) < 1 || Number(interval) > 168)) return setError("Hours between runs must be from 1 to 168 (one week), or blank for the server default.");
         setBusy(true);
         setError("");
         const res = await updateSyncSettings(dataSourceId, { syncEnabled: enabled, syncIntervalHours: interval.trim() === "" ? null : Number(interval) });
@@ -34,8 +35,8 @@ function SettingsForm({ dataSourceId, settings, onClose, onSaved }) {
                 <Alert>{error}</Alert>
                 <label className="flex items-center gap-2 text-sm text-ink-2"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} disabled={busy} />Run scheduled sync for this source</label>
                 <label className={lbl}>Hours between runs
-                    <input value={interval} onChange={(e) => setInterval(e.target.value.replace(/[^0-9]/g, ""))} disabled={busy || !enabled} placeholder="Server default" className={field} />
-                    <span className="mt-1 block text-xs text-muted">Leave blank to use the server default.</span>
+                    <input value={interval} onChange={(e) => setInterval(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))} disabled={busy || !enabled} inputMode="numeric" placeholder="Server default" className={field} />
+                    <span className="mt-1 block text-xs text-muted">From 1 to 168 hours. Leave blank to use the server default.</span>
                 </label>
                 <div className="flex justify-end gap-2.5">
                     <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
@@ -287,8 +288,8 @@ export default function SyncTab({ sources }) {
                         </div>
                     )}
                     <ReadinessPanel key={`ready-${sourceId}-${refreshKey}`} dataSourceId={sourceId} />
-                    <DriftPanel key={`drift-${refreshKey}`} dataSourceId={sourceId} canAck={canAck} onChanged={() => loadStatus(sourceId)} />
-                    <RunsPanel key={`runs-${refreshKey}`} dataSourceId={sourceId} />
+                    <DriftPanel key={`drift-${sourceId}-${refreshKey}`} dataSourceId={sourceId} canAck={canAck} onChanged={() => loadStatus(sourceId)} />
+                    <RunsPanel key={`runs-${sourceId}-${refreshKey}`} dataSourceId={sourceId} />
                 </>
             )}
             {modal?.kind === "settings" && <SettingsForm dataSourceId={sourceId} settings={status.data?.settings} onClose={() => setModal(null)} onSaved={() => { setModal(null); setFlash("Sync settings saved."); loadStatus(sourceId); }} />}

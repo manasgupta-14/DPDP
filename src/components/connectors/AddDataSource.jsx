@@ -10,9 +10,9 @@ function Label({ children }) {
 }
 
 // units = [{ id, name, depth }]. onTest / onSave get the form values and return nothing; the page shows the result.
-export default function AddDataSource({ units = [], orgName = "", busy = "", onTest, onSave }) {
+export default function AddDataSource({ units = [], orgName = "", busy = "", locked = false, onTest, onSave }) {
     const [v, setV] = useState({
-        orgUnitId: "", mode: "DirectTls", dbType: 2, host: "", port: String(defaultPortOf(2)), databaseName: "",
+        name: "", orgUnitId: "", mode: "DirectTls", dbType: 2, host: "", port: String(defaultPortOf(2)), databaseName: "",
         discUser: "", discPass: "", trust: false,
         writeOpen: false, execUser: "", execPass: "",
     });
@@ -38,6 +38,9 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", onT
             </div>
 
             <div className="mt-4 grid gap-x-3.5 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="block sm:col-span-2 lg:col-span-3"><Label>Source name (optional)</Label>
+                    <input className={field} value={v.name} onChange={set("name")} disabled={off} placeholder="e.g. Hostel database. Blank = database name" maxLength={120} autoComplete="off" />
+                </label>
                 <label className="block"><Label>Org unit</Label>
                     <select className={field} value={v.orgUnitId} onChange={set("orgUnitId")} disabled={off}>
                         <option value="">Whole organisation</option>
@@ -50,7 +53,8 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", onT
                     </select>
                 </label>
                 <label className="block"><Label>Database engine</Label>
-                    <select className={field} value={v.dbType} onChange={setEngine} disabled={off}>{DB_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
+                    <select className={field} value={v.dbType} onChange={setEngine} disabled={off || locked}>{DB_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
+                    {locked && <span className="mt-1 block text-xs text-muted">Cannot be changed after the source is saved.</span>}
                 </label>
 
                 {!internal && (

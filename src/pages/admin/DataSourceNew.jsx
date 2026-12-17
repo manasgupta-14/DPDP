@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { createDataSource, getDataSources, testDataSource, updateDataSource } from "../../api/connector.js";
+import { createDataSource, explainConnectError, getDataSources, testDataSource, updateDataSource } from "../../api/connector.js";
 import { getOrgHierarchy } from "../../api/orgUnit.js";
 import Alert from "../../components/shared/Alert.jsx";
 import AddDataSource from "../../components/connectors/AddDataSource.jsx";
@@ -30,6 +30,7 @@ export default function DataSourceNew() {
     const check = (v) => {
         if (Number(v.dbType) === 0) return ""; // Internal: nothing to connect to
         if (!v.host.trim()) return "Host is required.";
+        if (/[\s'"`;]/.test(v.host.trim())) return "Host cannot contain spaces, quotes or semicolons.";
         const port = Number(v.port);
         if (!Number.isInteger(port) || port < 1 || port > 65535) return "Port must be a number from 1 to 65535.";
         if (!v.databaseName.trim()) return "Database is required.";
@@ -48,9 +49,10 @@ export default function DataSourceNew() {
     const persist = async (v) => {
         const unit = units.find((u) => u.id === v.orgUnitId);
         const base = Number(v.dbType) === 0 ? "Internal (Kavach)" : v.databaseName.trim();
-        const form = { ...v, name: `${base}${unit ? ` (${unit.name})` : ""}` };
+        const typed = (v.name || "").trim();
+        const form = { ...v, name: typed || `${base}${unit ? ` (${unit.name})` : ""}` };
         const res = savedId ? await updateDataSource(savedId, form) : await createDataSource(form);
-        if (!res.ok) { setMsg({ tone: "error", text: res.error || "Could not save the data source." }); return ""; }
+        if (!res.ok) { setMsg({ tone: "error", text: explainConnectError(res.error) || "Could not save the data source." }); return ""; }
         const id = savedId || res.data?.id;
         setSavedId(id);
         return id;
@@ -69,7 +71,7 @@ export default function DataSourceNew() {
                 const { executionHealthy, discoveryCanWrite, message, warning } = t.data;
                 setMsg({ tone: executionHealthy === false || discoveryCanWrite === true ? "warning" : "success", text: `Saved. ${message} ${warning}`.trim(), badges: { executionHealthy, discoveryCanWrite } });
             } else {
-                setMsg({ tone: "warning", text: `Saved, but the connection test failed: ${t.error || t.data?.message || "no answer from the server."}` });
+                setMsg({ tone: "warning", text: `Saved, but the connection test failed: ${explainConnectError(t.error || t.data?.message) || "no answer from the server."}` });
             }
         } else if (id) {
             setMsg({ tone: "success", text: "Data source saved." });
@@ -96,7 +98,7 @@ export default function DataSourceNew() {
                     {savedId && msg.tone !== "error" && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${savedId}`)} className="ml-3 font-semibold underline">Open Table inventory</button>}
                 </Alert>
             )}
-            {!existing && <AddDataSource units={units} busy={busy} onTest={(v) => run("test", v)} onSave={(v) => run("save", v)} />}
+            {!existing && <AddDataSource units={units} busy={busy} locked={!!savedId} onTest={(v) => run("test", v)} onSave={(v) => run("save", v)} />}
             {sourceId && <MappingReview key={sourceId} dataSourceId={sourceId} sourceName={names[sourceId] || ""} onOpenInventory={() => navigate(`/dashboard/connectors/inventory?source=${sourceId}`)} />}
 
             {sourceId && (

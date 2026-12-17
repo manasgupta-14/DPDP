@@ -110,8 +110,9 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
                         <p className="break-all font-mono text-[11px] text-muted">Snapshot {v.snapshotHash}</p>
                         {state.error && <Alert>{state.error}</Alert>}
                         {mode === "reject" && (
-                            <label className={lbl}>Reason for rejecting
+                            <label className={lbl}>Reason for rejecting (required)
                                 <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={500} className={field} autoFocus />
+                                {!note.trim() && <span className="mt-1 block text-xs text-muted">The submitter sees this reason, so say what must change.</span>}
                             </label>
                         )}
                         {mode === "approve" && (
@@ -123,7 +124,7 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
                             <button type="button" onClick={load} disabled={!!busy} className={ghostBtn}><Icon name="refresh" className="h-4 w-4" />Refresh</button>
                             {v.status === PENDING && canManage && !mode && <button type="button" onClick={() => act(() => withdrawVersion(v.id), "withdraw")} disabled={!!busy} className={ghostBtn}>{busy === "withdraw" ? "Withdrawing..." : "Withdraw"}</button>}
                             {v.status === PENDING && canApprove && mode !== "approve" && <button type="button" onClick={() => setMode(mode === "reject" ? "" : "reject")} disabled={!!busy || decisionOff} className={ghostBtn}>{mode === "reject" ? "Cancel" : "Reject"}</button>}
-                            {v.status === PENDING && canApprove && mode === "reject" && <button type="button" onClick={() => act(() => rejectVersion(v.id, note), "reject")} disabled={!!busy || decisionOff} className={primaryBtn}>{busy === "reject" ? "Rejecting..." : "Confirm reject"}</button>}
+                            {v.status === PENDING && canApprove && mode === "reject" && <button type="button" onClick={() => act(() => rejectVersion(v.id, note), "reject")} disabled={!!busy || decisionOff || !note.trim()} title={note.trim() ? undefined : "Write the reason for rejecting first"} className={primaryBtn}>{busy === "reject" ? "Rejecting..." : "Confirm reject"}</button>}
                             {v.status === PENDING && canApprove && !mode && <button type="button" onClick={() => setMode("approve")} disabled={!!busy || decisionOff} className={primaryBtn}>Approve</button>}
                             {v.status === PENDING && canApprove && mode === "approve" && <button type="button" onClick={() => act(() => approveVersion(v.id, note), "approve")} disabled={!!busy || decisionOff} className={primaryBtn}>{busy === "approve" ? "Approving..." : "Confirm approve"}</button>}
                         </div>

@@ -95,6 +95,13 @@ export const labelOf = (table, v) => table.find((t) => t.value === toNum(table, 
 export const toneOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.tone ?? "muted";
 
 export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unconfigured: "warn", unsupported: "bad", unknown: "muted" };
+// The server refuses private / VPN addresses unless Connectors:AllowPrivateNetworkTargets is on. Say what that means.
+export const explainConnectError = (text) => {
+    const t = String(text ?? "");
+    if (!/not permitted|could not be resolved/i.test(t)) return t;
+    if (/not permitted/i.test(t)) return `${t} Kavach server private ya VPN address (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) tak tabhi pahunchta hai jab server setting Connectors:AllowPrivateNetworkTargets = true ho. Ye setting backend config mein hoti hai, yahan se nahi badal sakte.`;
+    return `${t} Host ka naam Kavach server se resolve nahi hua. Spelling check kijiye, ya IP address use kijiye.`;
+};
 export const healthLabel = (s) => (s === "PendingCheck" ? "Pending check" : s || "Unknown");
 
 const seg = (id) => encodeURIComponent(id);
@@ -130,6 +137,7 @@ function normSource(s) {
         executionUser: str(s, "executionUsername", "ExecutionUsername"),
         trustCert: g(s, "trustServerCertificate") === true,
         serverVersion: str(s, "serverVersion", "ServerVersion"),
+        lastScanAt: g(s, "lastInventoryScanAtUtc"),
         // true = the read-only login can change data (warn), null = not tested yet
         discoveryCanWrite: typeof g(s, "discoveryLoginCanWrite") === "boolean" ? g(s, "discoveryLoginCanWrite") : null,
     };

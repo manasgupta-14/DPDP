@@ -174,6 +174,7 @@ export default function IdentityTab({ sources }) {
     const [state, setState] = useState({ loading: false, rows: [], error: "" });
     const [modal, setModal] = useState(null);
     const [flash, setFlash] = useState("");
+    const [unlinking, setUnlinking] = useState(false);
 
     const load = useCallback(async (id) => {
         setState((s) => ({ ...s, loading: true }));
@@ -194,7 +195,9 @@ export default function IdentityTab({ sources }) {
     const nameOf = (id) => sources.rows.find((s) => s.id === id)?.name;
     const unlink = async () => {
         const item = modal.item;
+        setUnlinking(true);
         const res = await unlinkIdentity(item.id);
+        setUnlinking(false);
         if (!res.ok) return setModal({ ...modal, error: res.error });
         setModal(null);
         setFlash("Link removed.");
@@ -250,8 +253,8 @@ export default function IdentityTab({ sources }) {
                         <p className="text-sm text-ink-3">Erasure jobs will no longer be able to find this person's rows in that database.</p>
                         <Alert>{modal.error}</Alert>
                         <div className="flex justify-end gap-2.5">
-                            <button type="button" onClick={() => setModal(null)} className={ghostBtn}>Cancel</button>
-                            <button type="button" onClick={unlink} className={dangerBtn}>Unlink</button>
+                            <button type="button" onClick={() => setModal(null)} disabled={unlinking} className={ghostBtn}>Cancel</button>
+                            <button type="button" onClick={unlink} disabled={unlinking} className={dangerBtn}>{unlinking ? "Unlinking..." : "Unlink"}</button>
                         </div>
                     </div>
                 </Modal>
