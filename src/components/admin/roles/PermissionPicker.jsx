@@ -19,11 +19,13 @@ export function Switch({ checked, onChange, label, onDark = false, disabled = fa
     );
 }
 
-export default function PermissionPicker({ modules, selected, onToggle, onToggleModule, readOnly = false, lockedIds = null }) {
+export const APPROVAL_TIP = "Approval permission sirf DPO ya DeputyDPO role ko di ja sakti hai.";
+
+export default function PermissionPicker({ modules, selected, onToggle, onToggleModule, readOnly = false, lockedIds = null, showOwnHint = false, approvalIds = null }) {
     const isLocked = (id) => !!lockedIds && lockedIds.has(id);
     return (
         <div className="space-y-4">
-            {lockedIds && lockedIds.size > 0 && !readOnly && (
+            {showOwnHint && !readOnly && (
                 <p className="rounded-xl bg-soft px-4 py-2.5 text-xs text-ink-3 ring-1 ring-line">Greyed-out permissions are ones you do not have yourself, so you cannot give them to a role.</p>
             )}
             {modules.map((m, ki) => {
@@ -43,7 +45,7 @@ export default function PermissionPicker({ modules, selected, onToggle, onToggle
                         </div>
                         <ul className="divide-y divide-line">
                             {m.actions.map((a) => (
-                                <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                                <li key={a.id} title={approvalIds?.has(a.id) ? APPROVAL_TIP : undefined} className="flex items-center justify-between gap-3 px-4 py-3">
                                     <span className="text-sm text-ink-2">{a.name}</span>
                                     <Switch disabled={readOnly || isLocked(a.id)} checked={selected.has(a.id)} onChange={() => onToggle(a.id)} label={a.name} />
                                 </li>

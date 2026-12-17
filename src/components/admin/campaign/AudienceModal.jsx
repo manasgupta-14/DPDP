@@ -3,6 +3,7 @@ import { applyAudienceGroup, createAudienceGroup, getAudienceGroups, getAudience
 import Alert from "../../shared/Alert.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
+import { only, textError } from "../../../utils/validate.js";
 
 const TABS = [
     { key: "internal", label: "Internal Users (Staff)", isInternal: true },
@@ -99,6 +100,7 @@ export default function AudienceModal({ campaign, onClose, onLinked }) {
         setError("");
         if (selected.size === 0) return setError("Select at least one person.");
         if (saveAs && !groupName.trim()) return setError("Enter a name for the new group, or untick \"Save as group\".");
+        if (saveAs && textError(groupName, "group name", { min: 2 })) return setError(textError(groupName, "group name", { min: 2 }));
         setBusy(true);
         const res = await linkAudience({ campaignId: campaign.id, selectedIds: [...selected], isInternalUserMapping: current.isInternal });
         setBusy(false);
@@ -244,7 +246,7 @@ export default function AudienceModal({ campaign, onClose, onLinked }) {
                                 {saveAs && (
                                     <input
                                         value={groupName}
-                                        onChange={(e) => setGroupName(e.target.value)}
+                                        onChange={only("title", (e) => setGroupName(e.target.value))}
                                         maxLength={150}
                                         disabled={busy}
                                         placeholder="Group name"

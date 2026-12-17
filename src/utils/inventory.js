@@ -1,3 +1,4 @@
+import { addErrors, textError } from "./validate.js";
 const pick = (obj, keys) => {
     for (const k of keys) {
         const v = obj?.[k] ?? obj?.[k.charAt(0).toUpperCase() + k.slice(1)];
@@ -95,6 +96,7 @@ export function validateInventory(f) {
         const n = Number(f.retentionPeriodDays);
         if (!Number.isInteger(n) || n < 1 || n > 36500) e.retentionPeriodDays = "Use a whole number between 1 and 36500.";
     }
+    addErrors(e, { name: textError(f.name, "data point name", { min: 2 }), dataCategory: textError(f.dataCategory, "category", { min: 2 }), purpose: textError(f.purpose, "purpose", { min: 5 }) });
     return e;
 }
 

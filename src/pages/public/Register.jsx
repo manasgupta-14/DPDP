@@ -1,11 +1,11 @@
+import { phoneSubmitError } from "../../utils/phone.js";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components/public/Authui.jsx";
 import { inputClass } from "../../components/public/authStyles.js";
 import { registerUser, verifyRegistrationOtp } from "../../auth/authStore.js";
+import { only, isEmail, emailError, nameError, textError, addErrors } from "../../utils/validate.js";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^\+?[0-9\s-]{10,15}$/;
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 30;
 
@@ -68,12 +68,12 @@ export default function Register() {
         else if (form.name.trim().length > 100) next.name = "Name can be at most 100 characters.";
         if (!form.organisation.trim()) next.organisation = "Enter your organisation name.";
         else if (form.organisation.trim().length > 150) next.organisation = "Organisation name can be at most 150 characters.";
-        if (!PHONE_RE.test(form.phone.trim())) next.phone = "Enter a valid phone number (10-15 digits).";
         if (!form.email.trim()) next.email = "Enter your email address.";
-        else if (!EMAIL_RE.test(form.email.trim())) next.email = "Enter a valid email address.";
+        else if (!isEmail(form.email.trim())) next.email = "Enter a valid email address.";
         if (form.password.length < 8) next.password = "Use at least 8 characters.";
         if (form.confirm !== form.password) next.confirm = "Passwords do not match.";
         if (!form.agree) next.agree = "Please confirm to create your account.";
+        addErrors(next, { name: nameError(form.name), organisation: textError(form.organisation, "organisation name", { min: 2 }), phone: phoneSubmitError(form.phone), email: emailError(form.email) });
         setErrors(next);
         return Object.keys(next).length === 0;
     };
@@ -204,7 +204,7 @@ export default function Register() {
                             id="name"
                             type="text"
                             value={form.name}
-                            onChange={set("name")}
+                            onChange={only("name", set("name"))}
                             placeholder="Your full name"
                             autoComplete="name"
                             aria-invalid={!!errors.name}
@@ -218,7 +218,7 @@ export default function Register() {
                             id="email"
                             type="email"
                             value={form.email}
-                            onChange={set("email")}
+                            onChange={only("email", set("email"))}
                             placeholder="name@company.com"
                             autoComplete="email"
                             aria-invalid={!!errors.email}
@@ -232,7 +232,7 @@ export default function Register() {
                             id="organisation"
                             type="text"
                             value={form.organisation}
-                            onChange={set("organisation")}
+                            onChange={only("org", set("organisation"))}
                             placeholder="Company or institution"
                             autoComplete="organization"
                             aria-invalid={!!errors.organisation}
@@ -246,8 +246,8 @@ export default function Register() {
                             id="phone"
                             type="tel"
                             value={form.phone}
-                            onChange={set("phone")}
-                            placeholder="+91 98765 43210"
+                            onChange={only("mobile", set("phone"))}
+                            placeholder="9876543210" inputMode="numeric"
                             autoComplete="tel"
                             aria-invalid={!!errors.phone}
                             aria-describedby={errors.phone ? "phone-error" : undefined}

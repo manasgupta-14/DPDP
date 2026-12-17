@@ -7,7 +7,8 @@ import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, SourceSelect, td, th } from "./bits.jsx";
-import { shortId } from "./helpers.js";
+import { shortId, usePrincipalNames } from "./helpers.js";
+import { only, textError, addErrors } from "../../../utils/validate.js";
 
 function PlaceForm({ sources, onClose, onSaved }) {
     const [principal, setPrincipal] = useState(null);
@@ -25,6 +26,7 @@ function PlaceForm({ sources, onClose, onSaved }) {
         else if (reason.trim().length > 500) found.reason = "Max 500 characters.";
         if (caseRef.length > 120) found.caseRef = "Max 120 characters.";
         setErrors(found);
+        addErrors(found, { reason: textError(reason, "reason", { min: 5 }) });
         if (Object.keys(found).length) return;
         setBusy(true);
         setError("");
@@ -38,7 +40,7 @@ function PlaceForm({ sources, onClose, onSaved }) {
             <form onSubmit={submit} noValidate className={`${panel} max-h-[88vh] space-y-3 overflow-y-auto p-5 sm:p-6`}>
                 <div className="pr-8">
                     <h2 className="text-lg font-semibold">Place legal hold</h2>
-                    <p className="mt-1 text-sm text-ink-3">While a hold is active, erasure and retention jobs skip this person.</p>
+                    <p className="mt-1 text-sm text-ink-3">While a hold is active, erasure and retention jobs skip this person. A DSAR export is not stopped by a hold.</p>
                 </div>
                 <div className={lbl}>Data principal<PrincipalPicker value={principal} onChange={(p) => { setPrincipal(p); setErrors((er) => ({ ...er, principal: undefined })); }} disabled={busy} /><span className={errText}>{errors.principal}</span></div>
                 <label className={lbl}>Applies to
@@ -49,7 +51,7 @@ function PlaceForm({ sources, onClose, onSaved }) {
                     <span className={errText}>{errors.reason}</span>
                 </label>
                 <label className={lbl}>Case reference (optional)
-                    <input value={caseRef} onChange={(e) => setCaseRef(e.target.value)} disabled={busy} maxLength={120} placeholder="e.g. CASE/2026/0142" className={field} />
+                    <input value={caseRef} onChange={only("reference", (e) => setCaseRef(e.target.value))} disabled={busy} maxLength={120} placeholder="e.g. CASE/2026/0142" className={field} />
                     <span className={errText}>{errors.caseRef}</span>
                 </label>
                 <Alert>{error}</Alert>
@@ -84,10 +86,12 @@ export default function LegalHoldsTab({ sources, query }) {
         return () => { active = false; };
     }, [activeOnly]);
 
+    const principalIds = useMemo(() => state.rows.map((h) => h.dataPrincipalId), [state.rows]);
+    const principal = usePrincipalNames(principalIds);
     const rows = useMemo(() => {
         const q = (query || "").trim().toLowerCase();
-        return state.rows.filter((h) => !q || [h.reason, h.caseRef, h.dataPrincipalId].some((v) => v.toLowerCase().includes(q)));
-    }, [state.rows, query]);
+        return state.rows.filter((h) => !q || [h.reason, h.caseRef, h.dataPrincipalId, principal(h.dataPrincipalId).label, principal(h.dataPrincipalId).ref].some((v) => String(v ?? "").toLowerCase().includes(q)));
+    }, [state.rows, query, principal]);
     const sourceName = (id) => sources.rows.find((s) => s.id === id)?.name || shortId(id);
 
     const release = async () => {
@@ -122,7 +126,7 @@ export default function LegalHoldsTab({ sources, query }) {
                             <tbody className="divide-y divide-line">
                                 {rows.map((h) => (
                                     <tr key={h.id} className="align-top hover:bg-soft">
-                                        <td className={`${td} pl-5 font-mono text-[13px]`} title={h.dataPrincipalId}>{shortId(h.dataPrincipalId)}</td>
+                                        <td className={`${td} pl-5`} title={h.dataPrincipalId}>{principal(h.dataPrincipalId).known ? <><p className="font-medium text-ink">{principal(h.dataPrincipalId).label}</p>{principal(h.dataPrincipalId).ref && <p className="font-mono text-xs text-muted">{principal(h.dataPrincipalId).ref}</p>}</> : <span className="font-mono text-[13px]">{shortId(h.dataPrincipalId)}</span>}</td>
                                         <td className={td}>{h.dataSourceId ? sourceName(h.dataSourceId) : <Pill tone="info">Whole organisation</Pill>}</td>
                                         <td className={td}><p className="max-w-xs text-ink">{h.reason}</p>{h.caseRef && <p className="mt-0.5 font-mono text-xs text-muted">{h.caseRef}</p>}</td>
                                         <td className={td}>{formatDate(h.placedAt)}</td>

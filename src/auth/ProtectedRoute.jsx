@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { homePath, isAdmin, isAuthenticated, isDpo } from "./authStore.js";
+import { homePath, isAuthenticated, isDataPrincipal } from "./authStore.js";
 import { getSessionData, wasSessionExpired } from "./tokenStorage.js";
 
 const MAX_TIMEOUT_MS = 2147483647;
@@ -26,8 +26,11 @@ export default function ProtectedRoute({ children, role = "any" }) {
     if (!isAuthenticated()) {
         return <Navigate to={wasSessionExpired() ? "/login?expired=1" : "/login"} replace state={{ from }} />;
     }
-    if (role === "admin" && !isAdmin()) return <Navigate to={homePath()} replace />;
-    if (role === "dpo" && !(isDpo() && !isAdmin())) return <Navigate to={homePath()} replace />;
-    if (role === "user" && (isAdmin() || isDpo())) return <Navigate to={homePath()} replace />;
+    // "admin" = the staff workspace (/dashboard): open to every non-customer; pages inside are gated by permission.
+    if (role === "admin" && isDataPrincipal()) return <Navigate to={homePath()} replace />;
+    // The old separate DPO area is retired: a DPO now works in /dashboard with the permissions of the DPO role.
+    if (role === "dpo") return <Navigate to={homePath()} replace />;
+    // "user" = the customer area: data principals only.
+    if (role === "user" && !isDataPrincipal()) return <Navigate to={homePath()} replace />;
     return children;
 }

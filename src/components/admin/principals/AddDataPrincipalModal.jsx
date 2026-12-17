@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { addDataPrincipal } from "../../../api/dataPrincipals.js";
+import { getOrgHierarchy } from "../../../api/orgUnit.js";
+import { flatten } from "../../../utils/orgUnit.js";
 import { GUARDIAN_CLASSES, PRINCIPAL_CLASSES, PRINCIPAL_LOCALES, allowedClassValues, classDobHint, classForDob, validatePrincipal } from "../../../utils/dataPrincipals.js";
 import Modal from "../../shared/Modal.jsx";
 import { cleanPhoneInput, phoneSubmitError } from "../../../utils/phone.js";
 import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
+import { only } from "../../../utils/validate.js";
 
 const label = "block text-sm font-medium text-ink-2";
 const EMPTY = { mobile: "", email: "", consumerNo: "", fullName: "", displayName: "", dateOfBirth: "", cls: "adult", preferredLocale: "en-IN", orgUnitId: "", password: "", confirm: "" };
@@ -32,6 +35,15 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
     const [errors, setErrors] = useState({});
     const [apiError, setApiError] = useState("");
     const [busy, setBusy] = useState(false);
+    // Org units the caller may place the customer in (the server also checks this: own branch and below, or any unit for org-wide roles).
+    const [units, setUnits] = useState([]);
+    useEffect(() => {
+        let active = true;
+        getOrgHierarchy().then((res) => {
+            if (active && res.ok) setUnits(flatten(res.data).filter((u) => u.active));
+        });
+        return () => { active = false; };
+    }, []);
     const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
     const setMobile = (e) => {
         const { value, error } = cleanPhoneInput(e.target.value);
@@ -66,6 +78,7 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
             cls: form.cls,
             preferredLocale: form.preferredLocale,
             password: form.password || undefined,
+            orgUnitId: form.orgUnitId || undefined,
         });
         setBusy(false);
         if (!res.ok) return setApiError(res.error);
@@ -82,16 +95,25 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
                 </div>
 
                 <p className="rounded-lg bg-soft px-3 py-2 text-xs text-ink-3 ring-1 ring-line">
-                    The customer is placed in your own branch (the org unit you belong to) and always gets the Data Principal role. If you are not assigned to a unit, the customer will have no branch.
+                    Pick the org unit (branch) for this customer. If you leave it on the default, the customer is placed in your own unit. They always get the Data Principal role.
                 </p>
+
+                <Row title="Org unit (branch)" hint="Default is your own unit. You can pick your unit or any unit below it; org-wide roles can pick any unit.">
+                    <select value={form.orgUnitId} onChange={set("orgUnitId")} disabled={busy} className={field}>
+                        <option value="">My own unit (default)</option>
+                        {units.map((u) => (
+                            <option key={u.id} value={u.id}>{`${"\u00A0\u00A0".repeat(Math.max(0, u.depth - 1))}${u.name} (${u.kind})`}</option>
+                        ))}
+                    </select>
+                </Row>
 
                 {errors.identifier && <p role="alert" className="rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad-ink">{errors.identifier}</p>}
 
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Row title="Mobile" error={errors.mobile} hint="10 digits"><input type="tel" value={form.mobile} onChange={setMobile} onBlur={checkMobile} inputMode="numeric" autoComplete="off" placeholder="9876543210" disabled={busy} aria-invalid={!!errors.mobile} className={field} /></Row>
-                    <Row title="Email" error={errors.email}><input type="email" value={form.email} onChange={set("email")} placeholder="name@example.com" disabled={busy} className={field} /></Row>
-                    <Row title="Consumer no."><input value={form.consumerNo} onChange={set("consumerNo")} maxLength={50} placeholder="CN-10021" disabled={busy} className={field} /></Row>
-                    <Row title="Full name"><input value={form.fullName} onChange={set("fullName")} maxLength={150} placeholder="Jayesh Suresh Mane" disabled={busy} className={field} /></Row>
+                    <Row title="Email" error={errors.email}><input type="email" value={form.email} onChange={only("email", set("email"))} placeholder="name@example.com" disabled={busy} className={field} /></Row>
+                    <Row title="Consumer no."><input value={form.consumerNo} onChange={only("reference", set("consumerNo"))} maxLength={50} placeholder="CN-10021" disabled={busy} className={field} /></Row>
+                    <Row title="Full name"><input value={form.fullName} onChange={only("name", set("fullName"))} maxLength={150} placeholder="Jayesh Suresh Mane" disabled={busy} className={field} /></Row>
                     <Row title="Date of birth" error={errors.dateOfBirth}><input type="date" value={form.dateOfBirth} onChange={setDob} max={new Date().toISOString().slice(0, 10)} disabled={busy} className={field} /></Row>
                     <Row title="Class" error={errors.cls} hint={GUARDIAN_CLASSES.includes(form.cls) ? `${classDobHint(form.dateOfBirth)} Guardian consent will be required (DPDP rule).` : classDobHint(form.dateOfBirth)}>
                         <select value={form.cls} onChange={set("cls")} disabled={busy} className={field}>{classOptions.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>

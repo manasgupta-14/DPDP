@@ -3,7 +3,7 @@ import { apiFetch } from "./client.js";
 const arr = (v) => (Array.isArray(v) ? v : []);
 const val = (o, k) => o?.[k] ?? o?.[k.charAt(0).toUpperCase() + k.slice(1)];
 
-export async function addDataPrincipal({ mobile, email, consumerNo, fullName, dateOfBirth, cls, preferredLocale, password }) {
+export async function addDataPrincipal({ mobile, email, consumerNo, fullName, dateOfBirth, cls, preferredLocale, password, orgUnitId }) {
     // No roleId: the backend assigns the "DataPrincipal" role itself.
     const body = { class: cls, preferredLocale };
     if (password) body.password = password;
@@ -12,6 +12,8 @@ export async function addDataPrincipal({ mobile, email, consumerNo, fullName, da
     if (consumerNo) body.consumerNo = consumerNo;
     if (fullName) body.fullName = fullName;
     if (dateOfBirth) body.dateOfBirth = dateOfBirth;
+    // Optional: the server uses the caller's own unit when this is missing and rejects units outside the caller's scope (403).
+    if (orgUnitId) body.orgUnitId = orgUnitId;
 
     const res = await apiFetch("/api/dataprincipal/add", { method: "POST", body });
     if (!res.ok) {

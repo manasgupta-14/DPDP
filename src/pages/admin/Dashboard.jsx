@@ -288,11 +288,11 @@ export default function Dashboard() {
                             {refreshing ? "Refreshing" : "Refresh"}
                         </button>
                         {can(["Audit.View"]) && (
-<Link to="/dashboard/reports" className="kd-btn">
-                            <Icon name="barChart" className="h-4 w-4" />
-                            Reports
-                        </Link>
-)}
+                            <Link to="/dashboard/reports" className="kd-btn">
+                                <Icon name="barChart" className="h-4 w-4" />
+                                Reports
+                            </Link>
+                        )}
                         <button type="button" onClick={() => m && download(m)} disabled={!m} className="kd-btn is-primary">
                             <Icon name="download" className="h-4 w-4" />
                             Export summary
@@ -321,19 +321,19 @@ export default function Dashboard() {
 
 
                     {showCompliance && healthTiles.length > 0 && (
-<Card i={12} title="Health at a glance" sub="Six quick checks">
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
-                            {healthTiles.map((h, hi) => (
-                                <Link key={h.key} to={h.to} className="kd-tile-tint group flex flex-col items-center rounded-xl border border-line px-2 py-4 text-center" style={{ "--kv-tint": HEALTH_COLORS[hi % HEALTH_COLORS.length] }}>
-                                    <Ring value={h.value ?? 0} size={92} stroke={9} color={HEALTH_COLORS[hi % HEALTH_COLORS.length]} label={`${h.label}: ${h.value ?? "no data"}`} tip={{ title: h.label, rows: [{ name: h.band.label || "Score", value: h.value, display: h.value === null ? "No data" : `${Math.round(h.value)}%`, color: HEALTH_COLORS[hi % HEALTH_COLORS.length] }] }}>
-                                        <span className="kd-big text-[19px]" style={{ color: `color-mix(in srgb, ${HEALTH_COLORS[hi % HEALTH_COLORS.length]} 80%, var(--k-ink))` }}>{h.value === null ? "—" : <CountUp value={Math.round(h.value)} suffix="%" />}</span>
-                                    </Ring>
-                                    <p className="kv-cap mt-2.5 text-[13px] font-semibold text-ink">{h.label}</p>
-                                    <p className={`text-[11px] font-medium ${TONE_TEXT[h.band.tone]}`}>{h.band.label}</p>
-                                </Link>
-                            ))}
-                        </div>
-                    </Card>
+                        <Card i={12} title="Health at a glance" sub="Six quick checks">
+                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
+                                {healthTiles.map((h, hi) => (
+                                    <Link key={h.key} to={h.to} className="kd-tile-tint group flex flex-col items-center rounded-xl border border-line px-2 py-4 text-center" style={{ "--kv-tint": HEALTH_COLORS[hi % HEALTH_COLORS.length] }}>
+                                        <Ring value={h.value ?? 0} size={92} stroke={9} color={HEALTH_COLORS[hi % HEALTH_COLORS.length]} label={`${h.label}: ${h.value ?? "no data"}`} tip={{ title: h.label, rows: [{ name: h.band.label || "Score", value: h.value, display: h.value === null ? "No data" : `${Math.round(h.value)}%`, color: HEALTH_COLORS[hi % HEALTH_COLORS.length] }] }}>
+                                            <span className="kd-big text-[19px]" style={{ color: `color-mix(in srgb, ${HEALTH_COLORS[hi % HEALTH_COLORS.length]} 80%, var(--k-ink))` }}>{h.value === null ? "—" : <CountUp value={Math.round(h.value)} suffix="%" />}</span>
+                                        </Ring>
+                                        <p className="kv-cap mt-2.5 text-[13px] font-semibold text-ink">{h.label}</p>
+                                        <p className={`text-[11px] font-medium ${TONE_TEXT[h.band.tone]}`}>{h.band.label}</p>
+                                    </Link>
+                                ))}
+                            </div>
+                        </Card>
                     )}
 
                     <Defer height={560}>
@@ -420,280 +420,280 @@ export default function Dashboard() {
                     <Defer height={700}>
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
                             {showCompliance && (
-<Card i={5} title="Compliance score" sub="Worked out live from your records">
-                                <div className="flex items-center gap-5">
-                                    <Ring value={m.score ?? 0} color={m.scoreBand.color} size={128} stroke={12} label={`Compliance score ${m.score ?? "no data"}`} tip={{ title: "Compliance score", rows: [{ name: m.scoreBand.label || "Score", value: m.score, display: m.score === null || m.score === undefined ? "No data" : `${m.score} / 100`, color: m.scoreBand.color }] }}>
-                                        <div>
-                                            <p className={`kd-big kd-num kd-num-${m.scoreBand.tone} text-[30px]`}>{m.score === null || m.score === undefined ? "—" : <CountUp value={m.score} suffix="%" />}</p>
-                                            <p className="text-[11px] text-muted">score</p>
-                                        </div>
-                                    </Ring>
-                                    <div className="min-w-0 space-y-2">
-                                        <span className={`kd-pill is-${m.scoreBand.tone === "muted" ? "muted" : m.scoreBand.tone}`}>{m.scoreBand.label}</span>
-                                        <p className="text-sm text-ink-3">
-                                            <b className="text-ok-ink">{m.sections.filter((x) => x.score !== null && x.score >= 80).length}</b> of {m.sections.length} DPDP areas in good standing.
-                                        </p>
-                                        {m.atRisk.length > 0 && (
-                                            <p className="text-xs text-bad-ink">
-                                                {m.atRisk.length} area{m.atRisk.length === 1 ? "" : "s"} at risk
+                                <Card i={5} title="Compliance score" sub="Worked out live from your records">
+                                    <div className="flex items-center gap-5">
+                                        <Ring value={m.score ?? 0} color={m.scoreBand.color} size={128} stroke={12} label={`Compliance score ${m.score ?? "no data"}`} tip={{ title: "Compliance score", rows: [{ name: m.scoreBand.label || "Score", value: m.score, display: m.score === null || m.score === undefined ? "No data" : `${m.score} / 100`, color: m.scoreBand.color }] }}>
+                                            <div>
+                                                <p className={`kd-big kd-num kd-num-${m.scoreBand.tone} text-[30px]`}>{m.score === null || m.score === undefined ? "N/A" : <CountUp value={m.score} suffix="%" />}</p>
+                                                <p className="text-[11px] text-muted">score</p>
+                                            </div>
+                                        </Ring>
+                                        <div className="min-w-0 space-y-2">
+                                            <span className={`kd-pill is-${m.scoreBand.tone === "muted" ? "muted" : m.scoreBand.tone}`}>{m.noDataLabel || m.scoreBand.label}</span>
+                                            <p className="text-sm text-ink-3">
+                                                {m.noDataLabel ? "Nothing to assess yet. Add notices, consents or requests to see your standing." : <><b className="text-ok-ink">{m.sections.filter((x) => x.score !== null && x.score >= 80).length}</b> of {m.sections.length} DPDP areas in good standing.</>}
                                             </p>
-                                        )}
+                                            {m.atRisk.length > 0 && (
+                                                <p className="text-xs text-bad-ink">
+                                                    {m.atRisk.length} area{m.atRisk.length === 1 ? "" : "s"} at risk
+                                                </p>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            </Card>
-)}
+                                </Card>
+                            )}
 
                             {showCompliance && (
-<Card i={6} title="Penalty exposure" sub="Highest fine if gaps stay open">
-                                <div className="flex items-center gap-3">
-                                    <span className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 ${m.exposure ? "border-bad/30 bg-bad-soft text-bad-ink" : "border-ok/30 bg-ok-soft text-ok-ink"}`}>
-                                        <Icon name="shield" className="h-4 w-4" />
-                                        <span className="kd-big text-[28px] text-current">
-                                            ₹<CountUp value={m.exposure} /> Cr
-                                        </span>
-                                    </span>
-                                </div>
-                                <p className={`mt-3 text-xs font-medium ${m.exposure ? "text-bad-ink" : "text-ok-ink"}`}>{m.exposure ? `${m.atRisk.length} area${m.atRisk.length === 1 ? "" : "s"} below 60% · ${m.watch.length} to watch` : "No area is below 60% right now"}</p>
-                                <ul className="mt-3 space-y-1.5">
-                                    {[...m.atRisk, ...m.watch].slice(0, 3).map((x) => (
-                                        <li key={x.key} className="flex items-center justify-between gap-2 text-xs">
-                                            <span className="truncate text-ink-2">
-                                                <span className="font-mono text-muted">{x.code}</span> {x.name}
+                                <Card i={6} title="Penalty exposure" sub="Highest fine if gaps stay open">
+                                    <div className="flex items-center gap-3">
+                                        <span className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 ${m.noDataLabel ? "border-line bg-surface text-muted" : m.exposure ? "border-bad/30 bg-bad-soft text-bad-ink" : "border-ok/30 bg-ok-soft text-ok-ink"}`}>
+                                            <Icon name="shield" className="h-4 w-4" />
+                                            <span className="kd-big text-[28px] text-current">
+                                                {m.noDataLabel ? "N/A" : <>₹<CountUp value={m.exposure} /> Cr</>}
                                             </span>
-                                            <span className={`shrink-0 font-semibold ${TONE_TEXT[x.band.tone]}`}>₹{x.max} Cr</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </Card>
-)}
-
-                            {can(["Breaches.View"]) && (
-<Card i={7} title="Active incidents" sub="Open breaches by severity" action={<Link to="/dashboard/breach" className="kd-link">Breach desk</Link>}>
-                                {m.severity ? (
-                                    <ul className="space-y-2.5">
-                                        {[
-                                            ["Critical", m.severity.critical, "text-bad-ink", "bg-bad"],
-                                            ["High", m.severity.high, "text-warn-ink", "bg-warn"],
-                                            ["Medium / Low", m.severity.medium + m.severity.low, "text-brand-ink", "bg-brand"],
-                                            ["Not triaged", m.severity.unset, "text-muted", "bg-faint"],
-                                        ].map(([l, v, ink, dot]) => (
-                                            <li key={l} className="flex items-center justify-between gap-3 border-b border-line pb-2.5 last:border-0 last:pb-0">
-                                                <span className="inline-flex items-center gap-2 text-sm text-ink-2">
-                                                    <i className={`h-2 w-2 rounded-full ${dot}`} />
-                                                    {l}
+                                        </span>
+                                    </div>
+                                    <p className={`mt-3 text-xs font-medium ${m.noDataLabel ? "text-muted" : m.exposure ? "text-bad-ink" : "text-ok-ink"}`}>{m.noDataLabel ? "No data yet, so no penalty can be worked out." : m.exposure ? `${m.atRisk.length} area${m.atRisk.length === 1 ? "" : "s"} below 60% · ${m.watch.length} to watch` : "No area is below 60% right now"}</p>
+                                    <ul className="mt-3 space-y-1.5">
+                                        {[...m.atRisk, ...m.watch].slice(0, 3).map((x) => (
+                                            <li key={x.key} className="flex items-center justify-between gap-2 text-xs">
+                                                <span className="truncate text-ink-2">
+                                                    <span className="font-mono text-muted">{x.code}</span> {x.name}
                                                 </span>
-                                                <span className={`kd-big text-[26px] ${v ? ink : "text-faint"}`}>
-                                                    <CountUp value={v} />
-                                                </span>
+                                                <span className={`shrink-0 font-semibold ${TONE_TEXT[x.band.tone]}`}>₹{x.max} Cr</span>
                                             </li>
                                         ))}
                                     </ul>
-                                ) : (
-                                    <NoAccess />
-                                )}
-                            </Card>
-)}
+                                </Card>
+                            )}
+
+                            {can(["Breaches.View"]) && (
+                                <Card i={7} title="Active incidents" sub="Open breaches by severity" action={<Link to="/dashboard/breach" className="kd-link">Breach desk</Link>}>
+                                    {m.severity ? (
+                                        <ul className="space-y-2.5">
+                                            {[
+                                                ["Critical", m.severity.critical, "text-bad-ink", "bg-bad"],
+                                                ["High", m.severity.high, "text-warn-ink", "bg-warn"],
+                                                ["Medium / Low", m.severity.medium + m.severity.low, "text-brand-ink", "bg-brand"],
+                                                ["Not triaged", m.severity.unset, "text-muted", "bg-faint"],
+                                            ].map(([l, v, ink, dot]) => (
+                                                <li key={l} className="flex items-center justify-between gap-3 border-b border-line pb-2.5 last:border-0 last:pb-0">
+                                                    <span className="inline-flex items-center gap-2 text-sm text-ink-2">
+                                                        <i className={`h-2 w-2 rounded-full ${dot}`} />
+                                                        {l}
+                                                    </span>
+                                                    <span className={`kd-big text-[26px] ${v ? ink : "text-faint"}`}>
+                                                        <CountUp value={v} />
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <NoAccess />
+                                    )}
+                                </Card>
+                            )}
                         </div>
                     </Defer>
 
                     <Defer height={360}>
                         {showCompliance && moduleTiles.length > 0 && (
-<Card i={11} title="Module health" sub="Score and highest fine for each area">
-                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                                {moduleTiles.map((mod, idx) => (
-                                    <button key={mod.key} type="button" onClick={() => setOpenMod(mod)} className="kd-tile-tint group rounded-xl border border-line p-4 text-left hover:shadow-[var(--k-shadow)]" style={{ "--kv-tint": mod.band.color || CARD_TINTS[idx % CARD_TINTS.length] }}>
-                                        <div className="flex items-center gap-2">
-                                            <span className={`grid h-6 w-6 place-items-center rounded-full ${TONE_ICON_BG[mod.band.tone]}`}>
-                                                <Icon name={mod.band.tone === "ok" ? "check" : mod.band.tone === "muted" ? "info" : "alert"} className="h-3.5 w-3.5" strokeWidth={2.2} />
+                            <Card i={11} title="Module health" sub="Score and highest fine for each area">
+                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                                    {moduleTiles.map((mod, idx) => (
+                                        <button key={mod.key} type="button" onClick={() => setOpenMod(mod)} className="kd-tile-tint group rounded-xl border border-line p-4 text-left hover:shadow-[var(--k-shadow)]" style={{ "--kv-tint": mod.band.color || CARD_TINTS[idx % CARD_TINTS.length] }}>
+                                            <div className="flex items-center gap-2">
+                                                <span className={`grid h-6 w-6 place-items-center rounded-full ${TONE_ICON_BG[mod.band.tone]}`}>
+                                                    <Icon name={mod.band.tone === "ok" ? "check" : mod.band.tone === "muted" ? "info" : "alert"} className="h-3.5 w-3.5" strokeWidth={2.2} />
+                                                </span>
+                                                <span className={`kd-big text-[28px] ${TONE_TEXT[mod.band.tone]}`}>{mod.score === null ? "—" : <CountUp value={mod.score} suffix="%" />}</span>
+                                            </div>
+                                            <div className="mt-3">
+                                                <Progress value={mod.score ?? 0} color={mod.band.color} height={6} delay={idx * 90} name={mod.title} valueName={mod.band.label || "Score"} />
+                                            </div>
+                                            <p className="mt-3 text-sm font-semibold leading-snug text-ink">{mod.title}</p>
+                                            <p className="mt-1 font-mono text-[11px] text-muted">
+                                                {mod.codes} · Max ₹{mod.max} Cr
+                                            </p>
+                                            <span className="kd-link mt-2">
+                                                Details <Icon name="arrowRight" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                                             </span>
-                                            <span className={`kd-big text-[28px] ${TONE_TEXT[mod.band.tone]}`}>{mod.score === null ? "—" : <CountUp value={mod.score} suffix="%" />}</span>
-                                        </div>
-                                        <div className="mt-3">
-                                            <Progress value={mod.score ?? 0} color={mod.band.color} height={6} delay={idx * 90} name={mod.title} valueName={mod.band.label || "Score"} />
-                                        </div>
-                                        <p className="mt-3 text-sm font-semibold leading-snug text-ink">{mod.title}</p>
-                                        <p className="mt-1 font-mono text-[11px] text-muted">
-                                            {mod.codes} · Max ₹{mod.max} Cr
-                                        </p>
-                                        <span className="kd-link mt-2">
-                                            Details <Icon name="arrowRight" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                                        </span>
-                                    </button>
-                                ))}
-                            </div>
-                        </Card>
-)}
+                                        </button>
+                                    ))}
+                                </div>
+                            </Card>
+                        )}
                     </Defer>
 
                     <Defer height={700}>
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                             {can(["PrivacyRequest.View"]) && (
-<Card i={8} className="lg:col-span-2" title="Rights request deadlines" sub="Open requests vs. the 30-day limit" action={<Link to="/dashboard/rights-requests" className="kd-link">View all</Link>}>
-                                {m.requests ? (
-                                    <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col xl:flex-row">
-                                        <Donut
-                                            size={164}
-                                            stroke={20}
-                                            parts={[
-                                                { label: "On time", value: m.requests.onTrack, color: C.ok },
-                                                { label: "Overdue", value: m.requests.overdue, color: C.bad },
-                                                { label: "Closed", value: m.requests.done, color: C.brand },
-                                            ]}
-                                        >
-                                            <div>
-                                                <p className={`kd-big kd-num kd-num-${m.requests.overdue ? "warn" : "ok"} text-[28px]`}>{m.requests.open ? <CountUp value={Math.round((m.requests.onTrack / m.requests.open) * 100)} suffix="%" /> : "100%"}</p>
-                                                <p className="text-[11px] text-muted">on time</p>
-                                            </div>
-                                        </Donut>
-                                        <div className="w-full min-w-0 flex-1 space-y-2">
-                                            {[
-                                                ["On time", m.requests.onTrack, C.ok],
-                                                ["Overdue", m.requests.overdue, C.bad],
-                                                ["Closed", m.requests.done, C.brand],
-                                            ].map(([l, v, c]) => (
-                                                <div key={l} className="kd-tile-tint flex items-center justify-between rounded-lg px-3 py-2 text-sm" style={{ "--kv-tint": c }}>
-                                                    <span className="inline-flex items-center gap-2 text-ink-2">
-                                                        <i className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />
-                                                        {l}
-                                                    </span>
-                                                    <b className="tabular-nums" style={{ color: `color-mix(in srgb, ${c} 80%, var(--k-ink))` }}>{fmtNum(v)}</b>
+                                <Card i={8} className="lg:col-span-2" title="Rights request deadlines" sub="Open requests vs. the 30-day limit" action={<Link to="/dashboard/rights-requests" className="kd-link">View all</Link>}>
+                                    {m.requests ? (
+                                        <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col xl:flex-row">
+                                            <Donut
+                                                size={164}
+                                                stroke={20}
+                                                parts={[
+                                                    { label: "On time", value: m.requests.onTrack, color: C.ok },
+                                                    { label: "Overdue", value: m.requests.overdue, color: C.bad },
+                                                    { label: "Closed", value: m.requests.done, color: C.brand },
+                                                ]}
+                                            >
+                                                <div>
+                                                    <p className={`kd-big kd-num kd-num-${m.requests.overdue ? "warn" : "ok"} text-[28px]`}>{m.requests.open ? <CountUp value={Math.round((m.requests.onTrack / m.requests.open) * 100)} suffix="%" /> : m.requests.total ? "100%" : "N/A"}</p>
+                                                    <p className="text-[11px] text-muted">on time</p>
                                                 </div>
-                                            ))}
+                                            </Donut>
+                                            <div className="w-full min-w-0 flex-1 space-y-2">
+                                                {[
+                                                    ["On time", m.requests.onTrack, C.ok],
+                                                    ["Overdue", m.requests.overdue, C.bad],
+                                                    ["Closed", m.requests.done, C.brand],
+                                                ].map(([l, v, c]) => (
+                                                    <div key={l} className="kd-tile-tint flex items-center justify-between rounded-lg px-3 py-2 text-sm" style={{ "--kv-tint": c }}>
+                                                        <span className="inline-flex items-center gap-2 text-ink-2">
+                                                            <i className="h-2.5 w-2.5 rounded-full" style={{ background: c }} />
+                                                            {l}
+                                                        </span>
+                                                        <b className="tabular-nums" style={{ color: `color-mix(in srgb, ${c} 80%, var(--k-ink))` }}>{fmtNum(v)}</b>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
-                                    </div>
-                                ) : (
-                                    <NoAccess />
-                                )}
-                            </Card>
-)}
+                                    ) : (
+                                        <NoAccess />
+                                    )}
+                                </Card>
+                            )}
 
                             {can(["Consent.View", "Campaigns.View"]) && (
-<Card i={9} className="lg:col-span-3" title="Consent over time" sub="New and still-active consents per month" action={m.consent ? <Legend items={[{ label: "Recorded", color: C.brand }, { label: "Still active", color: C.teal }]} /> : null}>
-                                {m.consent ? (
-                                    m.consent.total ? (
-                                        <AreaChart
-                                            labels={m.consent.trend.labels}
-                                            series={[
-                                                { name: "Recorded", values: m.consent.trend.recorded, color: C.brand },
-                                                { name: "Still active", values: m.consent.trend.stillActive, color: C.teal, dashed: true },
-                                            ]}
-                                            height={230}
-                                            ariaLabel="Consent records per month"
-                                        />
+                                <Card i={9} className="lg:col-span-3" title="Consent over time" sub="New and still-active consents per month" action={m.consent ? <Legend items={[{ label: "Recorded", color: C.brand }, { label: "Still active", color: C.teal }]} /> : null}>
+                                    {m.consent ? (
+                                        m.consent.total ? (
+                                            <AreaChart
+                                                labels={m.consent.trend.labels}
+                                                series={[
+                                                    { name: "Recorded", values: m.consent.trend.recorded, color: C.brand },
+                                                    { name: "Still active", values: m.consent.trend.stillActive, color: C.teal, dashed: true },
+                                                ]}
+                                                height={230}
+                                                ariaLabel="Consent records per month"
+                                            />
+                                        ) : (
+                                            <p className="py-10 text-center text-sm text-muted">No consent recorded yet. Publish a notice and send a campaign to start.</p>
+                                        )
+                                    ) : m.campaigns.length ? (
+                                        <ColumnChart labels={m.campaigns.slice(0, 6).map((c) => c.title)} series={[{ name: "Accepted", values: m.campaigns.slice(0, 6).map((c) => c.accepted), color: C.ok }, { name: "Rejected", values: m.campaigns.slice(0, 6).map((c) => c.rejected), color: C.red }]} />
                                     ) : (
-                                        <p className="py-10 text-center text-sm text-muted">No consent recorded yet. Publish a notice and send a campaign to start.</p>
-                                    )
-                                ) : m.campaigns.length ? (
-                                    <ColumnChart labels={m.campaigns.slice(0, 6).map((c) => c.title)} series={[{ name: "Accepted", values: m.campaigns.slice(0, 6).map((c) => c.accepted), color: C.ok }, { name: "Rejected", values: m.campaigns.slice(0, 6).map((c) => c.rejected), color: C.red }]} />
-                                ) : (
-                                    <NoAccess />
-                                )}
-                            </Card>
-)}
+                                        <NoAccess />
+                                    )}
+                                </Card>
+                            )}
                         </div>
                     </Defer>
 
                     <Defer height={600}>
                         <div className="grid gap-4 md:grid-cols-2">
                             {can(["Consent.View"]) && (
-<Card i={12} title="Consent by purpose" sub="Share of people who allowed each purpose" action={<Link to="/dashboard/purposes" className="kd-link">Purposes</Link>}>
-                                {m.consent ? (
-                                    m.consent.purposes.length ? (
-                                        <HBars rows={m.consent.purposes.map((p, i) => ({ label: p.label, value: p.rate, display: `${p.rate}%`, note: `${fmtNum(p.allowed)} of ${fmtNum(p.total)} allowed`, color: [C.brand, C.teal, C.violet, C.amber, C.sky, C.red][i % 6] }))} max={100} />
+                                <Card i={12} title="Consent by purpose" sub="Share of people who allowed each purpose" action={<Link to="/dashboard/purposes" className="kd-link">Purposes</Link>}>
+                                    {m.consent ? (
+                                        m.consent.purposes.length ? (
+                                            <HBars rows={m.consent.purposes.map((p, i) => ({ label: p.label, value: p.rate, display: `${p.rate}%`, note: `${fmtNum(p.allowed)} of ${fmtNum(p.total)} allowed`, color: [C.brand, C.teal, C.violet, C.amber, C.sky, C.red][i % 6] }))} max={100} />
+                                        ) : (
+                                            <p className="py-8 text-center text-sm text-muted">No purpose decisions recorded yet.</p>
+                                        )
                                     ) : (
-                                        <p className="py-8 text-center text-sm text-muted">No purpose decisions recorded yet.</p>
-                                    )
-                                ) : (
-                                    <NoAccess />
-                                )}
-                            </Card>
-)}
+                                        <NoAccess />
+                                    )}
+                                </Card>
+                            )}
 
                             {can(["Campaigns.View"]) && (
-<Card
-                                i={13}
-                                title="Campaign performance"
-                                sub={m.campaignTotals ? `${m.campaigns.length} campaign${m.campaigns.length === 1 ? "" : "s"} · ${fmtNum(m.campaignTotals.total)} responses` : "Responses by campaign"}
-                                action={<Link to="/dashboard/campaigns" className="kd-link">View all</Link>}
-                            >
-                                {m.campaigns.length ? (
-                                    <>
-                                        <ColumnChart
-                                            labels={m.campaigns.slice(0, 6).map((c) => c.title)}
-                                            series={[
-                                                { name: "Accepted", values: m.campaigns.slice(0, 6).map((c) => c.accepted), color: C.ok },
-                                                { name: "Rejected", values: m.campaigns.slice(0, 6).map((c) => c.rejected), color: C.red },
-                                                { name: "Completed", values: m.campaigns.slice(0, 6).map((c) => c.completed), color: C.sky },
-                                            ]}
-                                            height={220}
-                                            ariaLabel="Accepted, rejected and completed responses per campaign"
-                                        />
-                                        <div className="mt-3">
-                                            <Legend items={[{ label: "Accepted", color: C.ok, value: m.campaignTotals.accepted }, { label: "Rejected", color: C.red, value: m.campaignTotals.rejected }, { label: "Completed", color: C.sky, value: m.campaignTotals.completed }]} />
-                                        </div>
-                                    </>
-                                ) : (
-                                    <p className="py-8 text-center text-sm text-muted">No campaign responses yet. Create a campaign to start collecting consent.</p>
-                                )}
-                            </Card>
-)}
+                                <Card
+                                    i={13}
+                                    title="Campaign performance"
+                                    sub={m.campaignTotals ? `${m.campaigns.length} campaign${m.campaigns.length === 1 ? "" : "s"} · ${fmtNum(m.campaignTotals.total)} responses` : "Responses by campaign"}
+                                    action={<Link to="/dashboard/campaigns" className="kd-link">View all</Link>}
+                                >
+                                    {m.campaigns.length ? (
+                                        <>
+                                            <ColumnChart
+                                                labels={m.campaigns.slice(0, 6).map((c) => c.title)}
+                                                series={[
+                                                    { name: "Accepted", values: m.campaigns.slice(0, 6).map((c) => c.accepted), color: C.ok },
+                                                    { name: "Rejected", values: m.campaigns.slice(0, 6).map((c) => c.rejected), color: C.red },
+                                                    { name: "Completed", values: m.campaigns.slice(0, 6).map((c) => c.completed), color: C.sky },
+                                                ]}
+                                                height={220}
+                                                ariaLabel="Accepted, rejected and completed responses per campaign"
+                                            />
+                                            <div className="mt-3">
+                                                <Legend items={[{ label: "Accepted", color: C.ok, value: m.campaignTotals.accepted }, { label: "Rejected", color: C.red, value: m.campaignTotals.rejected }, { label: "Completed", color: C.sky, value: m.campaignTotals.completed }]} />
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <p className="py-8 text-center text-sm text-muted">No campaign responses yet. Create a campaign to start collecting consent.</p>
+                                    )}
+                                </Card>
+                            )}
                         </div>
                     </Defer>
 
                     <Defer height={480}>
                         {can(["Users.View", "DataPrincipal.View", "Consent.View", "PrivacyRequest.View", "Breaches.View"]) && (
-<section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                            {can(["Users.View"]) && (
-<Kpi i={1} label="Staff users" icon="users" tone="info" value={m.kpi.users} note="Accounts in your organisation" to="/dashboard/add-users" />
-)}
-                            {can(["DataPrincipal.View"]) && (
-<Kpi i={2} label="Data principals" icon="adduser" tone="violet" value={m.kpi.principals} note={isOrgWideNow() ? "Customers on record" : "Customers in your branch"} to="/dashboard/data-principals" />
-)}
-                            {can(["Consent.View"]) && (
-<Kpi
-                                i={3}
-                                label="Consents granted"
-                                icon="consent"
-                                tone="ok"
-                                value={m.kpi.activeConsents}
-                                note={consentNote(m)}
-                                noteTone="ok"
-                                to="/dashboard/consent"
-                            />
-)}
-                            {can(["PrivacyRequest.View"]) && (
-<Kpi i={4} label="Open rights requests" icon="rights" tone="warn" value={m.kpi.pending} note={m.kpi.slaRisk ? `${m.kpi.slaRisk} past 30-day deadline` : "All within deadline"} noteTone={m.kpi.slaRisk ? "bad" : "ok"} to="/dashboard/rights-requests" />
-)}
-                            {can(["Breaches.View"]) && (
-<Kpi i={5} label="Data breaches" icon="alert" tone="bad" value={m.kpi.breaches} note={m.kpi.openBreaches ? `${m.kpi.openBreaches} still open` : m.kpi.openBreaches === 0 ? "None open" : "Recorded in total"} noteTone={m.kpi.openBreaches ? "bad" : "ok"} to="/dashboard/breach" />
-)}
-                        </section>
-)}
+                            <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                                {can(["Users.View"]) && (
+                                    <Kpi i={1} label="Staff users" icon="users" tone="info" value={m.kpi.users} note="Accounts in your organisation" to="/dashboard/add-users" />
+                                )}
+                                {can(["DataPrincipal.View"]) && (
+                                    <Kpi i={2} label="Data principals" icon="adduser" tone="violet" value={m.kpi.principals} note={isOrgWideNow() ? "Customers on record" : "Customers in your branch"} to="/dashboard/data-principals" />
+                                )}
+                                {can(["Consent.View"]) && (
+                                    <Kpi
+                                        i={3}
+                                        label="Consents granted"
+                                        icon="consent"
+                                        tone="ok"
+                                        value={m.kpi.activeConsents}
+                                        note={consentNote(m)}
+                                        noteTone="ok"
+                                        to="/dashboard/consent"
+                                    />
+                                )}
+                                {can(["PrivacyRequest.View"]) && (
+                                    <Kpi i={4} label="Open rights requests" icon="rights" tone="warn" value={m.kpi.pending} note={m.kpi.slaRisk ? `${m.kpi.slaRisk} past 30-day deadline` : "All within deadline"} noteTone={m.kpi.slaRisk ? "bad" : "ok"} to="/dashboard/rights-requests" />
+                                )}
+                                {can(["Breaches.View"]) && (
+                                    <Kpi i={5} label="Data breaches" icon="alert" tone="bad" value={m.kpi.breaches} note={m.kpi.openBreaches ? `${m.kpi.openBreaches} still open` : m.kpi.openBreaches === 0 ? "None open" : "Recorded in total"} noteTone={m.kpi.openBreaches ? "bad" : "ok"} to="/dashboard/breach" />
+                                )}
+                            </section>
+                        )}
                     </Defer>
 
                     <Defer height={300}>
                         {can(["DataInventory.View"]) && (
-<Card i={10} title="Data inventory coverage" sub="Data with purpose, lawful basis, storage and retention recorded" action={<Link to="/dashboard/inventory" className="kd-link">Open inventory <Icon name="arrowRight" className="h-3.5 w-3.5" /></Link>}>
-                            {m.inventory ? (
-                                <div>
-                                    <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                                        <span className="text-ink-3">
-                                            <b className="text-ink">{m.inventory.documented}</b> of <b className="text-ink">{m.inventory.total}</b> data points documented
-                                        </span>
-                                        <span className={`kd-big kd-num kd-num-${m.inventory.coverage >= 80 ? "ok" : m.inventory.coverage >= 60 ? "warn" : "bad"} text-[22px]`}>
-                                            <CountUp value={m.inventory.coverage} suffix="%" />
-                                        </span>
+                            <Card i={10} title="Data inventory coverage" sub="Data with purpose, lawful basis, storage and retention recorded" action={<Link to="/dashboard/inventory" className="kd-link">Open inventory <Icon name="arrowRight" className="h-3.5 w-3.5" /></Link>}>
+                                {m.inventory ? (
+                                    <div>
+                                        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+                                            <span className="text-ink-3">
+                                                <b className="text-ink">{m.inventory.documented}</b> of <b className="text-ink">{m.inventory.total}</b> data points documented
+                                            </span>
+                                            <span className={`kd-big kd-num kd-num-${m.inventory.coverage >= 80 ? "ok" : m.inventory.coverage >= 60 ? "warn" : "bad"} text-[22px]`}>
+                                                <CountUp value={m.inventory.coverage} suffix="%" />
+                                            </span>
+                                        </div>
+                                        <div className="mt-2.5">
+                                            <Progress value={m.inventory.coverage} color={m.inventory.coverage >= 80 ? C.ok : m.inventory.coverage >= 60 ? C.warn : C.bad} height={12} name="Data points fully described" valueName="Covered" />
+                                        </div>
+                                        {m.inventory.missing.length > 0 && <p className="mt-2 text-xs font-medium text-warn-ink">{m.inventory.missing.length} data point{m.inventory.missing.length === 1 ? " is" : "s are"} missing a purpose, lawful basis, whose data, storage place or retention period.</p>}
                                     </div>
-                                    <div className="mt-2.5">
-                                        <Progress value={m.inventory.coverage} color={m.inventory.coverage >= 80 ? C.ok : m.inventory.coverage >= 60 ? C.warn : C.bad} height={12} name="Data points fully described" valueName="Covered" />
-                                    </div>
-                                    {m.inventory.missing.length > 0 && <p className="mt-2 text-xs font-medium text-warn-ink">{m.inventory.missing.length} data point{m.inventory.missing.length === 1 ? " is" : "s are"} missing a purpose, lawful basis, whose data, storage place or retention period.</p>}
-                                </div>
-                            ) : (
-                                <NoAccess />
-                            )}
-                        </Card>
-)}
+                                ) : (
+                                    <NoAccess />
+                                )}
+                            </Card>
+                        )}
                     </Defer>
 
                     <Defer height={420}>
@@ -762,52 +762,52 @@ export default function Dashboard() {
                     <Defer height={520}>
                         <div className="grid gap-4 md:grid-cols-2">
                             {can(["PrivacyRequest.View"]) && (
-<Card i={13} title="Rights requests by type" sub="Access, correction, erasure and more" action={<Link to="/dashboard/rights-requests" className="kd-link">View all</Link>}>
-                                {m.requests ? (
-                                    m.requestTypes.length ? (
-                                        <ColumnChart labels={m.requestTypes.map((r) => r.label)} series={[{ name: "Requests", values: m.requestTypes.map((r) => r.value) }]} barColors={BAR3D} height={250} ariaLabel="Rights requests by type" />
+                                <Card i={13} title="Rights requests by type" sub="Access, correction, erasure and more" action={<Link to="/dashboard/rights-requests" className="kd-link">View all</Link>}>
+                                    {m.requests ? (
+                                        m.requestTypes.length ? (
+                                            <ColumnChart labels={m.requestTypes.map((r) => r.label)} series={[{ name: "Requests", values: m.requestTypes.map((r) => r.value) }]} barColors={BAR3D} height={250} ariaLabel="Rights requests by type" />
+                                        ) : (
+                                            <p className="py-10 text-center text-sm text-muted">No rights request yet.</p>
+                                        )
                                     ) : (
-                                        <p className="py-10 text-center text-sm text-muted">No rights request yet.</p>
-                                    )
-                                ) : (
-                                    <NoAccess />
-                                )}
-                            </Card>
-)}
+                                        <NoAccess />
+                                    )}
+                                </Card>
+                            )}
                             {can(["Breaches.View"]) && (
-<Card i={14} title="Breaches over time" sub="Reported and closed each month" action={<Legend items={[{ label: "Closed", color: C.teal }, { label: "Still open", color: C.pink }]} />}>
-                                {m.incidentTrend ? (
-                                    <ColumnChart labels={m.incidentTrend.labels} series={[{ name: "Closed", values: m.incidentTrend.closed, color: C.teal }, { name: "Still open", values: m.incidentTrend.reported.map((v, k) => Math.max(0, v - (m.incidentTrend.closed[k] || 0))), color: C.pink }]} stacked height={230} ariaLabel="Breaches per month: closed and still open" />
-                                ) : (
-                                    <NoAccess />
-                                )}
-                            </Card>
-)}
+                                <Card i={14} title="Breaches over time" sub="Reported and closed each month" action={<Legend items={[{ label: "Closed", color: C.teal }, { label: "Still open", color: C.pink }]} />}>
+                                    {m.incidentTrend ? (
+                                        <ColumnChart labels={m.incidentTrend.labels} series={[{ name: "Closed", values: m.incidentTrend.closed, color: C.teal }, { name: "Still open", values: m.incidentTrend.reported.map((v, k) => Math.max(0, v - (m.incidentTrend.closed[k] || 0))), color: C.pink }]} stacked height={230} ariaLabel="Breaches per month: closed and still open" />
+                                    ) : (
+                                        <NoAccess />
+                                    )}
+                                </Card>
+                            )}
                         </div>
                     </Defer>
 
                     <Defer height={640}>
                         <div className="grid gap-4 xl:grid-cols-5">
                             {showCompliance && (
-<Card i={14} className="xl:col-span-3" title="DPDP Act 2023 — section by section" sub="Each legal duty and its highest fine">
-                                <ul className="-mx-1 divide-y divide-line">
-                                    {m.sections.map((x) => (
-                                        <li key={x.key} className="flex items-center gap-3 px-1 py-2.5">
-                                            <span className="w-[68px] shrink-0 font-mono text-xs text-muted">{x.code}</span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-sm font-semibold text-ink">{x.name}</span>
-                                                <span className="block truncate text-xs text-muted">{x.detail}</span>
-                                            </span>
-                                            <Ring value={x.score ?? 0} size={38} stroke={4} color={x.band.color} label={`${x.name}: ${x.score ?? "no data"}`} tip={{ title: x.name, rows: [{ name: "Score", value: x.score, display: x.score === null || x.score === undefined ? "No data" : `${x.score}%`, color: x.band.color }] }}>
-                                                <span className="text-[10px] font-bold tabular-nums text-ink">{x.score ?? "–"}</span>
-                                            </Ring>
-                                            <span className="hidden w-[88px] shrink-0 rounded-md border border-bad/25 px-2 py-0.5 text-center text-[11px] font-semibold text-bad-ink sm:inline-block">₹{x.max} Cr</span>
-                                            <span className={`kd-pill hidden w-[110px] justify-center sm:inline-flex is-${x.band.tone === "muted" ? "muted" : x.band.tone}`}>{x.band.tone === "ok" ? "Compliant" : x.band.tone === "warn" ? "Minor gap" : x.band.tone === "bad" ? "At risk" : x.access ? "No data" : "No access"}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </Card>
-)}
+                                <Card i={14} className="xl:col-span-3" title="DPDP Act 2023 — section by section" sub="Each legal duty and its highest fine">
+                                    <ul className="-mx-1 divide-y divide-line">
+                                        {m.sections.map((x) => (
+                                            <li key={x.key} className="flex items-center gap-3 px-1 py-2.5">
+                                                <span className="w-[68px] shrink-0 font-mono text-xs text-muted">{x.code}</span>
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block truncate text-sm font-semibold text-ink">{x.name}</span>
+                                                    <span className="block truncate text-xs text-muted">{x.detail}</span>
+                                                </span>
+                                                <Ring value={x.score ?? 0} size={38} stroke={4} color={x.band.color} label={`${x.name}: ${x.score ?? "no data"}`} tip={{ title: x.name, rows: [{ name: "Score", value: x.score, display: x.score === null || x.score === undefined ? "No data" : `${x.score}%`, color: x.band.color }] }}>
+                                                    <span className="text-[10px] font-bold tabular-nums text-ink">{x.score ?? "–"}</span>
+                                                </Ring>
+                                                <span className="hidden w-[88px] shrink-0 rounded-md border border-bad/25 px-2 py-0.5 text-center text-[11px] font-semibold text-bad-ink sm:inline-block">₹{x.max} Cr</span>
+                                                <span className={`kd-pill hidden w-[110px] justify-center sm:inline-flex is-${x.band.tone === "muted" ? "muted" : x.band.tone}`}>{x.band.tone === "ok" ? "Compliant" : x.band.tone === "warn" ? "Minor gap" : x.band.tone === "bad" ? "At risk" : x.access ? "No data" : "No access"}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </Card>
+                            )}
 
                             <Card i={15} className="xl:col-span-2" title="Upcoming deadlines & tasks" sub="Most urgent first" action={<Link to="/dashboard/my-tasks" className="kd-link">My tasks</Link>}>
                                 {m.deadlines.length ? (

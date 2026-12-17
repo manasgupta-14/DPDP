@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 // Admin kinds: breach, grievance, rights, dpia, consent, erasure, import, task.
 // User kinds: mytask, mygrievance, myrequest, mynotice, myreport.
 const PREFIX = {
-    breach: "b", grievance: "g", rights: "r", dpia: "d", consent: "c", erasure: "e", import: "i", task: "t",
+    breach: "b", grievance: "g", rights: "r", dpia: "d", consent: "c", erasure: "e", import: "i", task: "t", mapping: "m",
     mytask: "mt", mygrievance: "mg", myrequest: "mr", mynotice: "mn", myreport: "mp",
 };
 const KINDS = Object.keys(PREFIX);
@@ -124,7 +124,7 @@ export function markFromPath(pathname) {
         return;
     }
     // Admin: opening a list-only module marks everything waiting in it.
-    const modules = { "/dashboard/my-tasks": "task", "/dashboard/retention": "erasure", "/dashboard/imports": "import" };
+    const modules = { "/dashboard/my-tasks": "task", "/dashboard/retention": "erasure", "/dashboard/imports": "import", "/dashboard/mapping-approvals": "mapping" };
     if (modules[path]) return markKindSeen(modules[path]);
 
     // User side.

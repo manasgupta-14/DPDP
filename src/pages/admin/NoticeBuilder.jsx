@@ -7,6 +7,7 @@ import Icon from "../../components/shared/Icon.jsx";
 import Modal from "../../components/shared/Modal.jsx";
 import { formatDate } from "../../utils/breach.js";
 import { canNow } from "../../auth/access.js";
+import { only, textError, urlError, addErrors } from "../../utils/validate.js";
 
 const LAYOUTS = ["Standard", "Compact", "Detailed"];
 const EMPTY = { code: "", name: "", description: "", purposes: [], logoUrl: "", primaryColor: "#2B59C3", layout: "Standard" };
@@ -66,6 +67,7 @@ function TemplateForm({ template, purposes, onClose, onSaved }) {
         if (!form.name.trim()) found.name = "Name is required.";
         else if (form.name.trim().length > 150) found.name = "Max 150 characters.";
         if (form.purposes.length === 0) found.purposes = "Select at least one purpose.";
+        addErrors(found, { name: textError(form.name, "name"), logoUrl: urlError(form.logoUrl) });
         setErrors(found);
         if (Object.keys(found).length) return;
         setBusy(true);
@@ -86,8 +88,8 @@ function TemplateForm({ template, purposes, onClose, onSaved }) {
                     <p className="mt-1 text-sm text-ink-3">The privacy notice users see before giving consent.</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="block text-xs font-medium text-ink-2">Code<input value={form.code} onChange={set("code")} disabled={busy} maxLength={100} placeholder="e.g. GENERAL_NOTICE_V1" className={dkInput} /><span className="mt-1 block text-[11px] text-bad-ink">{errors.code}</span></label>
-                    <label className="block text-xs font-medium text-ink-2">Name<input value={form.name} onChange={set("name")} disabled={busy} maxLength={150} placeholder="e.g. General service notice" className={dkInput} /><span className="mt-1 block text-[11px] text-bad-ink">{errors.name}</span></label>
+                    <label className="block text-xs font-medium text-ink-2">Code<input value={form.code} onChange={only("anyCode", set("code"))} disabled={busy} maxLength={100} placeholder="e.g. GENERAL_NOTICE_V1" className={dkInput} /><span className="mt-1 block text-[11px] text-bad-ink">{errors.code}</span></label>
+                    <label className="block text-xs font-medium text-ink-2">Name<input value={form.name} onChange={only("title", set("name"))} disabled={busy} maxLength={150} placeholder="e.g. General service notice" className={dkInput} /><span className="mt-1 block text-[11px] text-bad-ink">{errors.name}</span></label>
                 </div>
                 <label className="block text-xs font-medium text-ink-2">Notice text<textarea value={form.description} onChange={set("description")} disabled={busy} rows={4} placeholder="Explain what data you collect and why." className={`${dkInput} h-auto py-2`} /></label>
                 <div>
@@ -109,7 +111,7 @@ function TemplateForm({ template, purposes, onClose, onSaved }) {
                 <div className="grid gap-4 sm:grid-cols-3">
                     <label className="block text-xs font-medium text-ink-2">Layout<select value={form.layout} onChange={set("layout")} disabled={busy} className={dkInput}>{[...new Set([...LAYOUTS, form.layout])].map((l) => <option key={l}>{l}</option>)}</select></label>
                     <label className="block text-xs font-medium text-ink-2">Brand colour<input type="color" value={form.primaryColor} onChange={set("primaryColor")} disabled={busy} className={`${dkInput} p-1`} /></label>
-                    <label className="block text-xs font-medium text-ink-2">Logo URL<input value={form.logoUrl} onChange={set("logoUrl")} disabled={busy} placeholder="https://..." className={dkInput} /></label>
+                    <label className="block text-xs font-medium text-ink-2">Logo URL<input value={form.logoUrl} onChange={only("url", set("logoUrl"))} disabled={busy} placeholder="https://..." className={dkInput} /></label>
                 </div>
                 {editing && <p className="text-[11px] text-muted">Set the logo and colour again before saving.</p>}
                 <div>

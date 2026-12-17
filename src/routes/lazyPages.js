@@ -3,6 +3,7 @@ import { lazy } from "react";
 export const AdminLayout = lazy(() => import("../layouts/AdminLayout.jsx"));
 export const AddUsers = lazy(() => import("../pages/admin/AddUsers.jsx"));
 export const BulkImport = lazy(() => import("../pages/admin/BulkImport.jsx"));
+export const DataIngestion = lazy(() => import("../pages/admin/DataIngestion.jsx"));
 export const AdminProfile = lazy(() => import("../pages/admin/AdminProfile.jsx"));
 export const Campaigns = lazy(() => import("../pages/admin/Campaigns.jsx"));
 export const Dashboard = lazy(() => import("../pages/admin/Dashboard.jsx"));
@@ -41,4 +42,7 @@ export const GrievanceList = lazy(() => import("../pages/grievance/GrievanceList
 export const GrievanceDetail = lazy(() => import("../pages/grievance/GrievanceDetail.jsx"));
 export const PrivacyRequestDetail = lazy(() => import("../pages/admin/PrivacyRequestDetail.jsx"));export const Reports = lazy(() => import("../pages/admin/Reports.jsx"));
 export const Retention = lazy(() => import("../pages/admin/Retention.jsx"));
+export const DataSourceNew = lazy(() => import("../pages/admin/DataSourceNew.jsx"));
+export const ConnectorInventory = lazy(() => import("../pages/admin/ConnectorInventory.jsx"));
+export const MappingApprovals = lazy(() => import("../pages/admin/MappingApprovals.jsx"));
 export const DataConnectors = lazy(() => import("../pages/admin/DataConnectors.jsx"));

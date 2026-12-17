@@ -22,7 +22,7 @@ export async function loadExecutiveData() {
         inventory: guard(["DataInventory.View"], getDataInventory),
         dpia: guard(["DPIA.View"], getAllDpia),
         grievances: guard(["Grievances.View"], getAllGrievances),
-        notices: getNotices(),
+        notices: guard(["Notices.View"], getNotices),
         retention: guard(["RetentionPolicy.View"], getRetentionMetrics),
         principals: guard(["DataPrincipal.View"], getDataPrincipalCount),
         checklist: guard(["Audit.View"], getComplianceChecklist),

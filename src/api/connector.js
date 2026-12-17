@@ -1,5 +1,6 @@
-import { apiFetch as rawFetch } from "./client.js";
-import { requiredPermission } from "./permissionMap.js";
+import { apiFetch as rawFetch, BASE_URL } from "./client.js";
+import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
+import { APPROVER_ONLY_MESSAGE, APPROVER_PERMS, requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
 // Connector permissions (R1). A 403 from any connector endpoint is turned into an "Access denied" error that
@@ -12,12 +13,28 @@ async function apiFetch(path, opts = {}) {
     const res = await rawFetch(path, opts);
     if (res.ok || res.status !== 403) return res;
     const perm = requiredPermission(opts.method || "GET", path);
-    return { ...res, denied: true, error: deniedMessage(perm) };
+    return { ...res, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
 }
 
 // Backend enums are sent as NUMBERS (no JsonStringEnumConverter in Program.cs), and the
 // request bodies must also carry numbers. Each table maps number -> label. Strings are accepted on read too.
-export const DB_TYPES = [{ value: 0, label: "Internal" }, { value: 1, label: "SQL Server" }];
+// port = default port of the engine (Internal has no connection fields). key lets a name such as "MySql" be read back too.
+export const DB_TYPES = [
+    { value: 0, key: "Internal", label: "Internal (Kavach)", port: null },
+    { value: 1, key: "SqlServer", label: "SQL Server", port: 1433 },
+    { value: 2, key: "MySql", label: "MySQL", port: 3306 },
+    { value: 3, key: "PostgreSql", label: "PostgreSQL", port: 5432 },
+];
+export const defaultPortOf = (dbType) => DB_TYPES.find((t) => t.value === Number(dbType))?.port ?? null;
+
+// Only DirectTls works today. OnPremAgent and ApiBridge are reserved names: the backend answers
+// "not available yet", so the form shows them disabled.
+export const CONNECTION_MODES = [
+    { value: "DirectTls", label: "Direct DB (TLS)", enabled: true },
+    { value: "OnPremAgent", label: "On-prem agent", enabled: false },
+    { value: "ApiBridge", label: "API / webhook bridge", enabled: false },
+];
+export const modeLabel = (v) => CONNECTION_MODES.find((m) => m.value === v)?.label ?? (v || "-");
 export const ERASE_ACTIONS = [{ value: 0, label: "Mask" }, { value: 1, label: "Delete" }, { value: 2, label: "Nullify" }];
 export const MASK_STRATEGIES = [
     { value: 0, label: "None" },
@@ -26,14 +43,15 @@ export const MASK_STRATEGIES = [
     { value: 3, label: "Row-unique token" },
     { value: 4, label: "Partial mask (keeps last 4 characters)" },
 ];
-// R2: the backend only accepts Erasure and RetentionSweep. Correction / DsarExport answer 400 on create,
-// and an old job of those types is marked Failed by the worker, so the form shows them as "not available yet".
+// The backend accepts Erasure, RetentionSweep and DsarExport (Step 9). Correction still answers 400 on create,
+// so the form shows it as "not available yet". A DSAR export needs a data principal and changes nothing in the sources.
 export const JOB_TYPES = [
     { value: 0, label: "Erasure", enabled: true },
     { value: 1, label: "Correction", enabled: false },
-    { value: 2, label: "DSAR export", enabled: false },
+    { value: 2, label: "DSAR export", enabled: true },
     { value: 3, label: "Retention sweep", enabled: true },
 ];
+export const JOB_TYPE_DSAR = 2;
 export const isJobTypeSupported = (v) => JOB_TYPES.find((t) => t.value === Number(v))?.enabled === true;
 
 // R2: retry policy shown to the admin (mirrors ComplianceJobService)
@@ -76,7 +94,14 @@ const toNum = (table, v, fallback = 0) => {
 export const labelOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.label ?? (v === null || v === undefined || v === "" ? "-" : String(v));
 export const toneOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.tone ?? "muted";
 
-export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unknown: "muted" };
+export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unconfigured: "warn", unsupported: "bad", unknown: "muted" };
+// The server refuses private / VPN addresses unless Connectors:AllowPrivateNetworkTargets is on. Say what that means.
+export const explainConnectError = (text) => {
+    const t = String(text ?? "");
+    if (!/not permitted|could not be resolved/i.test(t)) return t;
+    if (/not permitted/i.test(t)) return `${t} Kavach server private ya VPN address (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) tak tabhi pahunchta hai jab server setting Connectors:AllowPrivateNetworkTargets = true ho. Ye setting backend config mein hoti hai, yahan se nahi badal sakte.`;
+    return `${t} Host ka naam Kavach server se resolve nahi hua. Spelling check kijiye, ya IP address use kijiye.`;
+};
 export const healthLabel = (s) => (s === "PendingCheck" ? "Pending check" : s || "Unknown");
 
 const seg = (id) => encodeURIComponent(id);
@@ -104,6 +129,17 @@ function normSource(s) {
         health: str(s, "lastHealthStatus", "LastHealthStatus") || "Unknown",
         checkedAt: g(s, "lastCheckedAtUtc"),
         createdAt: g(s, "createdAtUtc"),
+        // Direct DB target (not secret). Passwords are never returned by the API.
+        host: str(s, "host", "Host"),
+        port: g(s, "port"),
+        databaseName: str(s, "databaseName", "DatabaseName"),
+        discoveryUser: str(s, "discoveryUsername", "DiscoveryUsername"),
+        executionUser: str(s, "executionUsername", "ExecutionUsername"),
+        trustCert: g(s, "trustServerCertificate") === true,
+        serverVersion: str(s, "serverVersion", "ServerVersion"),
+        lastScanAt: g(s, "lastInventoryScanAtUtc"),
+        // true = the read-only login can change data (warn), null = not tested yet
+        discoveryCanWrite: typeof g(s, "discoveryLoginCanWrite") === "boolean" ? g(s, "discoveryLoginCanWrite") : null,
     };
 }
 
@@ -119,16 +155,30 @@ export async function getDataSource(id) {
     return res.ok ? { ...res, data: normSource(res.data) } : notFound(res, "This data source was not found. It may have been deleted.");
 }
 
+// A login goes out as { username, password }. A blank password is sent as null: on edit that means
+// "keep the saved password" (the backend only honours it when the username is unchanged).
+const login = (username, password) => ({ username: username.trim(), password: password ? password : null });
+
 function sourceBody(f, creating) {
-    // Connection strings are write-only. On edit an empty box means "keep the stored one", so it is sent as null.
     const body = {
         orgUnitId: f.orgUnitId || null,
         sourceName: f.name.trim(),
         connectionMode: f.mode,
-        discoveryConnectionString: f.discovery.trim() || null,
-        executionConnectionString: f.execution.trim() || null,
     };
     if (creating) body.dbType = Number(f.dbType);
+    if (Number(f.dbType) === 0) return body; // Internal: Kavach's own database, no connection fields
+
+    body.host = f.host.trim();
+    body.port = Number(f.port);
+    body.databaseName = f.databaseName.trim();
+    body.trustServerCertificate = !!f.trust;
+    body.discovery = login(f.discUser, f.discPass);
+    // The write login is optional. null keeps whatever is saved; removeExecution:true deletes the saved one.
+    if (!creating && f.removeExecution) {
+        body.removeExecution = true;
+    } else if (f.writeOpen && f.execUser.trim()) {
+        body.execution = login(f.execUser, f.execPass);
+    }
     return body;
 }
 
@@ -148,10 +198,22 @@ export async function deleteDataSource(id) {
 }
 
 export async function testDataSource(id) {
-    const res = await apiFetch(`/api/DataSources/${seg(id)}/test-connection`, { method: "POST" });
+    const res = await apiFetch(`/api/DataSources/${seg(id)}/test-connection`, { method: "POST", timeoutMs: 45000 });
     if (!res.ok) return res;
     const d = res.data || {};
-    return { ...res, data: { healthy: !!g(d, "isHealthy"), status: str(d, "status", "Status"), message: str(d, "message", "Message"), checkedAt: g(d, "checkedAtUtc") } };
+    return {
+        ...res,
+        data: {
+            healthy: !!g(d, "isHealthy"),
+            status: str(d, "status", "Status"),
+            message: str(d, "message", "Message"),
+            checkedAt: g(d, "checkedAtUtc"),
+            serverVersion: str(d, "serverVersion", "ServerVersion"),
+            discoveryCanWrite: typeof g(d, "discoveryLoginCanWrite") === "boolean" ? g(d, "discoveryLoginCanWrite") : null,
+            executionHealthy: typeof g(d, "executionHealthy") === "boolean" ? g(d, "executionHealthy") : null, // null = no write login saved
+            warning: str(d, "warning", "Warning"), // ready-made text, shown under the message
+        },
+    };
 }
 
 /* ---------------- Schema & field mappings ---------------- */
@@ -173,8 +235,6 @@ export async function discoverColumns(dataSourceId, { schema = "", table = "" } 
     if (table.trim()) qs.set("table", table.trim());
     const q = qs.toString();
     const res = await apiFetch(`/api/SchemaFieldMappings/discover/${seg(dataSourceId)}${q ? `?${q}` : ""}`, { timeoutMs: 45000 });
-    // Backend note: this one endpoint is guarded by "SchemaFieldMapping.Manage", which is not among the 7 seeded permissions.
-    if (res.denied) return { ...res, error: `${DENIED_PREFIX} The server guards column discovery with a "SchemaFieldMapping.Manage" permission that does not exist in the permission list, so no role can be granted it yet. This is a backend setting; you can still add mappings with "Map manually".` };
     return res.ok ? { ...res, data: asArray(res.data).map(normColumn) } : res;
 }
 
@@ -281,6 +341,52 @@ export async function unlinkIdentity(id) {
     return notFound(res, "This link was not found. It may already be removed.");
 }
 
+/* ---------------- Identity discovery (Step 8) ---------------- */
+// IdentityDiscoveryOutcome is sent as a number.
+export const DISCOVERY_OUTCOMES = [
+    { value: 0, key: "AlreadyLinked", label: "Already linked", tone: "ok" },
+    { value: 1, key: "UniqueMatch", label: "One match found", tone: "info" },
+    { value: 2, key: "AmbiguousMatch", label: "Several matches", tone: "warn" },
+    { value: 3, key: "NoMatch", label: "No match", tone: "muted" },
+    { value: 4, key: "NothingToSearch", label: "Nothing to search with", tone: "muted" },
+    { value: 5, key: "Unavailable", label: "Source not readable", tone: "bad" },
+];
+
+function normCandidate(c) {
+    return {
+        maskedKey: str(c, "maskedKey", "MaskedKey"),
+        token: str(c, "candidateToken", "CandidateToken"),
+        matchedIn: asArray(g(c, "matchedIn")).map(String),
+        linkedToAnother: !!g(c, "linkedToAnotherPrincipal"),
+    };
+}
+
+function normDiscoverySource(s) {
+    return {
+        dataSourceId: str(s, "dataSourceId", "DataSourceId"),
+        sourceName: str(s, "sourceName", "SourceName"),
+        outcome: toNum(DISCOVERY_OUTCOMES, g(s, "outcome"), 5),
+        existingMaskedKey: str(s, "existingMaskedKey", "ExistingMaskedKey"),
+        candidates: asArray(g(s, "candidates")).map(normCandidate),
+        notes: asArray(g(s, "notes")).map(String),
+    };
+}
+
+// Searches every active external source (or only dataSourceId) for the principal's e-mail / phone. Nothing is linked here.
+export async function discoverIdentity(principalId, dataSourceId) {
+    const qs = dataSourceId ? `?dataSourceId=${seg(dataSourceId)}` : "";
+    const res = await apiFetch(`/api/IdentityLinking/principal/${seg(principalId)}/discover${qs}`, { method: "POST", timeoutMs: 90000 });
+    if (!res.ok) return notFound(res, "This data principal or data source was not found.");
+    const d = res.data || {};
+    return { ...res, data: { checkedAt: g(d, "checkedAtUtc"), sources: asArray(g(d, "sources")).map(normDiscoverySource) } };
+}
+
+// Links the key behind one candidate token (the token is valid for 30 minutes).
+export async function confirmIdentityLink(candidateToken) {
+    const res = await apiFetch("/api/IdentityLinking/confirm", { method: "POST", body: { candidateToken } });
+    return res.ok ? { ...res, data: normIdentity(res.data) } : res;
+}
+
 /* ---------------- Legal holds ---------------- */
 function normHold(h) {
     return {
@@ -356,6 +462,8 @@ function normJob(j) {
         dryRun: str(j, "dryRunSummaryJson", "DryRunSummaryJson"),
         approvedBy: g(j, "approvedByUserId") ? str(j, "approvedByUserId") : "",
         approvedAt: g(j, "approvedAtUtc"),
+        // Who created the job: that person must not approve it. Empty when the server does not send it.
+        requestedBy: g(j, "requestedByUserId") ? str(j, "requestedByUserId") : "",
         correlationId: str(j, "correlationId", "CorrelationId"),
         idempotencyKey: str(j, "idempotencyKey", "IdempotencyKey"),
         createdAt: g(j, "createdAtUtc"),
@@ -412,4 +520,67 @@ export async function retryJob(id) {
 export async function runDueJobs(batchSize = 10) {
     const res = await apiFetch(`/api/ComplianceJobs/run-due?batchSize=${Number(batchSize) || 10}`, { method: "POST", timeoutMs: 60000 });
     return res.ok ? { ...res, data: { processed: Number(g(res.data || {}, "processedCount") ?? 0) } } : res;
+}
+
+/* ---------------- Job files (Step 9 DSAR export ZIP, Step 10 erasure certificate PDF) ---------------- */
+export const JOB_FILES = {
+    dsar: { path: "dsar-export", accept: "application/zip", fallback: "DSAR_export.zip" },
+    certificate: { path: "certificate", accept: "application/pdf", fallback: "Erasure_certificate.pdf" },
+};
+
+// Downloads the file of a finished job. The browser saves it; the result carries the file name and a SHA-256 to note down.
+export async function downloadJobFile(jobId, kind) {
+    const spec = JOB_FILES[kind];
+    const path = `/api/ComplianceJobs/${seg(jobId)}/${spec.path}`;
+    let res;
+    try {
+        res = await fetch(`${BASE_URL}${path}`, { credentials: "include", headers: { Accept: spec.accept }, cache: "no-store" });
+    } catch {
+        return { ok: false, error: "Cannot reach the server. Check your connection and try again." };
+    }
+    if (!res.ok) {
+        if (res.status === 401) {
+            clearSession();
+            markSessionExpired();
+            const { pathname, search, hash } = window.location;
+            if (/^\/(dashboard|dpo|user)(\/|$)/.test(pathname)) rememberReturnTo(`${pathname}${search}${hash}`);
+            window.location.assign("/login?expired=1");
+            return { ok: false, error: "Your session has expired. Please sign in again." };
+        }
+        if (res.status === 403) {
+            const perm = requiredPermission("GET", path);
+            return { ok: false, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
+        }
+        let message = res.status === 404 ? "This job was not found." : "The file could not be downloaded.";
+        try {
+            const data = await res.json();
+            const m = data?.message ?? data?.Message;
+            if (m) message = m;
+        } catch {
+            // no JSON body: keep the default text
+        }
+        return { ok: false, error: message };
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+    const fileName = match ? decodeURIComponent(match[1]) : spec.fallback;
+    let hash = res.headers.get("X-Content-Hash") || "";
+    if (!hash) {
+        try {
+            const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+            hash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+        } catch {
+            hash = "";
+        }
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { ok: true, fileName, hash, size: blob.size };
 }

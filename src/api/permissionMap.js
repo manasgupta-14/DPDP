@@ -68,6 +68,14 @@ const RULES = [
     ["PATCH", "/api/Grievance/{id}/assign", "Grievances.Manage"],
     ["PATCH", "/api/Grievance/{id}/resolve", "Grievances.Manage"],
     ["POST", "/api/Grievance/{id}/escalate-to-breach", "Breaches.Manage"],
+    ["GET", "/api/ingestion/status", "Ingestion.View"],
+    ["GET", "/api/ingestion/jobs", "Ingestion.View"],
+    ["GET", "/api/ingestion/jobs/{id:guid}", "Ingestion.View"],
+    ["GET", "/api/ingestion/jobs/{id:guid}/failures", "Ingestion.View"],
+    ["POST", "/api/ingestion/direct-db/start", "Ingestion.Manage"],
+    ["GET", "/api/ingestion/provider-credentials", "Ingestion.View"],
+    ["POST", "/api/ingestion/provider-credentials", "Ingestion.Manage"],
+    ["DELETE", "/api/ingestion/provider-credentials/{id:guid}", "Ingestion.Manage"],
     ["POST", "/api/Import/stage", "Import.Manage"],
     ["GET", "/api/Import/batches", "Import.View"],
     ["GET", "/api/Import/batches/{id}", "Import.View"],
@@ -125,7 +133,7 @@ const RULES = [
     ["PUT", "/api/DataSources/{id:guid}", "DataSource.Manage"],
     ["DELETE", "/api/DataSources/{id:guid}", "DataSource.Manage"],
     ["POST", "/api/DataSources/{id:guid}/test-connection", "DataSource.Manage"],
-    ["GET", "/api/SchemaFieldMappings/discover/{id:guid}", "SchemaFieldMapping.Manage"],
+    ["GET", "/api/SchemaFieldMappings/discover/{id:guid}", "Mapping.Manage"],
     ["GET", "/api/SchemaFieldMappings/by-datasource/{id:guid}", "DataSource.View"],
     ["GET", "/api/SchemaFieldMappings/by-inventory/{id:guid}", "DataSource.View"],
     ["POST", "/api/SchemaFieldMappings", "Mapping.Manage"],
@@ -135,6 +143,20 @@ const RULES = [
     ["POST", "/api/PrincipalIdentityMaps", "IdentityMap.Manage"],
     ["GET", "/api/PrincipalIdentityMaps/resolve/{id:guid}", "IdentityMap.Manage"],
     ["DELETE", "/api/PrincipalIdentityMaps/{id:guid}", "IdentityMap.Manage"],
+    ["GET", "/api/MappingVersions/pending", "Mapping.Approve"],
+    ["GET", "/api/MappingVersions/datasource/{id:guid}/status", "DataSource.View"],
+    ["GET", "/api/MappingVersions/datasource/{id:guid}", "DataSource.View"],
+    ["GET", "/api/MappingVersions/{id:guid}", "DataSource.View"],
+    ["POST", "/api/MappingVersions/datasource/{id:guid}/submit", "Mapping.Manage"],
+    ["POST", "/api/MappingVersions/{id:guid}/withdraw", "Mapping.Manage"],
+    ["POST", "/api/MappingVersions/{id:guid}/approve", "Mapping.Approve"],
+    ["POST", "/api/MappingVersions/{id:guid}/reject", "Mapping.Approve"],
+    ["GET", "/api/SchemaSync/datasource/{id:guid}/status", "DataSource.View"],
+    ["POST", "/api/SchemaSync/datasource/{id:guid}/run", "DataSource.Manage"],
+    ["PUT", "/api/SchemaSync/datasource/{id:guid}/settings", "DataSource.Manage"],
+    ["GET", "/api/SchemaSync/datasource/{id:guid}/runs", "DataSource.View"],
+    ["GET", "/api/SchemaSync/datasource/{id:guid}/drift", "DataSource.View"],
+    ["POST", "/api/SchemaSync/drift/{id:guid}/acknowledge", "Mapping.Manage"],
     ["GET", "/api/ComplianceJobs", "ComplianceJob.View"],
     ["GET", "/api/ComplianceJobs/{id:guid}", "ComplianceJob.View"],
     ["POST", "/api/ComplianceJobs/dry-run", "ComplianceJob.Run"],
@@ -142,6 +164,13 @@ const RULES = [
     ["POST", "/api/ComplianceJobs/{id:guid}/cancel", "ComplianceJob.Run"],
     ["POST", "/api/ComplianceJobs/{id:guid}/retry", "ComplianceJob.Run"],
     ["POST", "/api/ComplianceJobs/run-due", "ComplianceJob.Run"],
+    // Steps 6, 8, 9, 10 of the Direct DB connector
+    ["GET", "/api/SchemaSync/datasource/{id:guid}/erasure-readiness", "DataSource.View"],
+    ["POST", "/api/IdentityLinking/principal/{id:guid}/discover", "IdentityMap.Manage"],
+    ["POST", "/api/IdentityLinking/confirm", "IdentityMap.Manage"],
+    ["GET", "/api/ComplianceJobs/{id:guid}/dsar-export", "ComplianceJob.Approve"],
+    ["GET", "/api/ComplianceJobs/{id:guid}/certificate", "ComplianceJob.View"],
+    ["POST", "/api/RetentionPolicy/external-sweep", "RetentionPolicy.Manage"],
 ];
 
 const escapeRx = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -160,8 +189,13 @@ export function requiredPermission(method, path) {
     return hit ? hit[2] : null;
 }
 
+// Approval APIs are for the DPO / Deputy DPO only, so their 403 gets one plain message.
+export const APPROVER_PERMS = ["Mapping.Approve", "ComplianceJob.Approve"];
+export const APPROVER_ONLY_MESSAGE = "Only the DPO or Deputy DPO is authorized to perform this task.";
+
 export function permissionMessage(method, path) {
     const perm = requiredPermission(method, path);
+    if (APPROVER_PERMS.includes(perm)) return APPROVER_ONLY_MESSAGE;
     return perm
         ? `Your role does not have the "${perm}" permission needed for this. Ask an admin to add it in Roles & permissions.`
         : "You do not have permission to do this.";

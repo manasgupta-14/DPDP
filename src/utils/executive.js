@@ -52,6 +52,7 @@ function readSummary(raw) {
     if (!r || (pick(r, "complianceHealthScore") === undefined && pick(r, "totalUsers") === undefined)) return null;
     return {
         score: pick(r, "complianceHealthScore") === undefined ? null : num(pick(r, "complianceHealthScore")),
+        standing: pick(r, "standingLabel") == null ? "" : String(pick(r, "standingLabel")),
         users: num(pick(r, "totalUsers")),
         active: num(pick(r, "activeConsents")),
         pending: num(pick(r, "pendingRequests")),
@@ -174,7 +175,7 @@ export function buildExecutive(data, now = new Date()) {
     const sec = {};
     if (notices) {
         const published = notices.filter((n) => /publish|active|live/i.test(n.status)).length;
-        sec.notice = notices.length === 0 ? { score: 0, detail: "No notice yet", gap: "No privacy notice has been created." } : { score: published ? clampScore(70 + 30 * (published / notices.length)) : 25, detail: `${published}/${notices.length} published`, gap: published ? (published < notices.length ? `${plural(notices.length - published, "notice")} still in draft.` : null) : "Notices exist but none is published." };
+        sec.notice = notices.length === 0 ? (s && s.score === null ? { score: null, detail: "No notice yet" } : { score: 0, detail: "No notice yet", gap: "No privacy notice has been created." }) : { score: published ? clampScore(70 + 30 * (published / notices.length)) : 25, detail: `${published}/${notices.length} published`, gap: published ? (published < notices.length ? `${plural(notices.length - published, "notice")} still in draft.` : null) : "Notices exist but none is published." };
     }
     if (consent) {
         sec.consent = consent.total === 0 ? { score: null, detail: "No records yet" } : { score: clampScore(consent.rate), detail: `${consent.active}/${consent.total} active`, gap: consent.rate < 80 ? `${plural(consent.total - consent.active, "consent record")} ${consent.total - consent.active === 1 ? "is" : "are"} withdrawn, expired or declined.` : null };
@@ -190,7 +191,11 @@ export function buildExecutive(data, now = new Date()) {
     }
     if (retention) {
         sec.retention = { score: clampScore(100 - retention.overdue * 10), detail: retention.overdue ? `${retention.overdue} overdue` : `${retention.activePolicies} active policies`, gap: retention.overdue ? `${plural(retention.overdue, "record")} ${retention.overdue === 1 ? "has" : "have"} passed their retention date.` : retention.activePolicies === 0 ? "No retention policy is active." : null };
-        if (retention.activePolicies === 0 && !retention.overdue) sec.retention.score = 50;
+        // No policy, nothing overdue and no inventory yet = no data. Never invent a 50 for an empty organisation.
+        if (retention.activePolicies === 0 && !retention.overdue) {
+            const hasInventory = !!inv && inv.total > 0;
+            sec.retention = hasInventory ? { ...sec.retention, score: 50 } : { score: null, detail: "No retention policy yet" };
+        }
     } else if (inv && inv.total) {
         const withRet = inventory.filter((i) => num(i.retentionDays) > 0).length;
         sec.retention = { score: clampScore(pct(withRet, inv.total)), detail: `${withRet}/${inv.total} with retention`, gap: withRet < inv.total ? `${plural(inv.total - withRet, "data point")} ${inv.total - withRet === 1 ? "has" : "have"} no retention period.` : null };
@@ -220,7 +225,8 @@ export function buildExecutive(data, now = new Date()) {
     const exposure = atRisk.reduce((t, x) => t + x.max, 0);
     const derived = avg(known.map((x) => x.score));
     // Always worked out from the DPDP areas shown on the card, so the score never contradicts them. No data -> no score.
-    const score = known.length ? derived : null;
+    // DEF-22: when the server says there is no compliance data yet (complianceHealthScore is null), show "No data yet", never a computed number.
+    const score = s && s.score === null ? null : known.length ? derived : null;
 
     const bySec = Object.fromEntries(sections.map((x) => [x.key, x]));
     const mod = (key, title, icon, keys, codes, max, to, recs, extra = []) => {
@@ -315,7 +321,7 @@ export function buildExecutive(data, now = new Date()) {
         categories = Object.entries(c).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value).slice(0, 5);
     }
     const health = [
-        { key: "consent", label: "Consent active", value: consent ? consent.rate : camp && camp.accepted + camp.rejected ? pct(camp.accepted, camp.accepted + camp.rejected) : null, to: "/dashboard/consent" },
+        { key: "consent", label: "Consent active", value: consent ? (consent.total ? consent.rate : null) : camp && camp.accepted + camp.rejected ? pct(camp.accepted, camp.accepted + camp.rejected) : null, to: "/dashboard/consent" },
         { key: "rights", label: "Requests on time", value: reqStats ? (reqStats.open ? pct(reqStats.onTrack, reqStats.open) : reqStats.total ? 100 : null) : null, to: "/dashboard/rights-requests" },
         { key: "inventory", label: "Inventory documented", value: inv && inv.total ? inv.coverage : null, to: "/dashboard/inventory" },
         { key: "breach", label: "Breaches triaged", value: incidents ? (incidents.length ? pct(incidents.filter((i) => i.severity && !sameText(i.status, "open")).length, incidents.length) : null) : null, to: "/dashboard/breach" },
@@ -330,6 +336,8 @@ export function buildExecutive(data, now = new Date()) {
         summary: s,
         score,
         scoreBand: band(score),
+        // DEF-22: when the server reports no compliance data (null score), show its own label ("N/A" / "Not Started"), never a made-up "Good standing".
+        noDataLabel: s && s.score === null ? s.standing || "N/A" : null,
         severity,
         requests: reqStats,
         consent,

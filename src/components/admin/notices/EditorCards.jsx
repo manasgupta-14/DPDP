@@ -2,6 +2,7 @@ import { LANGS, LAYOUTS, basisLabel, formatDateTime, translationState } from "..
 import { DEFAULT_COLOR, isHex } from "../../../utils/noticeTemplate.js";
 import { field, panel } from "../../shared/ui.js";
 import { LangChips, StatusPill } from "./NoticeBadges.jsx";
+import { only } from "../../../utils/validate.js";
 
 const lbl = "block text-sm font-medium text-ink-2";
 const err = "mt-1 block text-xs text-bad-ink";
@@ -44,13 +45,13 @@ export function ContentCard({ form, set, errors, readOnly, isNew, busy }) {
             <div className="space-y-4">
                 <label className={lbl}>
                     Title <span className="text-bad-ink">*</span>
-                    <input value={form.title} onChange={set("title")} maxLength={150} disabled={busy} placeholder="How we use your information" className={field} aria-invalid={!!errors.title} />
+                    <input value={form.title} onChange={only("title", set("title"))} maxLength={150} disabled={busy} placeholder="How we use your information" className={field} aria-invalid={!!errors.title} />
                     <span className={err}>{errors.title}</span>
                 </label>
                 {isNew && (
                     <label className={lbl}>
                         Code <span className="text-bad-ink">*</span>
-                        <input value={form.code} onChange={set("code")} maxLength={100} disabled={busy} placeholder="general_service_notice" className={`${field} font-mono`} aria-invalid={!!errors.code} />
+                        <input value={form.code} onChange={only("anyCode", set("code"))} maxLength={100} disabled={busy} placeholder="general_service_notice" className={`${field} font-mono`} aria-invalid={!!errors.code} />
                         <span className={hint}>Short unique code. All versions of this notice share it.</span>
                         <span className={err}>{errors.code}</span>
                     </label>
@@ -91,14 +92,14 @@ export function DesignCard({ form, set, errors, readOnly, busy }) {
             <div className="grid gap-4 sm:grid-cols-2">
                 <label className={lbl}>
                     Logo URL
-                    <input value={form.logoUrl} onChange={set("logoUrl")} disabled={busy} placeholder="https://.../logo.svg" className={field} />
+                    <input value={form.logoUrl} onChange={only("url", set("logoUrl"))} disabled={busy} placeholder="https://.../logo.svg" className={field} />
                     <span className={hint}>Shown at the top of the consent page.</span>
                 </label>
                 <label className={lbl}>
                     Primary color
                     <div className="mt-1.5 flex items-center gap-2">
                         <input type="color" value={swatch} onChange={set("primaryColor")} disabled={busy} aria-label="Pick a colour" className="h-[42px] w-12 shrink-0 cursor-pointer rounded-xl border border-line bg-surface p-1" />
-                        <input value={form.primaryColor} onChange={set("primaryColor")} disabled={busy} placeholder="#2B59C3" className={`${field} mt-0 font-mono`} aria-invalid={!!errors.primaryColor} />
+                        <input value={form.primaryColor} onChange={only("hex", set("primaryColor"))} disabled={busy} placeholder="#2B59C3" className={`${field} mt-0 font-mono`} aria-invalid={!!errors.primaryColor} />
                     </div>
                     <span className={err}>{errors.primaryColor}</span>
                 </label>
@@ -182,7 +183,7 @@ export function TranslationsCard({ form, setTr, readOnly, busy }) {
                                 ) : <p className="mt-3 text-xs text-ink-3">Not translated.</p>
                             ) : (
                                 <div className="mt-3 space-y-3">
-                                    <label className={lbl}>Title ({l.label})<input value={tr.title} onChange={setTr(l.code, "title")} disabled={busy} className={field} /></label>
+                                    <label className={lbl}>Title ({l.label})<input value={tr.title} onChange={only("title", setTr(l.code, "title"))} disabled={busy} className={field} /></label>
                                     <label className={lbl}>Summary ({l.label})<textarea value={tr.summary} onChange={setTr(l.code, "summary")} rows={4} disabled={busy} className={`${field} resize-y`} /></label>
                                 </div>
                             )}
