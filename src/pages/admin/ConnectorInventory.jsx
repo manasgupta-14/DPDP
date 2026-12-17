@@ -76,7 +76,8 @@ export default function ConnectorInventory() {
     };
 
     const current = sources.find((s) => s.id === sourceId);
-    const lastScan = data.items.length ? new Date(Math.max(...data.items.map((t) => new Date(t.lastScannedAtUtc).getTime()))).toLocaleString() : "";
+    const scanTimes = data.items.map((t) => new Date(t.lastScannedAtUtc).getTime()).filter((n) => Number.isFinite(n));
+    const lastScan = scanTimes.length ? new Date(Math.max(...scanTimes)).toLocaleString() : "";
 
     return (
         <div className="space-y-6" style={{ animation: "pg-rise .6s ease-out both" }}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CONNECTION_MODES, createDataSource, DB_TYPES, defaultPortOf, deleteDataSource, getDataSource, healthLabel, HEALTH_TONE, labelOf, modeLabel, testDataSource, updateDataSource } from "../../../api/connector.js";
+import { CONNECTION_MODES, createDataSource, DB_TYPES, defaultPortOf, deleteDataSource, explainConnectError, getDataSource, healthLabel, HEALTH_TONE, labelOf, modeLabel, testDataSource, updateDataSource } from "../../../api/connector.js";
 import { getOrgHierarchy } from "../../../api/orgUnit.js";
 import { flatten } from "../../../utils/orgUnit.js";
 import { formatDate } from "../../../utils/breach.js";
@@ -80,7 +80,7 @@ function validate(form, saved) {
 // One test-connection answer -> what the table shows under Health.
 const toResult = (res) => (res.ok
     ? { ok: res.data.healthy, text: res.data.message || res.data.status, warning: res.data.warning, executionHealthy: res.data.executionHealthy, discoveryCanWrite: res.data.discoveryCanWrite }
-    : { ok: false, text: res.error, warning: "", executionHealthy: null });
+    : { ok: false, text: explainConnectError(res.error), warning: "", executionHealthy: null });
 
 // Write-login badge. After a passing test: true = OK, false = failed, null = none saved. Otherwise: just saved or not.
 function WriteBadge({ source, result }) {
@@ -169,7 +169,7 @@ function SourceForm({ source, onClose, onSaved }) {
         setAction(andTest ? "test" : "save");
         setError("");
         const res = editing ? await updateDataSource(source.id, form) : await createDataSource(form);
-        if (!res.ok) { setAction(""); return setError(res.error); }
+        if (!res.ok) { setAction(""); return setError(explainConnectError(res.error)); }
         const name = form.name.trim();
         // Every save of an external source is tested right away.
         if (internal) {
@@ -398,6 +398,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                                             <p className="break-all font-mono text-xs text-ink">{s.host}{s.port ? `:${s.port}` : ""}</p>
                                                             <p className="text-xs text-muted">{s.databaseName || "-"}</p>
                                                             {s.trustCert && <span className="mt-0.5 block text-xs text-warn-ink">Certificate not verified</span>}
+                                                            <span className="mt-0.5 block text-xs text-muted">{s.lastScanAt ? `Tables scanned ${formatDate(s.lastScanAt)}` : "Tables not scanned yet"}</span>
                                                         </>
                                                     ) : <span className="text-xs font-medium text-warn-ink">Edit to add host details</span>}
                                             </td>
@@ -417,6 +418,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                                 {r?.warning && <span className="mt-1 block max-w-[260px] break-words text-xs text-warn-ink">{r.warning}</span>}
                                             </td>
                                             <td className={`${td} whitespace-nowrap pr-5 text-right`}>
+                                                {!internal && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${encodeURIComponent(s.id)}`)} className="mr-4 font-semibold text-brand-ink hover:underline">Tables</button>}
                                                 {manage && <button type="button" onClick={() => test(s)} disabled={testing === s.id} className="font-semibold text-brand-ink hover:underline disabled:opacity-50">{testing === s.id ? "Testing..." : "Test connection"}</button>}
                                                 {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "form", item: s }); }} className="ml-4 font-semibold text-brand-ink hover:underline">Edit</button>}
                                                 {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "delete", item: s }); }} className="ml-4 font-semibold text-bad-ink hover:underline">Delete</button>}

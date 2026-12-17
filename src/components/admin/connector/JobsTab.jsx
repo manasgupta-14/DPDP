@@ -7,7 +7,7 @@ import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, td, th } from "./bits.jsx";
-import { shortId } from "./helpers.js";
+import { shortId, usePrincipalNames } from "./helpers.js";
 import { only } from "../../../utils/validate.js";
 
 const APPROVABLE = 1; // AwaitingApproval
@@ -73,7 +73,7 @@ function DryRunTable({ job }) {
         <>
             <div className="overflow-x-auto rounded-lg border border-line">
                 <table className="w-full min-w-[620px]">
-                    <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Mapping version</th><th className={th}>{dsar ? "Columns to export" : "Columns to erase"}</th><th className={th}>Exempt</th><th className={th}>Legal hold</th><th className={`${th} pr-4`}>Est. rows</th></tr></thead>
+                    <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Mapping version</th><th className={th}>{dsar ? "Columns to export" : "Columns to erase"}</th><th className={th}>Exempt</th><th className={th}>Legal hold</th><th className={`${th} pr-4`}>Columns planned</th></tr></thead>
                     <tbody className="divide-y divide-line">
                         {list.map((s) => (
                             <tr key={s.dataSourceId ?? s.sourceName}>
@@ -135,7 +135,7 @@ function Steps({ job, sources }) {
     return (
         <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[780px]">
-                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Status</th><th className={th}>Estimated</th><th className={th}>{dsar ? "Rows exported" : "Matched"}</th><th className={th}>{dsar ? "Changed" : "Affected"}</th><th className={th}>{dsar ? "Re-check" : "Verification"}</th><th className={`${th} pr-4`}>Retries</th></tr></thead>
+                <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Status</th><th className={th}>Columns planned</th><th className={th}>{dsar ? "Rows exported" : "Rows matched"}</th><th className={th}>{dsar ? "Rows changed" : "Rows affected"}</th><th className={th}>{dsar ? "Re-check" : "Verification"}</th><th className={`${th} pr-4`}>Retries</th></tr></thead>
                 <tbody className="divide-y divide-line">
                     {job.steps.map((s) => (
                         <tr key={s.id} className="align-top">
@@ -193,7 +193,7 @@ function NewJobForm({ sources, onClose, onCreated }) {
                     <select value={type} onChange={(e) => setType(Number(e.target.value))} disabled={busy} className={field}>
                         {JOB_TYPES.filter((t) => t.value === 0 || t.value === 2).map((t) => <option key={t.value} value={t.value} disabled={!t.enabled}>{t.enabled ? t.label : `${t.label} (not available yet)`}</option>)}
                     </select>
-                    <span className="mt-1 block text-xs text-muted">Erasure, Retention sweep and DSAR export can run. A DSAR export only reads the data (it changes nothing in the sources) and needs a data principal. Correction is rejected by the server until it is enabled.</span>
+                    <span className="mt-1 block text-xs text-muted">Erasure and DSAR export are created here. A DSAR export only reads the data (it changes nothing in the sources) and needs a data principal. Retention sweeps are started from the Retention page. Correction is rejected by the server until it is enabled.</span>
                     <span className={errText}>{errors.type}</span>
                 </label>
                 <div className={lbl}>Data principal {!needsPrincipal && <span className="font-normal text-muted">(optional for a retention sweep)</span>}
@@ -288,7 +288,9 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
     };
 
     const j = state.job;
+    const detailIds = useMemo(() => (j?.dataPrincipalId ? [j.dataPrincipalId] : []), [j]);
     const partialMasks = usePartialMaskCount(j);
+    const principal = usePrincipalNames(detailIds);
     const isDsar = j?.type === JOB_TYPE_DSAR;
     const ownJob = !!j?.requestedBy && j.requestedBy.toLowerCase() === currentUserId();
     const finished = !!j && (j.status === 4 || j.status === 5); // PartiallyCompleted / Completed: the server issues files for both
@@ -307,6 +309,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                                 {j.completedAt && <span>· Finished {formatDate(j.completedAt)}</span>}
                                 {running && <span className="inline-flex items-center gap-1 text-brand-ink"><Icon name="refresh" className="h-3 w-3 animate-spin" />Updating live</span>}
                             </div>
+                            {j.dataPrincipalId && <p className="mt-1 text-sm text-ink-2">For <span className="font-semibold text-ink">{principal(j.dataPrincipalId).label}</span>{principal(j.dataPrincipalId).ref ? <span className="font-mono text-xs text-muted"> · {principal(j.dataPrincipalId).ref}</span> : null}</p>}
                             <p className="mt-1 break-all font-mono text-[11px] text-muted">ID {j.id}{j.dataPrincipalId ? ` · principal ${j.dataPrincipalId}` : ""}</p>
                         </div>
                         {j.status === 7 && j.steps.some((s) => parseStepError(s.error).message) && (
@@ -315,7 +318,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                                 {j.steps.filter((s) => parseStepError(s.error).message).map((s, k) => <span key={s.id ?? k} className="mt-1 block text-sm break-words">{s.dataSourceName ? `${s.dataSourceName}: ` : ""}{parseStepError(s.error).message}</span>)}
                             </Alert>
                         )}
-                        {j.status === 7 && <Alert tone="warning">A source is blocked by an active legal hold, so this job cannot be approved or completed. Release the hold, or cancel the job.</Alert>}
+                        {j.status === 7 && <Alert tone="warning">A blocked job cannot be approved or retried. Fix the reason shown above (legal hold, missing approved mapping, schema change or missing identity link), then create a <b>new dry run</b>. Cancel this job if it is no longer needed.</Alert>}
                         {j.status === 2 && <Alert tone="info">Queued. The worker runs it as soon as it is due. If a source fails for a temporary reason (timeout, deadlock, network) the job is retried up to {RETRY_POLICY.maxAttempts} times with a growing wait ({RETRY_POLICY.backoff}). After that it is marked Failed.</Alert>}
                         {j.status === 3 && <Alert tone="info">Running. If you cancel it now, the worker notices at its next check and stops without changing the job any further.</Alert>}
                         {j.status === 4 && <Alert tone="warning">Partially completed: some sources finished and some did not. This job does <b>not</b> run again by itself. Fix the cause shown on the failed step, then use <b>Retry job</b>; only failed steps run again.</Alert>}
@@ -371,10 +374,23 @@ export default function JobsTab({ sources, query }) {
         return () => { active = false; };
     }, [status]);
 
+    const principalIds = useMemo(() => state.rows.map((j) => j.dataPrincipalId), [state.rows]);
+    const principal = usePrincipalNames(principalIds);
     const rows = useMemo(() => {
         const q = (query || "").trim().toLowerCase();
-        return state.rows.filter((j) => !q || [j.id, j.dataPrincipalId, labelOf(JOB_TYPES, j.type), labelOf(JOB_STATUSES, j.status)].some((v) => String(v).toLowerCase().includes(q)));
-    }, [state.rows, query]);
+        return state.rows.filter((j) => !q || [j.id, j.dataPrincipalId, principal(j.dataPrincipalId).label, principal(j.dataPrincipalId).ref, labelOf(JOB_TYPES, j.type), labelOf(JOB_STATUSES, j.status)].some((v) => String(v ?? "").toLowerCase().includes(q)));
+    }, [state.rows, query, principal]);
+
+    const anyActive = state.rows.some((j) => ACTIVE.has(j.status));
+    useEffect(() => {
+        if (!anyActive) return undefined;
+        let active = true;
+        const t = setInterval(async () => {
+            const res = await getComplianceJobs(status);
+            if (active && res.ok) setState({ loading: false, rows: res.data, error: "" });
+        }, 6000);
+        return () => { active = false; clearInterval(t); };
+    }, [anyActive, status]);
 
     const runDue = async () => {
         setRunning(true);
@@ -416,7 +432,7 @@ export default function JobsTab({ sources, query }) {
                                         <tr key={j.id} tabIndex={0} role="button" onClick={() => setModal({ kind: "detail", id: j.id })} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setModal({ kind: "detail", id: j.id }); } }} className="cursor-pointer align-top hover:bg-brand-soft/40 focus-visible:bg-brand-soft/40 focus-visible:outline-none">
                                             <td className={`${td} pl-5`}><p className="font-medium text-ink">{labelOf(JOB_TYPES, j.type)}</p><p className="font-mono text-xs text-muted">{shortId(j.id)}</p></td>
                                             <td className={td}><Pill tone={toneOf(JOB_STATUSES, j.status)}>{labelOf(JOB_STATUSES, j.status)}</Pill></td>
-                                            <td className={`${td} font-mono text-[13px]`} title={j.dataPrincipalId}>{j.dataPrincipalId ? shortId(j.dataPrincipalId) : "All (sweep)"}</td>
+                                            <td className={td} title={j.dataPrincipalId}>{j.dataPrincipalId ? (principal(j.dataPrincipalId).known ? <><p className="font-medium text-ink">{principal(j.dataPrincipalId).label}</p>{principal(j.dataPrincipalId).ref && <p className="font-mono text-xs text-muted">{principal(j.dataPrincipalId).ref}</p>}</> : <span className="font-mono text-[13px]">{shortId(j.dataPrincipalId)}</span>) : "All (sweep)"}</td>
                                             <td className={td}>{j.steps.length ? `${done} of ${j.steps.length} sources done` : "-"}</td>
                                             <td className={td}>{formatDate(j.createdAt)}</td>
                                             <td className={`${td} pr-5 text-right font-semibold text-brand-ink`}>{j.status === APPROVABLE ? "Review" : "Open"}</td>

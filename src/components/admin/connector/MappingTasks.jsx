@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getPendingVersions } from "../../../api/mappingVersions.js";
 import { canNow } from "../../../auth/access.js";
@@ -14,25 +14,25 @@ export default function MappingTasks({ onCount }) {
     const [items, setItems] = useState([]);
     const [error, setError] = useState("");
 
-    const load = useCallback(async () => {
-        if (!allowed) return;
-        const res = await getPendingVersions();
-        if (res.ok) {
-            const mine = res.data.filter((v) => v.id && v.canApprove); // the submitter cannot approve their own version
-            setItems(mine);
-            setError("");
-            onCount?.(mine.length);
-        } else if (!res.denied) {
-            setError(res.error || "Could not load mapping approvals.");
-        }
-    }, [allowed, onCount]);
-
     useEffect(() => {
-        load();
-        const onVisible = () => { if (document.visibilityState === "visible") load(); };
+        if (!allowed) return undefined;
+        let active = true;
+        const run = () => getPendingVersions().then((res) => {
+            if (!active) return;
+            if (res.ok) {
+                const mine = res.data.filter((v) => v.id && v.canApprove); // the submitter cannot approve their own version
+                setItems(mine);
+                setError("");
+                onCount?.(mine.length);
+            } else if (!res.denied) {
+                setError(res.error || "Could not load mapping approvals.");
+            }
+        });
+        run();
+        const onVisible = () => { if (document.visibilityState === "visible") run(); };
         document.addEventListener("visibilitychange", onVisible);
-        return () => document.removeEventListener("visibilitychange", onVisible);
-    }, [load]);
+        return () => { active = false; document.removeEventListener("visibilitychange", onVisible); };
+    }, [allowed, onCount]);
 
     if (!allowed || (!items.length && !error)) return null;
 

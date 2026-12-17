@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createMapping, deactivateMapping, discoverColumns, ERASE_ACTIONS, getMapping, getMappingsByDataSource, labelOf, MASK_STRATEGIES, updateMapping } from "../../../api/connector.js";
 import { getDataInventory } from "../../../api/dataInventory.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
-import { field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
+import { dangerBtn, field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
 import { Empty, ErrorState, errText, lbl, Pill, Shimmer, SourceSelect, td, th } from "./bits.jsx";
 import { only } from "../../../utils/validate.js";
 
@@ -13,24 +13,23 @@ const ID_RX = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSaved }) {
     const editing = !!mapping;
-    const [form, setForm] = useState(() => ({
+    const [initialForm] = useState(() => ({
         schema: "dbo", table: "", column: "", dataType: "", lookupKey: "", inventoryId: "", action: 0, mask: 3, exempt: false, basis: "", active: true,
         ...(preset || {}),
         ...(mapping ? { schema: mapping.schema, table: mapping.table, column: mapping.column, dataType: mapping.dataType, lookupKey: mapping.lookupKey, inventoryId: mapping.inventoryId, action: mapping.action, mask: mapping.mask, exempt: mapping.exempt, basis: mapping.basis, active: mapping.active } : {}),
     }));
+    const [form, setForm] = useState(initialForm);
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const set = (k) => (e) => {
         const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-        touched.current = true;
         setForm((f) => ({ ...f, [k]: v }));
         setErrors((er) => ({ ...er, [k]: undefined }));
     };
     const needsMask = Number(form.action) === 0;
     const [loading, setLoading] = useState(editing);
     const [loadFailed, setLoadFailed] = useState(false);
-    const touched = useRef(false); // user already typed: the fresh copy must not overwrite it
 
     // Edit: load the latest copy of this mapping (GET /api/SchemaFieldMappings/{id}) so the form never shows stale values.
     useEffect(() => {
@@ -40,12 +39,13 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
             if (!active) return;
             if (res.ok) {
                 const m = res.data;
-                if (!touched.current) setForm((f) => ({ ...f, schema: m.schema, table: m.table, column: m.column, dataType: m.dataType, lookupKey: m.lookupKey, inventoryId: m.inventoryId, action: m.action, mask: m.mask, exempt: m.exempt, basis: m.basis, active: m.active }));
+                // Only refresh the fields while the form is still untouched: what the user already typed must not be overwritten.
+                setForm((f) => (JSON.stringify(f) === JSON.stringify(initialForm) ? { ...f, schema: m.schema, table: m.table, column: m.column, dataType: m.dataType, lookupKey: m.lookupKey, inventoryId: m.inventoryId, action: m.action, mask: m.mask, exempt: m.exempt, basis: m.basis, active: m.active } : f));
             } else { setLoadFailed(true); setError(res.error || "Could not load the latest copy of this mapping."); }
             setLoading(false);
         });
         return () => { active = false; };
-    }, [editing, mapping?.id]);
+    }, [editing, mapping?.id, initialForm]);
 
     const submit = async (e) => {
         e.preventDefault();
@@ -145,6 +145,8 @@ export default function MappingsTab({ sources, query }) {
     const [disc, setDisc] = useState({ open: false, loading: false, rows: [], error: "", schema: "", table: "" });
     const [modal, setModal] = useState(null);
     const [flash, setFlash] = useState("");
+    const [confirmRemove, setConfirmRemove] = useState(null);
+    const [removing, setRemoving] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -180,11 +182,17 @@ export default function MappingsTab({ sources, query }) {
 
     const remove = async (m) => {
         setFlash("");
+        setRemoving(true);
         const res = await deactivateMapping(m.id);
+        setRemoving(false);
+        setConfirmRemove(null);
         if (!res.ok) return setMaps((s) => ({ ...s, error: res.error }));
-        setFlash(`${m.table}.${m.column} mapping deactivated.`);
+        setFlash(`${m.table}.${m.column} mapping deactivated. Send a new version for approval so jobs stop using it.`);
         loadMaps(sourceId, showInactive);
     };
+
+    // Same table already mapped: reuse its lookup key so the admin does not retype it for every column.
+    const lookupFor = (c) => maps.rows.find((m) => m.schema === c.schema && m.table === c.table && m.lookupKey)?.lookupKey || "";
 
     const rows = useMemo(() => {
         const q = (query || "").trim().toLowerCase();
@@ -214,6 +222,7 @@ export default function MappingsTab({ sources, query }) {
             ) : (
                 <>
                     <ErrorState error={maps.error} onRetry={() => loadMaps(sourceId, showInactive)} />
+                    <Alert tone="info">Changes here are saved as live mappings only. Erasure and export jobs run on the last <b>approved</b> version, so send your changes for approval in the <b>Mapping approval</b> tab.</Alert>
                     {rows.some((m) => m.active && !m.exempt && m.action === 0 && m.mask === 4) && <Alert tone="warning">{rows.filter((m) => m.active && !m.exempt && m.action === 0 && m.mask === 4).length} mapped column(s) use Partial mask. Erasure keeps their last 4 characters, so this is <b>partial, not full erasure</b>.</Alert>}
                     <div className={`${panel} overflow-hidden`}>
                         <div className="border-b border-line px-5 py-3.5 text-sm font-semibold text-ink">Mapped columns</div>
@@ -238,7 +247,7 @@ export default function MappingsTab({ sources, query }) {
                                                 <td className={td}><Pill tone={m.active ? "ok" : "muted"}>{m.active ? "Active" : "Inactive"}</Pill></td>
                                                 <td className={`${td} whitespace-nowrap pr-5 text-right`}>
                                                     {manage && <button type="button" onClick={() => setModal({ kind: "form", item: m })} className="font-semibold text-brand-ink hover:underline">Edit</button>}
-                                                    {manage && m.active && <button type="button" onClick={() => remove(m)} className="ml-4 font-semibold text-bad-ink hover:underline">Deactivate</button>}
+                                                    {manage && m.active && <button type="button" onClick={() => setConfirmRemove(m)} className="ml-4 font-semibold text-bad-ink hover:underline">Deactivate</button>}
                                                 </td>
                                             </tr>
                                         ))}
@@ -268,8 +277,10 @@ export default function MappingsTab({ sources, query }) {
                                                     <td className={td}>{c.sqlType}</td>
                                                     <td className={td}>{c.nullable ? "Yes" : "No"}</td>
                                                     <td className={`${td} pr-5 text-right`}>
-                                                        {c.mapped ? <Pill tone="ok">Mapped</Pill> : manage ? (
-                                                            <button type="button" onClick={() => setModal({ kind: "form", item: null, preset: { schema: c.schema, table: c.table, column: c.column, dataType: c.sqlType } })} className="font-semibold text-brand-ink hover:underline">Map</button>
+                                                        {c.mapped ? <Pill tone="ok">Mapped</Pill> : !(ID_RX.test(c.schema) && ID_RX.test(c.table) && ID_RX.test(c.column)) ? (
+                                                            <Pill tone="warn" title="Kavach can only map names with letters, digits and underscore, not starting with a digit. Rename the column in the database or ask the DBA for a view with a plain name.">Name not supported</Pill>
+                                                        ) : manage ? (
+                                                            <button type="button" onClick={() => setModal({ kind: "form", item: null, preset: { schema: c.schema, table: c.table, column: c.column, dataType: c.sqlType, lookupKey: lookupFor(c) } })} className="font-semibold text-brand-ink hover:underline">Map</button>
                                                         ) : null}
                                                     </td>
                                                 </tr>
@@ -281,6 +292,18 @@ export default function MappingsTab({ sources, query }) {
                         </div>
                     )}
                 </>
+            )}
+            {confirmRemove && (
+                <Modal title="Deactivate mapping" onClose={() => !removing && setConfirmRemove(null)}>
+                    <div className={`${panel} mx-auto max-w-md space-y-4 p-5 sm:p-6`}>
+                        <h2 className="pr-8 text-lg font-semibold">Deactivate {confirmRemove.table}.{confirmRemove.column}?</h2>
+                        <p className="text-sm text-ink-3">The column is no longer part of the live mappings. Jobs keep using the last approved version until you send and get a new version approved.</p>
+                        <div className="flex justify-end gap-2.5">
+                            <button type="button" onClick={() => setConfirmRemove(null)} disabled={removing} className={ghostBtn}>Cancel</button>
+                            <button type="button" onClick={() => remove(confirmRemove)} disabled={removing} className={dangerBtn}>{removing ? "Deactivating..." : "Deactivate"}</button>
+                        </div>
+                    </div>
+                </Modal>
             )}
             {modal?.kind === "form" && <MappingForm dataSourceId={sourceId} mapping={modal.item} preset={modal.preset} inventory={inventory} onClose={() => setModal(null)} onSaved={done} />}
         </>
