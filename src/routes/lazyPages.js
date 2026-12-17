@@ -3,6 +3,7 @@ import { lazy } from "react";
 export const AdminLayout = lazy(() => import("../layouts/AdminLayout.jsx"));
 export const AddUsers = lazy(() => import("../pages/admin/AddUsers.jsx"));
 export const BulkImport = lazy(() => import("../pages/admin/BulkImport.jsx"));
+export const DataIngestion = lazy(() => import("../pages/admin/DataIngestion.jsx"));
 export const AdminProfile = lazy(() => import("../pages/admin/AdminProfile.jsx"));
 export const Campaigns = lazy(() => import("../pages/admin/Campaigns.jsx"));
 export const Dashboard = lazy(() => import("../pages/admin/Dashboard.jsx"));

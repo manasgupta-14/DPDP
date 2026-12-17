@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { getBatches } from "../../api/imports.js";
 import BatchList from "../../components/admin/imports/BatchList.jsx";
 import BatchReview from "../../components/admin/imports/BatchReview.jsx";
@@ -77,6 +77,12 @@ export default function BulkImport() {
                     </button>}
                 </div>
             </header>
+
+            {canNow(["Ingestion.View"]) && (
+                <Alert tone="info" action={<Link to="/dashboard/ingestion" className="shrink-0 font-semibold text-brand-ink hover:underline">Open Data ingestion</Link>}>
+                    Loading lakhs or crores of people, or reading them straight from a customer's database? Use Data ingestion instead of a CSV file.
+                </Alert>
+            )}
 
             {error && <Alert action={<button type="button" onClick={load} className="shrink-0 font-semibold underline">Retry</button>}>{error}</Alert>}
 
