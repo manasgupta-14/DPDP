@@ -91,13 +91,15 @@ function WriteBadge({ source, result }) {
     return <Pill tone={source.hasExecution ? "ok" : "muted"} title={title}>Write {source.hasExecution ? "set" : "not set"}</Pill>;
 }
 
-const checkbox = "mt-0.5 h-4 w-4 shrink-0 rounded border-line-strong text-brand focus:ring-focus";
+const checkbox = "h-4 w-4 shrink-0 rounded border-line-strong text-brand focus:ring-focus";
+const card = "rounded-[14px] border border-line bg-surface p-4 sm:p-5";
+const cardTitle = "flex flex-wrap items-center gap-2.5 text-base font-semibold text-ink";
 
 // One login (username + password), laid out on the same 3-column grid as the rest of the form.
 // `keepHint` = a blank password keeps the saved one.
 function LoginFields({ idPrefix, userLabel, passLabel, user, pass, onUser, onPass, userError, passError, disabled, keepHint, userPlaceholder }) {
     return (
-        <div className="grid gap-x-4 sm:grid-cols-3">
+        <div className="mt-3 grid gap-x-4 sm:grid-cols-2">
             <label className={lbl}>{userLabel}
                 <input id={`${idPrefix}-user`} value={user} onChange={onUser} disabled={disabled} maxLength={128} autoComplete="off" spellCheck={false} placeholder={userPlaceholder} className={field} />
                 <span className={errText}>{userError}</span>
@@ -180,7 +182,7 @@ function SourceForm({ source, onClose, onSaved }) {
         setAction("");
         onSaved(`"${name}" ${editing ? "updated" : "saved"}. ${test.text}`, { id, result: test });
     };
-    const submit = (e) => { e.preventDefault(); run(false); };
+    const submit = (e) => { e.preventDefault(); run(true); };
 
     const legacy = editing && !internal && saved && !saved.host; // saved before host details were stored
     const keepDisc = editing && !!saved?.discoveryUser && form.discUser.trim() === saved.discoveryUser;
@@ -190,95 +192,112 @@ function SourceForm({ source, onClose, onSaved }) {
     const orgName = getSession()?.organizationName;
     const blocked = busy || loading || loadFailed;
 
+    const engineName = labelOf(DB_TYPES, form.dbType);
+    const modeName = labelOf(CONNECTION_MODES, form.mode);
+    const subtitle = editing ? [saved?.name || source.name, engineName, modeName].filter(Boolean).join(" · ") : `Data connectors${orgName ? ` / ${orgName}` : ""}`;
+    const readSet = editing && !!saved?.discoveryUser;
+    const writeSet = editing && !!saved?.hasExecution && !form.removeExecution;
+    const setExecUser = (e) => patch({ execUser: e.target.value, writeOpen: e.target.value.trim() !== "" });
+
     return (
         <Modal title={editing ? "Edit data source" : "Add data source"} onClose={() => !busy && onClose()}>
-            <form onSubmit={submit} noValidate className={`${panel} max-h-[88vh] space-y-4 overflow-y-auto p-5 sm:p-6`}>
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pr-8">
-                    <h2 className="flex items-center gap-2.5 text-lg font-semibold"><Icon name="database" className="h-5 w-5 text-brand-ink" />{editing ? "Edit data source" : "Add data source"}</h2>
-                    <p className="text-sm text-muted">Data connectors{orgName ? ` / ${orgName}` : ""}</p>
-                </div>
-                <label className={lbl}>Source name
-                    <input value={form.name} onChange={only("title", set("name"))} disabled={busy} maxLength={120} placeholder="e.g. Hostel database" className={field} />
-                    <span className={errText}>{errors.name}</span>
-                </label>
-                <div className="grid gap-x-4 sm:grid-cols-3">
-                    <label className={lbl}>Org unit
-                        <select value={form.orgUnitId} onChange={set("orgUnitId")} disabled={busy} className={field}>
-                            <option value="">Whole organisation</option>
-                            {units.map((u) => <option key={u.id} value={u.id}>{`${"— ".repeat(u.depth - 1)}${u.name}`}</option>)}
-                        </select>
-                    </label>
-                    <label className={lbl}>Connector mode
-                        <select value={form.mode} onChange={set("mode")} disabled={busy || internal} className={field}>
-                            {CONNECTION_MODES.map((m) => <option key={m.value} value={m.value} disabled={!m.enabled}>{m.enabled ? m.label : `${m.label} (coming soon)`}</option>)}
-                        </select>
-                    </label>
-                    <label className={lbl}>Database engine
-                        <select value={form.dbType} onChange={setType} disabled={busy || editing} className={field}>
-                            {DB_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                        </select>
-                        {editing && <span className="mt-1 block text-xs text-muted">Cannot be changed after creation.</span>}
-                    </label>
+            <form onSubmit={submit} noValidate className={`${panel} max-h-[90vh] overflow-y-auto p-5 sm:p-7`}>
+                <div className="pr-10">
+                    <h2 className="text-xl font-semibold tracking-tight text-ink">{editing ? "Edit data source" : "Add data source"}</h2>
+                    <p className="mt-0.5 text-sm text-muted">{subtitle}</p>
                 </div>
 
-                {!internal && (
-                    <>
-                        {legacy && <Alert tone="warning">This source was saved before host details were stored. Enter the host, port, database and the logins once; after that it is saved in the new format.</Alert>}
-
-                        <div className="grid gap-x-4 sm:grid-cols-3">
-                            <label className={lbl}>Host
-                                <input value={form.host} onChange={only("host", set("host"))} disabled={busy} maxLength={255} autoComplete="off" spellCheck={false} placeholder="e.g. hosteldb.university.edu" className={field} />
-                                <span className={errText}>{errors.host}</span>
+                <div className="mt-5 space-y-4">
+                    <section className={card} aria-labelledby="ds-src">
+                        <h3 id="ds-src" className={cardTitle}><Icon name="layout" className="h-[18px] w-[18px]" />Source</h3>
+                        <label className={`${lbl} mt-3`}>Source name
+                            <input value={form.name} onChange={only("title", set("name"))} disabled={busy} maxLength={120} placeholder="e.g. Hostel database" className={field} />
+                            <span className={errText}>{errors.name}</span>
+                        </label>
+                        <div className="mt-3 grid gap-x-4 sm:grid-cols-3">
+                            <label className={lbl}>Org unit
+                                <select value={form.orgUnitId} onChange={set("orgUnitId")} disabled={busy} className={field}>
+                                    <option value="">Whole organisation</option>
+                                    {units.map((u) => <option key={u.id} value={u.id}>{`${"— ".repeat(u.depth - 1)}${u.name}`}</option>)}
+                                </select>
                             </label>
-                            <label className={lbl}>Port
-                                <input value={form.port} onChange={setPort} disabled={busy} inputMode="numeric" autoComplete="off" placeholder={String(defaultPortOf(form.dbType) ?? "")} className={field} />
-                                <span className={errText}>{errors.port}</span>
+                            <label className={lbl}>Connector mode
+                                <select value={form.mode} onChange={set("mode")} disabled={busy || internal} className={field}>
+                                    {CONNECTION_MODES.map((m) => <option key={m.value} value={m.value} disabled={!m.enabled}>{m.enabled ? m.label : `${m.label} (coming soon)`}</option>)}
+                                </select>
                             </label>
-                            <label className={lbl}>Database
-                                <input value={form.databaseName} onChange={only("dbName", set("databaseName"))} disabled={busy} maxLength={128} autoComplete="off" spellCheck={false} placeholder="e.g. hostel_db" className={field} />
-                                <span className={errText}>{errors.databaseName}</span>
+                            <label className={lbl}>Database engine
+                                <select value={form.dbType} onChange={setType} disabled={busy || editing} className={field}>
+                                    {DB_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                                </select>
+                                {editing && <span className="mt-1 block text-xs text-muted">Cannot be changed after creation.</span>}
                             </label>
                         </div>
+                    </section>
 
-                        <LoginFields idPrefix="disc" userLabel="Read-only username" passLabel="Password" user={form.discUser} pass={form.discPass} onUser={set("discUser")} onPass={set("discPass")} userError={errors.discUser} passError={errors.discPass} disabled={busy} keepHint={keepDisc} userPlaceholder="e.g. kavach_reader" />
+                    {internal ? (
+                        <p className="rounded-[12px] border border-line bg-soft px-4 py-3 text-sm text-ink-3">Internal uses Kavach&apos;s own database. No host, port, database or login is needed.</p>
+                    ) : (
+                        <>
+                            {legacy && <Alert tone="warning">This source was saved before host details were stored. Enter the host, port, database and the logins once; after that it is saved in the new format.</Alert>}
 
-                        <p className="flex items-center gap-2 text-sm text-ink-3"><Icon name="lock" className="h-4 w-4 shrink-0" />TLS required. Password is encrypted on save and never shown again{editing ? "; leave it blank to keep the saved one" : ""}.</p>
-                        <label className="flex items-start gap-2.5 text-sm text-ink-2">
-                            <input type="checkbox" checked={form.trust} onChange={(e) => patch({ trust: e.target.checked })} disabled={busy} className={checkbox} />
-                            <span><span className="font-medium">Trust server certificate</span>
-                                <span className="mt-0.5 block text-xs text-muted">The connection is always encrypted. Tick this only for a server with a self-signed certificate: the data is still encrypted, but Kavach cannot verify that it reached the right server.</span>
-                            </span>
-                        </label>
-                        {form.trust && <Alert tone="warning">Certificate check band hai, production mein mat use kijiye.</Alert>}
-
-                        {!form.writeOpen ? (
-                            <button type="button" onClick={() => patch({ writeOpen: true })} disabled={busy} className="text-sm font-semibold text-brand-ink hover:underline disabled:opacity-50">+ Add write login</button>
-                        ) : (
-                            <fieldset className="space-y-2 rounded-[12px] border border-line p-4">
-                                <legend className="px-1.5 text-sm font-semibold text-ink">Write login (erasure ke liye)</legend>
-                                <p className="text-xs text-muted">Optional. Allowed to mask, nullify or delete rows. Normally added after the DPO has approved the mapping.</p>
-                                <LoginFields idPrefix="exec" userLabel="Write username" passLabel="Password" user={form.execUser} pass={form.execPass} onUser={set("execUser")} onPass={set("execPass")} userError={errors.execUser} passError={errors.execPass} disabled={execOff} keepHint={keepExec} userPlaceholder="e.g. kavach_writer" />
-                                {editing && saved?.hasExecution ? (
-                                    <label className="flex items-center gap-2 text-sm text-ink-2">
-                                        <input type="checkbox" checked={form.removeExecution} onChange={(e) => patch({ removeExecution: e.target.checked })} disabled={busy} className={checkbox} />
-                                        Write login hatao
+                            <section className={card} aria-labelledby="ds-conn">
+                                <h3 id="ds-conn" className={cardTitle}><Icon name="database" className="h-[18px] w-[18px]" />Connection</h3>
+                                <div className="mt-3 grid gap-x-4 sm:grid-cols-[1fr_9rem]">
+                                    <label className={lbl}>Host
+                                        <input value={form.host} onChange={only("host", set("host"))} disabled={busy} maxLength={255} autoComplete="off" spellCheck={false} placeholder="e.g. hosteldb.university.edu" className={field} />
+                                        <span className={errText}>{errors.host}</span>
                                     </label>
-                                ) : (
-                                    <button type="button" onClick={() => patch({ writeOpen: false, execUser: "", execPass: "" })} disabled={busy} className="text-sm font-semibold text-ink-3 hover:underline disabled:opacity-50">Do not add a write login</button>
+                                    <label className={lbl}>Port
+                                        <input value={form.port} onChange={setPort} disabled={busy} inputMode="numeric" autoComplete="off" placeholder={String(defaultPortOf(form.dbType) ?? "")} className={field} />
+                                        <span className={errText}>{errors.port}</span>
+                                    </label>
+                                </div>
+                                <label className={`${lbl} mt-3`}>Database
+                                    <input value={form.databaseName} onChange={only("dbName", set("databaseName"))} disabled={busy} maxLength={128} autoComplete="off" spellCheck={false} placeholder="e.g. hostel_db" className={field} />
+                                    <span className={errText}>{errors.databaseName}</span>
+                                </label>
+                                <label className="mt-3 flex items-center gap-2.5 text-sm text-ink-2">
+                                    <input type="checkbox" checked={form.trust} onChange={(e) => patch({ trust: e.target.checked })} disabled={busy} className={checkbox} />
+                                    Trust server certificate (testing only)
+                                </label>
+                                {form.trust && <p className="mt-2 text-xs text-warn-ink">Certificate check band hai. Data encrypted rehta hai, par Kavach sahi server verify nahi kar sakta. Production mein mat use kijiye.</p>}
+                            </section>
+
+                            <section className={card} aria-labelledby="ds-read">
+                                <h3 id="ds-read" className={cardTitle}>
+                                    <Icon name="eye" className="h-[18px] w-[18px]" />Read login
+                                    {editing && <Pill tone={readSet ? "ok" : "muted"}>{readSet ? "Read set" : "Read not set"}</Pill>}
+                                </h3>
+                                <p className="mt-1 text-sm text-muted">Used for test, scan, suggestions, DSAR export. Must not be able to change data.</p>
+                                <LoginFields idPrefix="disc" userLabel="Username" passLabel="Password" user={form.discUser} pass={form.discPass} onUser={set("discUser")} onPass={set("discPass")} userError={errors.discUser} passError={errors.discPass} disabled={busy} keepHint={keepDisc} userPlaceholder="e.g. kavach_read" />
+                            </section>
+
+                            <section className={card} aria-labelledby="ds-write">
+                                <h3 id="ds-write" className={cardTitle}>
+                                    <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+                                    Write login (optional)
+                                    {editing && <Pill tone={writeSet ? "ok" : "muted"}>{writeSet ? "Write set" : "Write not set"}</Pill>}
+                                </h3>
+                                <p className="mt-1 text-sm text-muted">Used only by erasure jobs after DPO approval. Grant UPDATE and DELETE on in-scope tables only.</p>
+                                <LoginFields idPrefix="exec" userLabel="Username" passLabel="Password" user={form.execUser} pass={form.execPass} onUser={setExecUser} onPass={set("execPass")} userError={errors.execUser} passError={errors.execPass} disabled={execOff} keepHint={keepExec} userPlaceholder="e.g. kavach_write" />
+                                {editing && saved?.hasExecution && (
+                                    <label className="mt-3 flex items-center gap-2.5 text-sm text-ink-2">
+                                        <input type="checkbox" checked={form.removeExecution} onChange={(e) => patch({ removeExecution: e.target.checked })} disabled={busy} className={checkbox} />
+                                        Remove write login
+                                    </label>
                                 )}
-                            </fieldset>
-                        )}
-                    </>
-                )}
-                <Alert>{error}</Alert>
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        {!internal && <button type="button" onClick={() => run(true)} disabled={blocked} className={ghostBtn}>{action === "test" ? "Saving and testing..." : "Test connection"}</button>}
-                        <button type="submit" disabled={blocked} className={primaryBtn}>{action === "save" ? "Saving..." : action === "test" ? "Testing..." : loading ? "Loading..." : editing ? "Save changes" : "Save source"}</button>
-                    </div>
-                    <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
+                            </section>
+                        </>
+                    )}
                 </div>
-                {!internal && <p className="text-xs text-muted">Saving also tests the connection.</p>}
+
+                <div className="mt-4"><Alert>{error}</Alert></div>
+                <p className="mt-4 text-sm text-muted">Passwords are stored encrypted and never shown again. A changed username needs its password.</p>
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
+                    <button type="button" onClick={onClose} disabled={busy} className={ghostBtn}>Cancel</button>
+                    <button type="submit" disabled={blocked} className={primaryBtn}>{action ? "Saving and testing..." : loading ? "Loading..." : internal ? "Save" : "Save and test"}</button>
+                </div>
             </form>
         </Modal>
     );
