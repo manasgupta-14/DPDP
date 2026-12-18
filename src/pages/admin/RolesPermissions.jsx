@@ -178,18 +178,20 @@ export default function RolesPermissions() {
                                 {!query && !roles.some((r) => DPO_RE.test(String(r.name))) && (
                                     <tr className="border-b border-line align-top last:border-0">
                                         <td className="py-3 pr-3">
-                                            <p className="font-medium">Data Protection</p>
+                                            <p className="font-medium">DPO</p>
                                         </td>
                                         <td className="py-3 pr-3">
                                             <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] font-semibold text-warn-ink">Not created yet</span>
-                                            <p className="mt-1.5 text-xs text-muted">Reviews DPIAs. Users with this role sign in to the DPO panel.</p>
+                                            <p className="mt-1.5 text-xs text-muted">This role is not created automatically. A super admin creates it here, then chooses what it can do, including the approval permissions.</p>
                                         </td>
                                         <td className="py-3 pr-3 tabular-nums text-ink-3">0</td>
                                         <td className="py-3 text-right">
-                                            {canManage && (
+                                            {canManage && isSuper ? (
                                                 <Link to="/dashboard/roles/new?preset=dpo" className="whitespace-nowrap text-sm font-semibold text-brand-ink hover:underline">
                                                     Create role
                                                 </Link>
+                                            ) : (
+                                                <span className="text-xs text-muted">Super admin only</span>
                                             )}
                                         </td>
                                     </tr>

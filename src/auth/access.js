@@ -1,13 +1,18 @@
 import { useMemo } from "react";
 import { getSession } from "./authStore.js";
 
+// Approval permissions are never covered by a wildcard ("*", "Mapping.*"): the server wants the exact name in the token.
+// SuperAdmin and SystemAdmin do not get them by default, and any other role holds them only when a role editor turned them on.
+const EXACT_ONLY = new Set(["mapping.approve", "compliancejob.approve"]);
+
 export function hasPermission(list, permission) {
     if (!permission) return true;
     const want = String(permission).toLowerCase();
     const group = `${want.split(".")[0]}.*`;
+    const wildcards = !EXACT_ONLY.has(want);
     return (list || []).some((p) => {
         const have = String(p).toLowerCase();
-        return have === want || have === group || have === "*";
+        return have === want || (wildcards && (have === group || have === "*"));
     });
 }
 
@@ -20,19 +25,12 @@ export function sessionPermissions() {
     return getSession()?.permissions ?? [];
 }
 
-// The server keeps these two for the DPO / DeputyDPO role only and does not accept wildcards ("*", "Mapping.*") for them.
-// Any other role gets 403, so the UI must not show or call them either.
-const APPROVER_ONLY = new Set(["mapping.approve", "compliancejob.approve"]);
-const isApproverSession = () => [].concat(getSession()?.role ?? []).some((r) => /^(dpo|deputydpo)$/i.test(String(r).replace(/[\s_-]/g, "")));
-
+// What the signed-in user holds right now. Menu items, Approve / Reject buttons and the DSAR download all ask this.
 export const canNow = (permissions) => {
     const wanted = [].concat(permissions ?? []);
     if (wanted.length === 0) return true;
     const have = sessionPermissions();
-    return wanted.some((p) => {
-        if (!APPROVER_ONLY.has(String(p).toLowerCase())) return hasPermission(have, p);
-        return isApproverSession() && have.some((h) => String(h).toLowerCase() === String(p).toLowerCase());
-    });
+    return wanted.some((p) => hasPermission(have, p));
 };
 
 // Org-wide roles see every branch. Everyone else is limited to their own org unit ("deny by default").

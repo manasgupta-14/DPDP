@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { formatWhen } from "../../../utils/bulkImport.js";
-import { CHANNEL_LABEL, JOB_STATUSES, fmtCount } from "../../../utils/ingestion.js";
+import { CHANNEL_LABEL, JOB_STATUSES, SHOW_PROVIDER_KEYS, fmtCount } from "../../../utils/ingestion.js";
 import { panel } from "../../shared/ui.js";
 import { JobBadge } from "./Badges.jsx";
 
@@ -19,7 +19,7 @@ export default function JobList({ jobs, loading, query, onOpen, onStart }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-lg font-semibold">Loads</h2>
-                    <p className="mt-0.5 text-xs text-muted">Every load from a database or a connected system, newest first. Open one to see what was added and what was rejected.</p>
+                    <p className="mt-0.5 text-xs text-muted">Every load, newest first. Open one to see what was added and what was rejected.</p>
                 </div>
                 <label className="block text-xs font-semibold text-ink-2">
                     Status
@@ -36,7 +36,7 @@ export default function JobList({ jobs, loading, query, onOpen, onStart }) {
                 <div className="py-14 text-center">
                     <p className="text-sm font-semibold text-ink">{jobs.length === 0 ? "No loads yet" : "No loads match"}</p>
                     <p className="mx-auto mt-1 max-w-sm text-xs text-muted">
-                        {jobs.length === 0 ? "Start one from a connected database, or give a system a key so it can push people to Kavach." : "Try another status."}
+                        {jobs.length === 0 ? (SHOW_PROVIDER_KEYS ? "Start one from a connected database, or give a system a key so it can push people to Kavach." : "Start one from a connected database.") : "Try another status."}
                     </p>
                     {jobs.length === 0 && onStart && (
                         <button type="button" onClick={onStart} className="mt-3 text-sm font-semibold text-brand-ink hover:underline">Load from a database</button>

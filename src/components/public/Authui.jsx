@@ -65,11 +65,11 @@ export function PasswordInput({ id, value, onChange, error, placeholder, autoCom
     );
 }
 
-export function SubmitButton({ loading, children }) {
+export function SubmitButton({ loading, disabled = false, children }) {
     return (
         <button
             type="submit"
-            disabled={loading}
+            disabled={loading || disabled}
             className="kx-btn-primary flex w-full items-center justify-center gap-2 rounded-[10px] bg-brand px-5 py-3 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(16,24,40,0.08)] hover:bg-brand-strong focus:outline-none focus-visible:ring-3 focus-visible:ring-focus/40 disabled:cursor-not-allowed disabled:opacity-70"
         >
             {loading && (

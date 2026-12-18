@@ -10,7 +10,7 @@ import useBranches from "./useBranches.js";
 const dbLabel = (value) => DB_TYPES.find((t) => t.value === Number(value))?.label ?? "Database";
 
 // Loads people straight from a connected customer database (read-only login, page by page).
-export default function DirectDbCard({ sources, ready, onStarted }) {
+export default function DirectDbCard({ sources, ready, reason = "", checking = false, onStarted }) {
     const { allowed: canPickBranch, branches } = useBranches();
     const [sourceId, setSourceId] = useState("");
     const [schemaName, setSchemaName] = useState("");
@@ -88,7 +88,7 @@ export default function DirectDbCard({ sources, ready, onStarted }) {
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
                 <button type="button" disabled={!sourceId || !ready || busy} onClick={() => setConfirming(true)} className={primaryBtn}>Start loading</button>
-                {!ready && <span className="text-xs text-warn-ink">Loading is paused until the pipeline is ready.</span>}
+                {!ready && <span className="text-xs text-warn-ink">{checking ? "Checking if the pipeline is ready..." : reason || "Loading is paused until the pipeline is ready."}</span>}
             </div>
             <p className="mt-3 text-xs text-muted">Needs: the data source's personal-data columns are mapped (Data connectors, Field mappings) and the table has a lookup key column. Only one load per data source can run at a time.</p>
 

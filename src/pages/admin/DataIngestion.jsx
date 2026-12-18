@@ -13,13 +13,13 @@ import PipelineStatus from "../../components/admin/ingestion/PipelineStatus.jsx"
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
 import { ghostBtn } from "../../components/shared/ui.js";
-import { isRunning } from "../../utils/ingestion.js";
+import { SHOW_PROVIDER_KEYS, isRunning } from "../../utils/ingestion.js";
 
 // [key, label, permission needed to see the tab]
 const TABS = [
     ["jobs", "Loads", ["Ingestion.View"]],
     ["direct", "Load from a database", ["Ingestion.Manage"]],
-    ["push", "Systems that push people", ["Ingestion.View"]],
+    ...(SHOW_PROVIDER_KEYS ? [["push", "Systems that push people", ["Ingestion.View"]]] : []),
 ];
 
 export default function DataIngestion() {
@@ -146,8 +146,8 @@ export default function DataIngestion() {
                     <JobList jobs={jobs} loading={jobsLoading} query={query} onOpen={(id) => { setActiveId(id); setNotice(""); }} onStart={canNow(["Ingestion.Manage"]) ? () => setPicked("direct") : undefined} />
                 </>
             )}
-            {tab === "direct" && <DirectDbCard sources={sources} ready={status?.ready === true} onStarted={started} />}
-            {tab === "push" && (
+            {tab === "direct" && <DirectDbCard sources={sources} ready={status?.ready === true} reason={status?.reason || statusError} checking={!status && !statusError} onStarted={started} />}
+            {SHOW_PROVIDER_KEYS && tab === "push" && (
                 <>
                     <CredentialsCard />
                     <HowToSend />
