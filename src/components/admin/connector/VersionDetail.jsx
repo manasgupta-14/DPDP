@@ -96,7 +96,7 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
                             </div>
                         </div>
                         {state.detail.liveChangedSinceSubmit && v.status === PENDING && <Alert tone="warning">The live mappings have changed since this version was submitted. The approver is reviewing a snapshot that is now out of date — consider withdrawing and submitting again.</Alert>}
-                        {selfBlocked && v.status === PENDING && <Alert tone="info">You submitted this version, so you cannot approve or reject it. Ask the DPO or Deputy DPO.</Alert>}
+                        {selfBlocked && v.status === PENDING && <Alert tone="info">You submitted this version, so you cannot approve or reject it. Another person with the approval permission must decide.</Alert>}
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                             <div className="rounded-lg border border-line p-3"><p className="text-xs text-muted">Columns</p><p className="text-lg font-semibold text-ink">{v.mappingCount}</p></div>
                             <div className="rounded-lg border border-line p-3"><p className="text-xs text-muted">Tables</p><p className="text-lg font-semibold text-ink">{v.tableCount}</p></div>

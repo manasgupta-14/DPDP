@@ -4,6 +4,8 @@ import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components
 import { inputClass } from "../../components/public/authStyles.js";
 import { getSession, homePath, isAuthenticated, loginUser } from "../../auth/authStore.js";
 import { clearSessionExpired, takeReturnTo } from "../../auth/tokenStorage.js";
+import { tooManyMessage } from "../../api/client.js";
+import { useCooldown } from "../../hooks/useCooldown.js";
 import { only, isEmail } from "../../utils/validate.js";
 
 
@@ -16,6 +18,9 @@ export default function Login() {
     const [errors, setErrors] = useState({});
     const [formError, setFormError] = useState("");
     const [loading, setLoading] = useState(false);
+    // 429 from the server: keep the button shut for Retry-After seconds and say how long is left.
+    const wait = useCooldown();
+    const shownError = wait.active ? tooManyMessage(wait.seconds) : formError;
     // The banner is already showing, so the "expired" memory is no longer needed.
     useEffect(() => {
         if (sessionExpired) clearSessionExpired();
@@ -50,12 +55,17 @@ export default function Login() {
     // One step: backend checks the password and sets the session cookie (no OTP on login).
     const onSubmit = async (e) => {
         e.preventDefault();
-        if (!validate()) return;
+        if (wait.active || !validate()) return;
         setLoading(true);
         const result = await loginUser(form);
         if (!result.ok) {
             setLoading(false);
-            setFormError(result.error);
+            if (result.retryAfter) {
+                wait.start(result.retryAfter);
+                setFormError("");
+            } else {
+                setFormError(result.error);
+            }
             return;
         }
         // Keep the button busy until the redirect so the sign-in page does not flash.
@@ -71,21 +81,21 @@ export default function Login() {
             footer={<>Need access? Contact your organisation administrator.</>}
         >
                 <form onSubmit={onSubmit} noValidate className="space-y-5">
-                    {sessionExpired && !formError && (
+                    {sessionExpired && !shownError && (
                         <div role="status" className="rounded-lg border border-warn/30 bg-warn/5 px-3.5 py-2.5 text-sm text-warn-ink">
                             Your session has expired. Please sign in again.
                         </div>
                     )}
 
-                    {location.state?.passwordReset && !formError && !sessionExpired && (
+                    {location.state?.passwordReset && !shownError && !sessionExpired && (
                         <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-3.5 py-2.5 text-sm text-ok-ink">
                             Your password has been reset. Sign in with your new password.
                         </div>
                     )}
 
-                    {formError && (
+                    {shownError && (
                         <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">
-                            {formError}
+                            {shownError}
                         </div>
                     )}
 
@@ -113,7 +123,7 @@ export default function Login() {
                         </Link>
                     </div>
 
-                    <SubmitButton loading={loading}>{loading ? "Signing in" : "Sign in"}</SubmitButton>
+                    <SubmitButton loading={loading} disabled={wait.active}>{loading ? "Signing in" : wait.active ? `Try again in ${wait.seconds}s` : "Sign in"}</SubmitButton>
                 </form>
         </AuthLayout>
     );

@@ -24,12 +24,6 @@ export function normalizeModules(data) {
 
 export const allPermissionIds = (modules) => modules.flatMap((m) => m.actions.map((a) => a.id));
 
-// Approval permissions may be given to the DPO and DeputyDPO roles only.
-export const isApproverRoleName = (name) => /^(dpo|deputydpo)$/i.test(String(name ?? "").replace(/[\s_-]/g, ""));
-export const isDeputyDpoName = (name) => /^deputydpo$/i.test(String(name ?? "").replace(/[\s_-]/g, ""));
-export const approvalPermissionIds = (modules) =>
-    modules.flatMap((m) => m.actions.filter((a) => APPROVER_PERMS.includes(a.systemName)).map((a) => a.id));
-
 export function validateRole({ roleName, description }, selectedCount) {
     const e = {};
     if (!roleName.trim()) e.roleName = "Enter a role name.";
@@ -70,6 +64,8 @@ const normKey = (key) => {
 };
 
 // Ids of permissions the signed-in user does NOT hold themselves. They cannot hand those to a role.
+// The two approval permissions are the exception: they are open for every role, and a SuperAdmin / SystemAdmin
+// (who do not hold them by default) may switch them on for their own role. The server has the final say.
 // Returns null when the comparison cannot be made (no permissions in the token, or the names never line up),
 // so the screen is never locked by mistake.
 export function lockedPermissionIds(modules, myPermissions) {
@@ -79,6 +75,7 @@ export function lockedPermissionIds(modules, myPermissions) {
     let matched = false;
     for (const m of modules) {
         for (const a of m.actions) {
+            if (APPROVER_PERMS.includes(a.systemName)) continue;
             const want = `${part(m.name)}.${part(a.name)}`;
             const group = `${part(m.name)}.*`;
             if (mine.includes(want) || mine.includes(group)) matched = true;

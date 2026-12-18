@@ -189,9 +189,9 @@ export function requiredPermission(method, path) {
     return hit ? hit[2] : null;
 }
 
-// Approval APIs are for the DPO / Deputy DPO only, so their 403 gets one plain message.
+// Approval permissions are off for SuperAdmin and SystemAdmin by default; any role can have them when a role editor turns them on.
 export const APPROVER_PERMS = ["Mapping.Approve", "ComplianceJob.Approve"];
-export const APPROVER_ONLY_MESSAGE = "Only the DPO or Deputy DPO is authorized to perform this task.";
+export const APPROVER_ONLY_MESSAGE = "Your role does not have the approval permission. Ask an administrator to turn it on for your role in Roles & permissions, then sign out and sign in again.";
 
 export function permissionMessage(method, path) {
     const perm = requiredPermission(method, path);

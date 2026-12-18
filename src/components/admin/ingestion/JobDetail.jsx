@@ -135,7 +135,7 @@ export default function JobDetail({ jobId, onBack }) {
                         </dl>
                     </section>
 
-                    {job.failed > 0 && <FailureTable jobId={job.id} total={job.failed} />}
+                    {job.failed > 0 && <FailureTable jobId={job.id} total={job.failed} dataSourceId={job.dataSourceId} />}
                 </>
             )}
         </div>
