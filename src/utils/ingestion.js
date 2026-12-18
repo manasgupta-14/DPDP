@@ -30,9 +30,8 @@ export const CHANNEL_LABEL = {
 
 export const isRunning = (status) => status === JOB_STATUS.RUNNING;
 
-// Provider keys for systems that push people (webhook) wait for the next backend step, where each key gets a data source.
-// Flip this to true when that step ships; the screens for it are already in place.
-export const SHOW_PROVIDER_KEYS = false;
+// Webhook keys: each key belongs to one ApiBridge data source.
+export const SHOW_PROVIDER_KEYS = true;
 
 // A rejected row whose message starts with "Review:" has a possible match that a person must settle by hand.
 export const needsManualLink = (reason) => /^review:/i.test(String(reason ?? "").trim());

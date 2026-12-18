@@ -10,7 +10,7 @@ import { CredentialBadge } from "./Badges.jsx";
 import { NewCredentialModal, SecretModal } from "./CredentialModals.jsx";
 import useBranches from "./useBranches.js";
 
-export default function CredentialsCard() {
+export default function CredentialsCard({ sources = [] }) {
     const canManage = canNow(["Ingestion.Manage"]);
     const { branches } = useBranches();
     const [rows, setRows] = useState([]);
@@ -59,10 +59,12 @@ export default function CredentialsCard() {
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 className="text-lg font-semibold">Keys for connected systems</h2>
-                    <p className="mt-0.5 max-w-2xl text-xs text-muted">Each system that pushes people to Kavach (a cloud ERP, or the on-prem agent) gets its own key. Revoke a key and that system is locked out at once.</p>
+                    <p className="mt-0.5 max-w-2xl text-xs text-muted">Each system that pushes people to Kavach (a cloud ERP, or the on-prem agent) gets its own key. Each key belongs to one API Bridge data source. Revoke a key and that system is locked out at once.</p>
                 </div>
-                {canManage && <button type="button" onClick={() => setCreating(true)} className={primaryBtn}><span aria-hidden className="text-base leading-none">+</span> New key</button>}
+                {canManage && <button type="button" onClick={() => setCreating(true)} disabled={sources.length === 0} title={sources.length === 0 ? "Add an API Bridge data source first" : undefined} className={primaryBtn}><span aria-hidden className="text-base leading-none">+</span> New key</button>}
             </div>
+
+            {canManage && sources.length === 0 && <div className="mt-4"><Alert tone="warning">No API Bridge data source yet. Add one in Data connectors (Connector mode: API Bridge), then create its key here.</Alert></div>}
 
             {error && <div className="mt-4"><Alert action={<button type="button" onClick={load} className="shrink-0 font-semibold underline">Retry</button>}>{error}</Alert></div>}
 
@@ -77,10 +79,11 @@ export default function CredentialsCard() {
                 )
             ) : (
                 <div className="mt-4 overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-left text-sm">
+                    <table className="w-full min-w-[880px] text-left text-sm">
                         <thead>
                             <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
                                 <th className="py-2 pr-3 font-semibold">Name</th>
+                                <th className="py-2 pr-3 font-semibold">Data source</th>
                                 <th className="py-2 pr-3 font-semibold">Provider key</th>
                                 <th className="py-2 pr-3 font-semibold">Belongs to</th>
                                 <th className="py-2 pr-3 font-semibold">Expires</th>
@@ -95,6 +98,7 @@ export default function CredentialsCard() {
                                 return (
                                     <tr key={c.id} className="border-b border-line last:border-0">
                                         <td className="py-3 pr-3 font-medium text-ink">{c.name}</td>
+                                        <td className="py-3 pr-3 text-ink-3">{c.dataSourceName || "-"}</td>
                                         <td className="py-3 pr-3 font-mono text-xs text-ink-3">{c.providerKey}</td>
                                         <td className="py-3 pr-3 text-ink-3">{c.orgUnitId ? branchName[c.orgUnitId] || "A branch" : "Whole organisation"}</td>
                                         <td className="py-3 pr-3 text-ink-3">{c.expiresAt ? formatWhen(c.expiresAt) : "Never"}</td>
@@ -111,7 +115,7 @@ export default function CredentialsCard() {
                 </div>
             )}
 
-            {creating && <NewCredentialModal branches={branches} onClose={() => setCreating(false)} onCreated={(c) => { setCreating(false); setCreated(c); load(); }} />}
+            {creating && <NewCredentialModal sources={sources} branches={branches} onClose={() => setCreating(false)} onCreated={(c) => { setCreating(false); setCreated(c); load(); }} />}
             {created && <SecretModal credential={created} onClose={() => setCreated(null)} />}
 
             {revoking && (

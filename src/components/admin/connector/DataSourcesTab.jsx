@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CONNECTION_MODES, createDataSource, DB_TYPES, defaultPortOf, deleteDataSource, explainConnectError, getDataSource, healthLabel, HEALTH_TONE, labelOf, modeLabel, testDataSource, updateDataSource } from "../../../api/connector.js";
+import { CONNECTION_MODES, createDataSource, DB_TYPES, defaultPortOf, deleteDataSource, explainConnectError, getDataSource, healthLabel, HEALTH_TONE, isApiBridge, labelOf, modeLabel, testDataSource, updateDataSource } from "../../../api/connector.js";
 import { getOrgHierarchy } from "../../../api/orgUnit.js";
 import { flatten } from "../../../utils/orgUnit.js";
 import { formatDate } from "../../../utils/breach.js";
@@ -41,7 +41,7 @@ function validate(form, saved) {
     const name = form.name.trim();
     if (!name) e.name = "Source name is required.";
     else if (name.length > 120) e.name = "Max 120 characters.";
-    if (Number(form.dbType) === 0) return e; // Internal: nothing to connect to
+    if (Number(form.dbType) === 0 || isApiBridge(form.mode)) return e; // Internal and API Bridge: nothing to connect to
 
     const host = form.host.trim();
     if (!host) e.host = "Host is required.";
@@ -123,6 +123,8 @@ function SourceForm({ source, onClose, onSaved }) {
     const busy = action !== "";
     const [error, setError] = useState("");
     const internal = Number(form.dbType) === 0;
+    const bridge = isApiBridge(form.mode);
+    const noConn = internal || bridge;
     const [loading, setLoading] = useState(editing);
     const [loadFailed, setLoadFailed] = useState(false);
 
@@ -176,6 +178,12 @@ function SourceForm({ source, onClose, onSaved }) {
             setAction("");
             return onSaved(`"${name}" ${editing ? "updated" : "saved"}.`);
         }
+        if (bridge) {
+            const id = res.data?.id || source?.id;
+            const st = await testDataSource(id);
+            setAction("");
+            return onSaved(`"${name}" ${editing ? "updated" : "saved"}. Status: ${st.ok ? healthLabel(st.data.status) : "not checked"}.`, { id, result: toResult(st) });
+        }
         if (!andTest) setAction("test");
         const id = res.data?.id || source?.id;
         const test = toResult(await testDataSource(id));
@@ -184,7 +192,7 @@ function SourceForm({ source, onClose, onSaved }) {
     };
     const submit = (e) => { e.preventDefault(); run(true); };
 
-    const legacy = editing && !internal && saved && !saved.host; // saved before host details were stored
+    const legacy = editing && !noConn && saved && !saved.host; // saved before host details were stored
     const keepDisc = editing && !!saved?.discoveryUser && form.discUser.trim() === saved.discoveryUser;
     const keepExec = editing && !!saved?.hasExecution && !!saved?.executionUser && form.execUser.trim() === saved.executionUser;
     const execOff = busy || form.removeExecution;
@@ -222,7 +230,7 @@ function SourceForm({ source, onClose, onSaved }) {
                                 </select>
                             </label>
                             <label className={lbl}>Connector mode
-                                <select value={form.mode} onChange={set("mode")} disabled={busy || internal} className={field}>
+                                <select value={form.mode} onChange={set("mode")} disabled={busy || internal || editing} className={field}>
                                     {CONNECTION_MODES.map((m) => <option key={m.value} value={m.value} disabled={!m.enabled}>{m.enabled ? m.label : `${m.label} (coming soon)`}</option>)}
                                 </select>
                             </label>
@@ -233,9 +241,12 @@ function SourceForm({ source, onClose, onSaved }) {
                                 {editing && <span className="mt-1 block text-xs text-muted">Cannot be changed after creation.</span>}
                             </label>
                         </div>
+                        {editing && <p className="mt-2 text-xs text-muted">Connector mode cannot be changed after creation.</p>}
                     </section>
 
-                    {internal ? (
+                    {bridge ? (
+                        <p className="rounded-[12px] border border-line bg-soft px-4 py-3 text-sm text-ink-3">API Bridge: the other system sends data with a webhook key (Data ingestion &gt; Systems that push people). No host, port, database or login is needed. The engine is for information only.</p>
+                    ) : internal ? (
                         <p className="rounded-[12px] border border-line bg-soft px-4 py-3 text-sm text-ink-3">Internal uses Kavach&apos;s own database. No host, port, database or login is needed.</p>
                     ) : (
                         <>
@@ -386,6 +397,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                 {rows.map((s) => {
                                     const r = results[s.id];
                                     const internal = Number(s.dbType) === 0;
+                                    const bridge = isApiBridge(s.mode);
                                     return (
                                         <tr key={s.id} className="align-top hover:bg-soft">
                                             <td className={`${td} pl-5`}><p className="font-medium text-ink">{s.name}</p><p className="text-xs text-muted">Added {formatDate(s.createdAt)}</p></td>
@@ -393,6 +405,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                             <td className={td}>{internal ? "Built-in" : modeLabel(s.mode)}</td>
                                             <td className={td}>
                                                 {internal ? <span className="text-muted">Kavach internal database</span>
+                                                    : bridge ? <span className="text-muted">Data is pushed by the other system</span>
                                                     : s.host ? (
                                                         <>
                                                             <p className="break-all font-mono text-xs text-ink">{s.host}{s.port ? `:${s.port}` : ""}</p>
@@ -403,7 +416,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                                     ) : <span className="text-xs font-medium text-warn-ink">Edit to add host details</span>}
                                             </td>
                                             <td className={td}>
-                                                {internal ? <span className="text-muted">Not needed</span> : (
+                                                {internal ? <span className="text-muted">Not needed</span> : bridge ? <Pill tone="info">Webhook</Pill> : (
                                                     <div className="flex flex-wrap gap-1.5">
                                                         <Pill tone={s.hasDiscovery ? "ok" : "muted"} title={s.discoveryUser ? `Username: ${s.discoveryUser}` : undefined}>Read {s.hasDiscovery ? "set" : "not set"}</Pill>
                                                         <WriteBadge source={s} result={r} />
@@ -414,11 +427,11 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                             <td className={td}>
                                                 <Pill tone={HEALTH_TONE[String(s.health).toLowerCase()] || "muted"}>{healthLabel(s.health)}</Pill>
                                                 <span className="mt-1 block text-xs text-muted">{s.checkedAt ? `Checked ${formatDate(s.checkedAt)}` : "Never checked"}</span>
-                                                {r && <span className={`mt-1 block max-w-[260px] break-words text-xs ${r.ok ? "text-ok-ink" : "text-bad-ink"}`}>{r.text}</span>}
+                                                {r && <span className={`mt-1 block max-w-[260px] break-words text-xs ${r.ok ? "text-ok-ink" : isApiBridge(s.mode) ? "text-ink-3" : "text-bad-ink"}`}>{r.text}</span>}
                                                 {r?.warning && <span className="mt-1 block max-w-[260px] break-words text-xs text-warn-ink">{r.warning}</span>}
                                             </td>
                                             <td className={`${td} whitespace-nowrap pr-5 text-right`}>
-                                                {!internal && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${encodeURIComponent(s.id)}`)} className="mr-4 font-semibold text-brand-ink hover:underline">Tables</button>}
+                                                {!internal && !bridge && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${encodeURIComponent(s.id)}`)} className="mr-4 font-semibold text-brand-ink hover:underline">Tables</button>}
                                                 {manage && <button type="button" onClick={() => test(s)} disabled={testing === s.id} className="font-semibold text-brand-ink hover:underline disabled:opacity-50">{testing === s.id ? "Testing..." : "Test connection"}</button>}
                                                 {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "form", item: s }); }} className="ml-4 font-semibold text-brand-ink hover:underline">Edit</button>}
                                                 {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "delete", item: s }); }} className="ml-4 font-semibold text-bad-ink hover:underline">Delete</button>}

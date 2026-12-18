@@ -35,7 +35,7 @@ export function SecretModal({ credential, onClose }) {
         <Modal title="New key created" onClose={() => saved && onClose()}>
             <div className="mx-auto w-full max-w-xl space-y-4 rounded-2xl border border-line bg-surface p-6">
                 <h2 className="text-lg font-semibold">Key for {credential.name}</h2>
-                <Alert tone="warning">Copy the signing secret now. Kavach keeps it only in encrypted form and cannot show it to you again. If it is lost, revoke this key and create a new one.</Alert>
+                <Alert tone="warning">Copy the signing secret now. It is shown only this one time: Kavach keeps it only in encrypted form and cannot show it to you again. If it is lost, revoke this key and create a new one.</Alert>
                 <CopyRow label="Provider key (sent as X-Provider-Key)" value={credential.providerKey} />
                 <CopyRow label="Signing secret" value={credential.signingSecret} />
                 <label className="flex items-start gap-2.5 text-sm text-ink-2">
@@ -50,7 +50,8 @@ export function SecretModal({ credential, onClose }) {
     );
 }
 
-export function NewCredentialModal({ branches, onCreated, onClose }) {
+export function NewCredentialModal({ sources = [], branches, onCreated, onClose }) {
+    const [dataSourceId, setDataSourceId] = useState(sources.length === 1 ? sources[0].id : "");
     const [name, setName] = useState("");
     const [expiry, setExpiry] = useState(365);
     const [orgUnitId, setOrgUnitId] = useState("");
@@ -59,13 +60,17 @@ export function NewCredentialModal({ branches, onCreated, onClose }) {
 
     const submit = async (e) => {
         e.preventDefault();
+        if (!dataSourceId) {
+            setError("Choose the API Bridge data source this key is for.");
+            return;
+        }
         if (!name.trim()) {
             setError("Give this key a name, for example the name of the system that will use it.");
             return;
         }
         setBusy(true);
         setError("");
-        const res = await createProviderCredential({ name, orgUnitId, expiresInDays: expiry });
+        const res = await createProviderCredential({ dataSourceId, name, orgUnitId, expiresInDays: expiry });
         setBusy(false);
         if (res.ok) onCreated(res.data);
         else setError(res.error);
@@ -78,8 +83,15 @@ export function NewCredentialModal({ branches, onCreated, onClose }) {
                 <p className="text-sm text-ink-3">The system uses this key to send people to Kavach. Everything it sends is checked against the secret, so nobody else can send data in its name.</p>
                 {error && <Alert>{error}</Alert>}
                 <label className="block text-xs font-semibold text-ink-2">
+                    Data source
+                    <select value={dataSourceId} onChange={(e) => setDataSourceId(e.target.value)} className={field} autoFocus>
+                        <option value="">Select an API Bridge source</option>
+                        {sources.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                </label>
+                <label className="block text-xs font-semibold text-ink-2">
                     Name
-                    <input value={name} onChange={(e) => setName(e.target.value)} className={field} maxLength={120} placeholder="College ERP" autoFocus />
+                    <input value={name} onChange={(e) => setName(e.target.value)} className={field} maxLength={120} placeholder="College ERP" />
                 </label>
                 <label className="block text-xs font-semibold text-ink-2">
                     Valid for

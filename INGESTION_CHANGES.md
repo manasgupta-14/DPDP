@@ -18,3 +18,10 @@ Other edits
 
 Needed on the server: run the migration, restart once so `Ingestion.View` / `Ingestion.Manage` are seeded, then tick them for the role in Roles & permissions.
 
+
+## Step 6: API Bridge and webhook keys
+
+* Add / Edit data source: Connector mode has "API Bridge" (`ApiBridge`). Picking it hides host, port, database, read login, write login and trust certificate. The engine stays as information only. Mode cannot be changed in Edit.
+* Data sources table: an ApiBridge row shows "Webhook" in Logins, and Health shows Unconfigured, Waiting for data or Healthy from Test connection.
+* Data ingestion > Systems that push people: New key now needs a data source (ApiBridge sources only), the list shows the data source name, and the signing secret is shown once with Copy and a warning.
+* `POST /api/ingestion/provider-credentials { dataSourceId, name, orgUnitId?, expiresInDays? }`, `GET /api/ingestion/provider-credentials`, `DELETE /api/ingestion/provider-credentials/{id}`.
