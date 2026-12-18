@@ -7,9 +7,11 @@ import { toSystemName } from "./permissionNames.js";
 // 2) POST /api/Auth/verify-registration-otp   -> 200 { success, organizationId, adminId } | 401 { message }
 const AUTH_TIMEOUT_MS = 45000;
 const apiMessage = (data) => String(data?.message ?? data?.Message ?? data?.error ?? data?.Error ?? "").trim();
-// Backend rate limit (10 tries per minute per IP on auth endpoints) answers 429 with { message }.
-const TOO_MANY = "Too many attempts. Please wait a minute and try again.";
-const failure = (res) => (res.status === 429 ? apiMessage(res.data) || TOO_MANY : apiMessage(res.data) || res.error);
+// Too many login / OTP tries answer 429 with Retry-After (seconds) and { success: false, message: "Too many requests. Try again in 60 seconds." }.
+// The client already turns 429 into { error: "Too many requests. Try again in N seconds.", retryAfter: N }.
+const failure = (res) => (res.status === 429 ? res.error : apiMessage(res.data) || res.error);
+// Every failed auth call returns this shape. retryAfter is set only for 429, so the page can keep its button shut that long.
+const fail = (res, error = failure(res)) => (res.status === 429 ? { ok: false, error: res.error, retryAfter: res.retryAfter } : { ok: false, error });
 
 export async function registerUser({ name, email, organisation, phone, password }) {
     const res = await apiFetch("/api/Auth/register-tenant", {
@@ -26,6 +28,7 @@ export async function registerUser({ name, email, organisation, phone, password 
     });
 
     if (!res.ok) {
+        if (res.status === 429) return fail(res);
         let error = failure(res).replace(/^Database error:\s*/i, "");
         if (/inner exception|duplicate|unique/i.test(error)) {
             error = "Could not create the account. This email may already be registered.";
@@ -44,7 +47,7 @@ export async function verifyRegistrationOtp({ email, otp }) {
     });
     if (!res.ok) {
         if (res.status === 401) return { ok: false, error: apiMessage(res.data) || "Invalid or expired OTP." };
-        return { ok: false, error: failure(res) };
+        return fail(res);
     }
     return { ok: true, data: res.data };
 }
@@ -67,7 +70,7 @@ export async function loginUser({ email, password }) {
             if (apiError) return { ok: false, error: /invalid email or password/i.test(apiError) && !/attempt\(s\) remaining/i.test(apiError) ? "Email or password is incorrect." : apiError };
             return { ok: false, error: "The server refused the request before it reached the API (401). If this is the live site, check that the backend tunnel is running and set to Public access." };
         }
-        return { ok: false, error: failure(res) };
+        return fail(res);
     }
 
     // The cookie is set (HttpOnly) - ask the server who we are now.
@@ -89,7 +92,7 @@ export async function requestPasswordResetOtp({ email }) {
         timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase() },
     });
-    if (!res.ok) return { ok: false, error: failure(res) };
+    if (!res.ok) return fail(res);
     return { ok: true, message: apiMessage(res.data) || "Password reset OTP sent to your email address. Valid for 10 minutes." };
 }
 
@@ -100,7 +103,7 @@ export async function resetPassword({ email, otp, newPassword, confirmPassword }
         timeoutMs: AUTH_TIMEOUT_MS,
         body: { email: email.trim().toLowerCase(), otp: String(otp).trim(), newPassword, confirmPassword },
     });
-    if (!res.ok) return { ok: false, error: failure(res) };
+    if (!res.ok) return fail(res);
     return { ok: true, message: apiMessage(res.data) || "Password reset successful. You can now log in with your new password." };
 }
 

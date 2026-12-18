@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components/public/Authui.jsx";
 import { inputClass } from "../../components/public/authStyles.js";
 import { registerUser, verifyRegistrationOtp } from "../../auth/authStore.js";
+import { tooManyMessage } from "../../api/client.js";
+import { useCooldown } from "../../hooks/useCooldown.js";
 import { only, isEmail, emailError, nameError, textError, addErrors } from "../../utils/validate.js";
 
 const OTP_LENGTH = 6;
@@ -41,6 +43,19 @@ export default function Register() {
     const [info, setInfo] = useState("");
     const [cooldown, setCooldown] = useState(0);
     const otpRef = useRef(null);
+    // 429 from the server: buttons stay shut for Retry-After seconds.
+    const wait = useCooldown();
+    const limitMsg = tooManyMessage(wait.seconds);
+    const shownFormError = wait.active ? limitMsg : formError;
+    const shownOtpError = wait.active ? limitMsg : otpError;
+    const fail = (result, setMessage) => {
+        if (result.retryAfter) {
+            wait.start(result.retryAfter);
+            setMessage("");
+        } else {
+            setMessage(result.error);
+        }
+    };
 
     useEffect(() => {
         if (cooldown <= 0) return undefined;
@@ -81,12 +96,12 @@ export default function Register() {
     // Step 1: details are checked and the backend emails a 6-digit OTP (valid 5 minutes).
     const onSubmit = async (e) => {
         e.preventDefault();
-        if (!validate()) return;
+        if (wait.active || !validate()) return;
         setLoading(true);
         const result = await registerUser(form);
         setLoading(false);
         if (!result.ok) {
-            setFormError(result.error);
+            fail(result, setFormError);
             return;
         }
         setOtp("");
@@ -103,11 +118,12 @@ export default function Register() {
             setOtpError(`Enter the ${OTP_LENGTH}-digit OTP sent to your email.`);
             return;
         }
+        if (wait.active) return;
         setLoading(true);
         const result = await verifyRegistrationOtp({ email: form.email, otp });
         setLoading(false);
         if (!result.ok) {
-            setOtpError(result.error);
+            fail(result, setOtpError);
             return;
         }
         setDone(true);
@@ -115,13 +131,13 @@ export default function Register() {
     };
 
     const resend = async () => {
-        if (cooldown > 0 || loading) return;
+        if (cooldown > 0 || loading || wait.active) return;
         setLoading(true);
         setOtpError("");
         const result = await registerUser(form);
         setLoading(false);
         if (!result.ok) {
-            setOtpError(result.error);
+            fail(result, setOtpError);
             return;
         }
         setOtp("");
@@ -157,11 +173,11 @@ export default function Register() {
                 </div>
             ) : step === "otp" ? (
                 <form onSubmit={onVerify} noValidate className="space-y-5">
-                    {info && !otpError && (
+                    {info && !shownOtpError && (
                         <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-3.5 py-2.5 text-sm text-ok-ink">{info}</div>
                     )}
-                    {otpError && (
-                        <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">{otpError}</div>
+                    {shownOtpError && (
+                        <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">{shownOtpError}</div>
                     )}
 
                     <Field id="otp" label="One-time password (OTP)" hint="The code is valid for 5 minutes.">
@@ -180,22 +196,22 @@ export default function Register() {
                         />
                     </Field>
 
-                    <SubmitButton loading={loading}>{loading ? "Verifying" : "Verify and create account"}</SubmitButton>
+                    <SubmitButton loading={loading} disabled={wait.active}>{loading ? "Verifying" : wait.active ? `Try again in ${wait.seconds}s` : "Verify and create account"}</SubmitButton>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                         <button type="button" onClick={backToDetails} disabled={loading} className="font-medium text-ink-2 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60">
                             Edit details
                         </button>
-                        <button type="button" onClick={resend} disabled={cooldown > 0 || loading} className="font-medium text-brand-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:text-muted disabled:no-underline">
+                        <button type="button" onClick={resend} disabled={cooldown > 0 || loading || wait.active} className="font-medium text-brand-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:text-muted disabled:no-underline">
                             {cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
                         </button>
                     </div>
                 </form>
             ) : (
                 <form onSubmit={onSubmit} noValidate className="space-y-5">
-                    {formError && (
+                    {shownFormError && (
                         <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">
-                            {formError}
+                            {shownFormError}
                         </div>
                     )}
 
@@ -299,7 +315,7 @@ export default function Register() {
                         )}
                     </div>
 
-                    <SubmitButton loading={loading}>{loading ? "Sending OTP" : "Continue"}</SubmitButton>
+                    <SubmitButton loading={loading} disabled={wait.active}>{loading ? "Sending OTP" : wait.active ? `Try again in ${wait.seconds}s` : "Continue"}</SubmitButton>
                 </form>
             )}
         </AuthLayout>

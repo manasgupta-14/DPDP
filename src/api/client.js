@@ -51,6 +51,19 @@ function extractError(data, status, method, path) {
     return "Something went wrong. Please try again.";
 }
 
+// 429: seconds to wait. The Retry-After header is the source; the number in the message ("... in 60 seconds.") is the fallback,
+// because a browser can only read the header when the server lists it in Access-Control-Expose-Headers.
+export function retryAfterSeconds(headers, message) {
+    const raw = String(headers?.get?.("Retry-After") ?? "").trim();
+    if (/^\d+$/.test(raw)) return Math.max(1, Number(raw));
+    const when = raw ? Date.parse(raw) : NaN;
+    if (Number.isFinite(when)) return Math.max(1, Math.ceil((when - Date.now()) / 1000));
+    const fromText = /(\d+)\s*(?:second|sec|s)\b/i.exec(String(message ?? ""));
+    return fromText ? Math.max(1, Number(fromText[1])) : 60;
+}
+
+export const tooManyMessage = (seconds) => `Too many requests. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
+
 export async function apiFetch(path, { method = "GET", body, auth = true, timeoutMs = TIMEOUT_MS } = {}) {
     const headers = { Accept: "application/json" };
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
@@ -85,6 +98,12 @@ export async function apiFetch(path, { method = "GET", body, auth = true, timeou
         }
 
         if (res.ok) return { ok: true, status: res.status, data, error: null };
+
+        if (res.status === 429) {
+            const sent = data && typeof data === "object" ? String(data.message ?? data.Message ?? "").trim() : "";
+            const retryAfter = retryAfterSeconds(res.headers, sent);
+            return { ok: false, status: 429, data, retryAfter, error: sent || tooManyMessage(retryAfter) };
+        }
 
         if (res.status === 401 && auth && hasSession()) {
             clearSession();

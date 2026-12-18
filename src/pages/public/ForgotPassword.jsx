@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import AuthLayout, { Field, PasswordInput, SubmitButton } from "../../components/public/Authui.jsx";
 import { inputClass } from "../../components/public/authStyles.js";
 import { homePath, isAuthenticated, requestPasswordResetOtp, resetPassword } from "../../auth/authStore.js";
+import { tooManyMessage } from "../../api/client.js";
+import { useCooldown } from "../../hooks/useCooldown.js";
 import { only, isEmail } from "../../utils/validate.js";
 
 const OTP_LENGTH = 6;
@@ -24,6 +26,19 @@ export default function ForgotPassword() {
     const [loading, setLoading] = useState(false);
     const [cooldown, setCooldown] = useState(0);
     const otpRef = useRef(null);
+    // 429 from the server: buttons stay shut for Retry-After seconds.
+    const wait = useCooldown();
+    const limitMsg = tooManyMessage(wait.seconds);
+    const shownFormError = wait.active ? limitMsg : formError;
+    const shownEmailError = wait.active ? limitMsg : emailError;
+    const fail = (result, setMessage) => {
+        if (result.retryAfter) {
+            wait.start(result.retryAfter);
+            setMessage("");
+        } else {
+            setMessage(result.error);
+        }
+    };
 
     useEffect(() => {
         if (cooldown <= 0) return undefined;
@@ -48,11 +63,12 @@ export default function ForgotPassword() {
         const value = email.trim();
         if (!value) return setEmailError("Enter your email address.");
         if (!isEmail(value)) return setEmailError("Enter a valid email address.");
+        if (wait.active) return;
         setLoading(true);
         const result = await requestPasswordResetOtp({ email: value });
         setLoading(false);
         if (!result.ok) {
-            setEmailError(result.error);
+            fail(result, setEmailError);
             return;
         }
         setEmailError("");
@@ -65,13 +81,13 @@ export default function ForgotPassword() {
     };
 
     const resend = async () => {
-        if (cooldown > 0 || loading) return;
+        if (cooldown > 0 || loading || wait.active) return;
         setLoading(true);
         setFormError("");
         const result = await requestPasswordResetOtp({ email });
         setLoading(false);
         if (!result.ok) {
-            setFormError(result.error);
+            fail(result, setFormError);
             return;
         }
         setForm((f) => ({ ...f, otp: "" }));
@@ -92,12 +108,12 @@ export default function ForgotPassword() {
     // Step 2: OTP + new password.
     const onReset = async (e) => {
         e.preventDefault();
-        if (!validate()) return;
+        if (wait.active || !validate()) return;
         setLoading(true);
         const result = await resetPassword({ email, otp: form.otp, newPassword: form.password, confirmPassword: form.confirm });
         setLoading(false);
         if (!result.ok) {
-            setFormError(result.error);
+            fail(result, setFormError);
             return;
         }
         navigate("/login", { replace: true, state: { passwordReset: true } });
@@ -115,11 +131,11 @@ export default function ForgotPassword() {
         >
             {step === "reset" ? (
                 <form onSubmit={onReset} noValidate className="space-y-5">
-                    {info && !formError && (
+                    {info && !shownFormError && (
                         <div role="status" className="rounded-lg border border-ok/30 bg-ok/10 px-3.5 py-2.5 text-sm text-ok-ink">{info}</div>
                     )}
-                    {formError && (
-                        <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">{formError}</div>
+                    {shownFormError && (
+                        <div role="alert" className="rounded-lg border border-bad/30 bg-bad/5 px-3.5 py-2.5 text-sm text-bad-ink">{shownFormError}</div>
                     )}
 
                     <Field id="otp" label="One-time password (OTP)" error={errors.otp} hint="The code is valid for 10 minutes.">
@@ -147,20 +163,20 @@ export default function ForgotPassword() {
                         <PasswordInput id="confirm" value={form.confirm} onChange={set("confirm")} error={errors.confirm} placeholder="Re-enter your new password" autoComplete="new-password" />
                     </Field>
 
-                    <SubmitButton loading={loading}>{loading ? "Resetting" : "Reset password"}</SubmitButton>
+                    <SubmitButton loading={loading} disabled={wait.active}>{loading ? "Resetting" : wait.active ? `Try again in ${wait.seconds}s` : "Reset password"}</SubmitButton>
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                         <button type="button" onClick={() => { setStep("email"); setFormError(""); setInfo(""); }} disabled={loading} className="font-medium text-ink-2 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60">
                             Use a different email
                         </button>
-                        <button type="button" onClick={resend} disabled={cooldown > 0 || loading} className={linkBtn}>
+                        <button type="button" onClick={resend} disabled={cooldown > 0 || loading || wait.active} className={linkBtn}>
                             {cooldown > 0 ? `Resend OTP in ${cooldown}s` : "Resend OTP"}
                         </button>
                     </div>
                 </form>
             ) : (
                 <form onSubmit={sendOtp} noValidate className="space-y-5">
-                    <Field id="email" label="Work email" error={emailError}>
+                    <Field id="email" label="Work email" error={shownEmailError}>
                         <input
                             id="email"
                             type="email"
@@ -168,13 +184,13 @@ export default function ForgotPassword() {
                             onChange={only("email", (e) => { setEmail(e.target.value); setEmailError(""); })}
                             placeholder="name@company.com"
                             autoComplete="email"
-                            aria-invalid={!!emailError}
-                            aria-describedby={emailError ? "email-error" : undefined}
-                            className={inputClass(emailError)}
+                            aria-invalid={!!shownEmailError}
+                            aria-describedby={shownEmailError ? "email-error" : undefined}
+                            className={inputClass(shownEmailError)}
                         />
                     </Field>
 
-                    <SubmitButton loading={loading}>{loading ? "Sending OTP" : "Send OTP"}</SubmitButton>
+                    <SubmitButton loading={loading} disabled={wait.active}>{loading ? "Sending OTP" : wait.active ? `Try again in ${wait.seconds}s` : "Send OTP"}</SubmitButton>
                 </form>
             )}
         </AuthLayout>

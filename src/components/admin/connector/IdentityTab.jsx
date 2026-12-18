@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { confirmIdentityLink, DISCOVERY_OUTCOMES, discoverIdentity, getIdentityMapsByPrincipal, labelOf, linkIdentity, resolveIdentity, toneOf, unlinkIdentity } from "../../../api/connector.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow } from "../../../auth/access.js";
@@ -10,9 +11,9 @@ import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, Source
 import { shortId } from "./helpers.js";
 import { only } from "../../../utils/validate.js";
 
-function LinkForm({ principal, sources, onClose, onSaved }) {
-    const [sourceId, setSourceId] = useState("");
-    const [key, setKey] = useState("");
+function LinkForm({ principal, sources, initial, onClose, onSaved }) {
+    const [sourceId, setSourceId] = useState(initial?.dataSourceId || "");
+    const [key, setKey] = useState(initial?.externalKey || "");
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -170,6 +171,9 @@ function Resolver({ sources }) {
 
 export default function IdentityTab({ sources }) {
     const manage = canNow(["IdentityMap.Manage"]);
+    // Set when the user came here with "Link by hand" from a rejected ingestion row (kept in memory only, never in the address).
+    const location = useLocation();
+    const [fromRow, setFromRow] = useState(() => location.state?.linkFromIngestion ?? null);
     const [principal, setPrincipal] = useState(null);
     const [state, setState] = useState({ loading: false, rows: [], error: "" });
     const [modal, setModal] = useState(null);
@@ -207,6 +211,11 @@ export default function IdentityTab({ sources }) {
     return (
         <>
             <p className="max-w-3xl text-sm text-ink-3">Many databases know a person only by their own ID (Roll No, Student ID). A link tells the platform which row in which database belongs to which data principal. Raw keys are never shown.</p>
+            {fromRow && (
+                <Alert tone="info" action={<button type="button" aria-label="Dismiss" onClick={() => setFromRow(null)} className="text-lg leading-none text-muted hover:text-ink">&times;</button>}>
+                    Linking a person from a rejected row of a load{fromRow.externalKey ? <> (id in source <span className="font-mono">{fromRow.externalKey}</span>{fromRow.maskedEmail ? `, e-mail ${fromRow.maskedEmail}` : ""})</> : ""}. Choose the right data principal below, then press &ldquo;+ Link identity&rdquo;. The data source and the key are already filled in.
+                </Alert>
+            )}
             <div className={`${panel} space-y-3 p-5`}>
                 <label className={lbl}>Data principal<PrincipalPicker value={principal} onChange={pick} /></label>
             </div>
@@ -245,7 +254,7 @@ export default function IdentityTab({ sources }) {
             )}
             {principal && <DiscoverPanel key={principal.id} principal={principal} sources={sources.rows} manage={manage} onLinked={() => load(principal.id)} />}
             <Resolver sources={sources.rows} />
-            {modal?.kind === "link" && <LinkForm principal={principal} sources={sources.rows} onClose={() => setModal(null)} onSaved={(m) => { setModal(null); setFlash(m); load(principal.id); }} />}
+            {modal?.kind === "link" && <LinkForm principal={principal} sources={sources.rows} initial={fromRow} onClose={() => setModal(null)} onSaved={(m) => { setModal(null); setFlash(m); setFromRow(null); load(principal.id); }} />}
             {modal?.kind === "unlink" && (
                 <Modal title="Unlink identity" onClose={() => setModal(null)}>
                     <div className={`${panel} mx-auto max-w-md space-y-4 p-5 sm:p-6`}>
