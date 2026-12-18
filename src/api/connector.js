@@ -27,13 +27,13 @@ export const DB_TYPES = [
 ];
 export const defaultPortOf = (dbType) => DB_TYPES.find((t) => t.value === Number(dbType))?.port ?? null;
 
-// Only DirectTls works today. OnPremAgent and ApiBridge are reserved names: the backend answers
-// "not available yet", so the form shows them disabled.
+// DirectTls and ApiBridge work today. OnPremAgent is a reserved name: the backend answers "not available yet".
 export const CONNECTION_MODES = [
     { value: "DirectTls", label: "Direct DB (TLS)", enabled: true },
     { value: "OnPremAgent", label: "On-prem agent", enabled: false },
-    { value: "ApiBridge", label: "API / webhook bridge", enabled: false },
+    { value: "ApiBridge", label: "API Bridge", enabled: true },
 ];
+export const isApiBridge = (mode) => mode === "ApiBridge";
 export const modeLabel = (v) => CONNECTION_MODES.find((m) => m.value === v)?.label ?? (v || "-");
 export const ERASE_ACTIONS = [{ value: 0, label: "Mask" }, { value: 1, label: "Delete" }, { value: 2, label: "Nullify" }];
 export const MASK_STRATEGIES = [
@@ -94,7 +94,7 @@ const toNum = (table, v, fallback = 0) => {
 export const labelOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.label ?? (v === null || v === undefined || v === "" ? "-" : String(v));
 export const toneOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.tone ?? "muted";
 
-export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unconfigured: "warn", unsupported: "bad", unknown: "muted" };
+export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unconfigured: "warn", waitingfordata: "info", unsupported: "bad", unknown: "muted" };
 // The server refuses private / VPN addresses unless Connectors:AllowPrivateNetworkTargets is on. Say what that means.
 export const explainConnectError = (text) => {
     const t = String(text ?? "");
@@ -102,7 +102,8 @@ export const explainConnectError = (text) => {
     if (/not permitted/i.test(t)) return `${t} Kavach server private ya VPN address (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) tak tabhi pahunchta hai jab server setting Connectors:AllowPrivateNetworkTargets = true ho. Ye setting backend config mein hoti hai, yahan se nahi badal sakte.`;
     return `${t} Host ka naam Kavach server se resolve nahi hua. Spelling check kijiye, ya IP address use kijiye.`;
 };
-export const healthLabel = (s) => (s === "PendingCheck" ? "Pending check" : s || "Unknown");
+const HEALTH_LABEL = { PendingCheck: "Pending check", WaitingForData: "Waiting for data" };
+export const healthLabel = (s) => HEALTH_LABEL[s] || s || "Unknown";
 
 const seg = (id) => encodeURIComponent(id);
 const pick = (o, ...keys) => {
@@ -166,7 +167,7 @@ function sourceBody(f, creating) {
         connectionMode: f.mode,
     };
     if (creating) body.dbType = Number(f.dbType);
-    if (Number(f.dbType) === 0) return body; // Internal: Kavach's own database, no connection fields
+    if (Number(f.dbType) === 0 || isApiBridge(f.mode)) return body; // Internal and ApiBridge: no connection fields: Kavach's own database, no connection fields
 
     body.host = f.host.trim();
     body.port = Number(f.port);

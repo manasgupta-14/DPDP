@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { createDataSource, explainConnectError, getDataSources, testDataSource, updateDataSource } from "../../api/connector.js";
+import { createDataSource, explainConnectError, healthLabel, isApiBridge, getDataSources, testDataSource, updateDataSource } from "../../api/connector.js";
 import { getOrgHierarchy } from "../../api/orgUnit.js";
 import Alert from "../../components/shared/Alert.jsx";
 import AddDataSource from "../../components/connectors/AddDataSource.jsx";
@@ -28,7 +28,7 @@ export default function DataSourceNew() {
     }, [savedId]);
 
     const check = (v) => {
-        if (Number(v.dbType) === 0) return ""; // Internal: nothing to connect to
+        if (Number(v.dbType) === 0 || isApiBridge(v.mode)) return ""; // Internal and API Bridge: nothing to connect to
         if (!v.host.trim()) return "Host is required.";
         if (/[\s'"`;]/.test(v.host.trim())) return "Host cannot contain spaces, quotes or semicolons.";
         const port = Number(v.port);
@@ -48,7 +48,7 @@ export default function DataSourceNew() {
     // Saves (or updates the copy already saved) and returns the source id, or "" on failure.
     const persist = async (v) => {
         const unit = units.find((u) => u.id === v.orgUnitId);
-        const base = Number(v.dbType) === 0 ? "Internal (Kavach)" : v.databaseName.trim();
+        const base = Number(v.dbType) === 0 ? "Internal (Kavach)" : isApiBridge(v.mode) ? "API Bridge" : v.databaseName.trim();
         const typed = (v.name || "").trim();
         const form = { ...v, name: typed || `${base}${unit ? ` (${unit.name})` : ""}` };
         const res = savedId ? await updateDataSource(savedId, form) : await createDataSource(form);
@@ -67,7 +67,9 @@ export default function DataSourceNew() {
             // Every save of an external source is tested right away.
             setBusy("test");
             const t = await testDataSource(id);
-            if (t.ok && t.data.healthy) {
+            if (isApiBridge(v.mode)) {
+                setMsg(t.ok ? { tone: t.data.healthy ? "success" : "warning", text: `Saved. Status: ${healthLabel(t.data.status)}. ${t.data.message}`.trim() } : { tone: "warning", text: `Saved, but the status check failed: ${t.error || "no answer from the server."}` });
+            } else if (t.ok && t.data.healthy) {
                 const { executionHealthy, discoveryCanWrite, message, warning } = t.data;
                 setMsg({ tone: executionHealthy === false || discoveryCanWrite === true ? "warning" : "success", text: `Saved. ${message} ${warning}`.trim(), badges: { executionHealthy, discoveryCanWrite } });
             } else {

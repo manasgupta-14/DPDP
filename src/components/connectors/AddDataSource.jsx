@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CONNECTION_MODES, DB_TYPES, defaultPortOf } from "../../api/connector.js";
+import { CONNECTION_MODES, DB_TYPES, defaultPortOf, isApiBridge } from "../../api/connector.js";
 import { field, ghostBtn, panel } from "../shared/ui.js";
 import { only } from "../../utils/validate.js";
 
@@ -24,6 +24,8 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
     };
     const off = !!busy;
     const internal = Number(v.dbType) === 0; // Internal (Kavach): its own database, no connection details
+    const bridge = isApiBridge(v.mode); // API Bridge: the other system pushes data, so no connection details
+    const noConn = internal || bridge;
 
     return (
         <section className={`${panel} p-5 sm:p-6`} aria-labelledby="ads-title">
@@ -48,7 +50,7 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
                     </select>
                 </label>
                 <label className="block"><Label>Connector mode</Label>
-                    <select className={field} value={v.mode} onChange={set("mode")} disabled={off}>
+                    <select className={field} value={v.mode} onChange={set("mode")} disabled={off || locked}>
                         {CONNECTION_MODES.map((m) => <option key={m.value} value={m.value} disabled={!m.enabled}>{m.label}{m.enabled ? "" : " (soon)"}</option>)}
                     </select>
                 </label>
@@ -57,7 +59,7 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
                     {locked && <span className="mt-1 block text-xs text-muted">Cannot be changed after the source is saved.</span>}
                 </label>
 
-                {!internal && (
+                {!noConn && (
                     <>
                         <label className="block"><Label>Host</Label>
                             <input className={field} value={v.host} onChange={only("host", set("host"))} disabled={off} placeholder="hosteldb.example.internal" autoComplete="off" spellCheck={false} maxLength={255} />
@@ -78,7 +80,9 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
                 )}
             </div>
 
-            {internal ? (
+            {bridge ? (
+                <p className="mt-4 text-sm text-muted">API Bridge: the other system sends data to Kavach with a webhook key (Data ingestion &gt; Systems that push people). No host, port, database or login is needed. The engine is for information only.</p>
+            ) : internal ? (
                 <p className="mt-4 text-sm text-muted">Internal uses Kavach&apos;s own database. No host, port, database or login is needed.</p>
             ) : (
                 <>

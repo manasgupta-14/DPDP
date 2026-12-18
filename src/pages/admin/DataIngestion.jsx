@@ -4,6 +4,7 @@ import { getIngestionJobs, getIngestionStatus } from "../../api/ingestion.js";
 import { canNow } from "../../auth/access.js";
 import { AccessDenied } from "../../components/admin/connector/bits.jsx";
 import { useDataSources } from "../../components/admin/connector/helpers.js";
+import { isApiBridge } from "../../api/connector.js";
 import CredentialsCard from "../../components/admin/ingestion/CredentialsCard.jsx";
 import DirectDbCard from "../../components/admin/ingestion/DirectDbCard.jsx";
 import HowToSend from "../../components/admin/ingestion/HowToSend.jsx";
@@ -149,7 +150,7 @@ export default function DataIngestion() {
             {tab === "direct" && <DirectDbCard sources={sources} ready={status?.ready === true} reason={status?.reason || statusError} checking={!status && !statusError} onStarted={started} />}
             {SHOW_PROVIDER_KEYS && tab === "push" && (
                 <>
-                    <CredentialsCard />
+                    <CredentialsCard sources={sources.rows.filter((s) => isApiBridge(s.mode))} />
                     <HowToSend />
                 </>
             )}
