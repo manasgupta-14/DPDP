@@ -20,7 +20,20 @@ export function sessionPermissions() {
     return getSession()?.permissions ?? [];
 }
 
-export const canNow = (permissions) => hasAnyPermission(sessionPermissions(), permissions);
+// The server keeps these two for the DPO / DeputyDPO role only and does not accept wildcards ("*", "Mapping.*") for them.
+// Any other role gets 403, so the UI must not show or call them either.
+const APPROVER_ONLY = new Set(["mapping.approve", "compliancejob.approve"]);
+const isApproverSession = () => [].concat(getSession()?.role ?? []).some((r) => /^(dpo|deputydpo)$/i.test(String(r).replace(/[\s_-]/g, "")));
+
+export const canNow = (permissions) => {
+    const wanted = [].concat(permissions ?? []);
+    if (wanted.length === 0) return true;
+    const have = sessionPermissions();
+    return wanted.some((p) => {
+        if (!APPROVER_ONLY.has(String(p).toLowerCase())) return hasPermission(have, p);
+        return isApproverSession() && have.some((h) => String(h).toLowerCase() === String(p).toLowerCase());
+    });
+};
 
 // Org-wide roles see every branch. Everyone else is limited to their own org unit ("deny by default").
 const ORG_WIDE_ROLES = ["superadmin", "systemadmin", "admin", "dpo"];
