@@ -47,6 +47,7 @@ const ALL_ADMIN_SECTIONS = [
             { to: "/dashboard/staff", label: "Staff", icon: "users", tone: "violet", perm: ["Users.View"] },
             { to: "/dashboard/organisation", label: "Organisation", icon: "building", tone: "sky", perm: ["OrgUnit.View"] },
             { to: "/dashboard/imports", label: "Bulk import", icon: "upload", tone: "teal", alert: "import", perm: ["Import.View"] },
+            { to: "/dashboard/ingestion", label: "Data ingestion", icon: "database", tone: "sky", perm: ["Ingestion.View", "Ingestion.Manage"] },
             { to: "/dashboard/roles", label: "Roles & permissions", icon: "key", tone: "amber", perm: ["Roles.Manage", "Roles.View"] },
             { to: "/dashboard/admin", label: "My profile", icon: "user", tone: "pink", profile: true },
         ],
