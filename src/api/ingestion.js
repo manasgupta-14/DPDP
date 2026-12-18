@@ -39,6 +39,8 @@ function normalizeCredential(c) {
         id: str(c, "id", "Id"),
         name: str(c, "name", "Name"),
         providerKey: str(c, "providerKey", "ProviderKey"),
+        dataSourceId: str(c, "dataSourceId", "DataSourceId"),
+        dataSourceName: str(c, "dataSourceName", "DataSourceName"),
         orgUnitId: str(c, "orgUnitId", "OrgUnitId"),
         isActive: pick(c, "isActive", "IsActive") !== false,
         expiresAt: pick(c, "expiresAtUtc", "ExpiresAtUtc"),
@@ -120,10 +122,10 @@ export async function getProviderCredentials() {
 }
 
 // The signing secret is in this answer only once. The server cannot show it again.
-export async function createProviderCredential({ name, orgUnitId, expiresInDays }) {
+export async function createProviderCredential({ dataSourceId, name, orgUnitId, expiresInDays }) {
     const res = await apiFetch("/api/ingestion/provider-credentials", {
         method: "POST",
-        body: { name: name.trim(), orgUnitId: orgUnitId || null, expiresInDays: expiresInDays || null },
+        body: { dataSourceId, name: name.trim(), orgUnitId: orgUnitId || null, expiresInDays: expiresInDays || null },
     });
     if (!res.ok) return res;
     return {
