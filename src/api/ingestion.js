@@ -86,7 +86,17 @@ export async function getIngestionFailures(id, { page = 1, pageSize = 50 } = {})
     return { ...res, data: { rows, totalFailed: num(res.data, "totalFailed", "TotalFailed") } };
 }
 
-// POST /api/ingestion/direct-db/start -> 202 with the new job.
+// The server sends { Error } (or { Message }) on 409 and 503.
+const serverText = (d) => {
+    if (!d || typeof d !== "object" || Array.isArray(d)) return "";
+    for (const k of ["error", "Error", "message", "Message"]) if (typeof d[k] === "string" && d[k].trim()) return d[k].trim();
+    return "";
+};
+
+// POST /api/ingestion/direct-db/start
+//   202 -> the new job
+//   409 -> the server's own sentence (mapping not approved / several tables, pick one / a load is already running)
+//   503 -> the pipeline is not ready yet
 export async function startDirectDbIngestion({ dataSourceId, schemaName, tableName, orgUnitId }) {
     const res = await apiFetch("/api/ingestion/direct-db/start", {
         method: "POST",
@@ -98,7 +108,10 @@ export async function startDirectDbIngestion({ dataSourceId, schemaName, tableNa
             orgUnitId: orgUnitId || null,
         },
     });
-    return res.ok ? { ...res, data: normalizeJob(res.data) } : res;
+    if (res.ok) return { ...res, data: normalizeJob(res.data) };
+    if (res.status === 503) return { ...res, error: "Loading is not ready yet. Please try again in a moment." };
+    if (res.status === 409) return { ...res, error: serverText(res.data) || "This load cannot start right now. Check the mapping and that no other load is running for this data source." };
+    return res;
 }
 
 export async function getProviderCredentials() {

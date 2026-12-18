@@ -110,7 +110,7 @@ function VerifiedCell({ s, dsar }) {
     return "-";
 }
 
-const OWN_JOB_TIP = "Aapne ye job banaya hai; koi doosra DPO / Deputy DPO approve karega.";
+const OWN_JOB_TIP = "You created this job. Another person with the approval permission must approve it.";
 
 function StepError({ s, jobStatus }) {
     const { permanent, message } = parseStepError(s.error);
@@ -329,7 +329,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         {j.approvedAt && <p className="text-xs text-ink-3">Approved {formatDate(j.approvedAt)}{j.approvedBy ? ` by ${shortId(j.approvedBy)}` : ""}.</p>}
                         <div><p className="mb-2 text-sm font-semibold text-ink">Dry-run impact</p><DryRunTable job={j} /></div>
                         <div><p className="mb-2 text-sm font-semibold text-ink">Steps</p><Steps job={j} sources={sources} /></div>
-                        {canApprove && ownJob && j.status === APPROVABLE && <Alert tone="info">You created this job, so you cannot approve it. Ask the DPO or Deputy DPO.</Alert>}
+                        {canApprove && ownJob && j.status === APPROVABLE && <Alert tone="info">You created this job, so you cannot approve it. Another person with the approval permission must do it.</Alert>}
                         <Alert>{error || state.error}</Alert>
                         {confirmRetry && <Alert tone="warning">Retry resets the retry counter and runs only the failed steps again. Completed and blocked steps stay as they are. Make sure the cause shown on the step is fixed first.</Alert>}
                         {confirm && !isDsar && <Alert tone="warning">Approving queues this job. Matching rows will be masked, nullified or deleted in the connected databases. This cannot be undone.</Alert>}
