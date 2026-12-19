@@ -5,7 +5,6 @@ import { CountUp, useInView } from "../../components/charts/kit.jsx";
 import { Logo } from "../../components/shared/Brand.jsx";
 import { CAPABILITIES, CLOCKS, COMPARE_PAIRS, ECOSYSTEM, FAQ, FEATURES, ICONS, MILESTONES, ROTATING_WORDS, STATS, STEPS } from "../../components/public/home/data.js";
 
-
 function Glyph({ name, className = "h-5 w-5" }) {
     return (
         <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -55,7 +54,6 @@ function cta() {
     if (!s) return { to: "/login", label: "Sign in to Kavach" };
     return { to: homePath(s), label: `Open ${roleInfo(s).label} dashboard` };
 }
-
 
 function hubLink(item) {
     const s = getSession();

@@ -1,7 +1,6 @@
 import { useNow } from "../../../hooks/useNow.js";
 import { boardWindow, formatDate } from "../../../utils/breach.js";
 
-// 72-hour Board notification countdown (DPDP Act). Red once the window has passed.
 export default function BoardClock({ incident, block = false }) {
     const now = useNow(60000);
     const w = boardWindow(incident, now.getTime());

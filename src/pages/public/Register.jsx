@@ -36,14 +36,12 @@ export default function Register() {
     const [formError, setFormError] = useState("");
     const [loading, setLoading] = useState(false);
     const [done, setDone] = useState(false);
-    // Step 2: the OTP the backend emailed after the details were accepted.
     const [step, setStep] = useState("details");
     const [otp, setOtp] = useState("");
     const [otpError, setOtpError] = useState("");
     const [info, setInfo] = useState("");
     const [cooldown, setCooldown] = useState(0);
     const otpRef = useRef(null);
-    // 429 from the server: buttons stay shut for Retry-After seconds.
     const wait = useCooldown();
     const limitMsg = tooManyMessage(wait.seconds);
     const shownFormError = wait.active ? limitMsg : formError;
@@ -93,7 +91,6 @@ export default function Register() {
         return Object.keys(next).length === 0;
     };
 
-    // Step 1: details are checked and the backend emails a 6-digit OTP (valid 5 minutes).
     const onSubmit = async (e) => {
         e.preventDefault();
         if (wait.active || !validate()) return;
@@ -111,7 +108,6 @@ export default function Register() {
         setStep("otp");
     };
 
-    // Step 2: OTP is verified and the backend creates the workspace.
     const onVerify = async (e) => {
         e.preventDefault();
         if (!new RegExp(`^\\d{${OTP_LENGTH}}$`).test(otp)) {

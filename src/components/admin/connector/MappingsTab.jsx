@@ -31,7 +31,6 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
     const [loading, setLoading] = useState(editing);
     const [loadFailed, setLoadFailed] = useState(false);
 
-    // Edit: load the latest copy of this mapping (GET /api/SchemaFieldMappings/{id}) so the form never shows stale values.
     useEffect(() => {
         if (!editing) return undefined;
         let active = true;
@@ -39,7 +38,6 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
             if (!active) return;
             if (res.ok) {
                 const m = res.data;
-                // Only refresh the fields while the form is still untouched: what the user already typed must not be overwritten.
                 setForm((f) => (JSON.stringify(f) === JSON.stringify(initialForm) ? { ...f, schema: m.schema, table: m.table, column: m.column, dataType: m.dataType, lookupKey: m.lookupKey, inventoryId: m.inventoryId, action: m.action, mask: m.mask, exempt: m.exempt, basis: m.basis, active: m.active } : f));
             } else { setLoadFailed(true); setError(res.error || "Could not load the latest copy of this mapping."); }
             setLoading(false);
@@ -55,7 +53,6 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
             if (!v) found[k] = `${label} is required.`;
             else if (!ID_RX.test(v)) found[k] = "Use letters, digits and underscore only; it must not start with a digit.";
         }
-        // R3: masking / nullifying the lookup key column itself is a permanent failure at run time. Catch it here.
         if (Number(form.action) !== 1 && form.column.trim() && form.column.trim().toLowerCase() === form.lookupKey.trim().toLowerCase()) found.column = "This is the lookup key column. It cannot be masked or nullified because it finds the person's row. Choose Delete for the action, or pick another column.";
         if (needsMask && Number(form.mask) === 0) found.mask = "Pick how the value is masked. \"None\" is not allowed when the action is Mask.";
         if (form.exempt && !form.basis.trim()) found.basis = "Enter the law or rule that requires keeping this data.";
@@ -137,7 +134,7 @@ function MappingForm({ dataSourceId, mapping, preset, inventory, onClose, onSave
 }
 
 export default function MappingsTab({ sources, query }) {
-    const manage = canNow(["Mapping.Manage"]); // map / edit / deactivate
+    const manage = canNow(["Mapping.Manage"]);
     const [sourceId, setSourceId] = useState("");
     const [showInactive, setShowInactive] = useState(false);
     const [maps, setMaps] = useState({ loading: false, rows: [], error: "" });
@@ -191,7 +188,6 @@ export default function MappingsTab({ sources, query }) {
         loadMaps(sourceId, showInactive);
     };
 
-    // Same table already mapped: reuse its lookup key so the admin does not retype it for every column.
     const lookupFor = (c) => maps.rows.find((m) => m.schema === c.schema && m.table === c.table && m.lookupKey)?.lookupKey || "";
 
     const rows = useMemo(() => {

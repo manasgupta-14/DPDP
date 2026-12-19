@@ -5,6 +5,7 @@ import Icon from "../../shared/Icon.jsx";
 import { ghostBtn, panel } from "../../shared/ui.js";
 
 const PATH = "/api/v1/webhooks/data-principals/batch";
+const DOCS_PATH = "docs/ingestion/README.md";
 
 const SAMPLE_BODY = `{
   "batchId": "5b0c7f0e-1d0b-4a43-9a3e-2f6f5d9d1a01",
@@ -43,15 +44,16 @@ function CodeBlock({ title, text }) {
     );
 }
 
-// Plain-language instructions for the team that runs the other system.
 export default function HowToSend() {
     const origin = BASE_URL || (typeof window !== "undefined" ? window.location.origin : "");
     const url = `${origin}${PATH}`;
     const curl = `BODY='{"batchId":"5b0c7f0e-1d0b-4a43-9a3e-2f6f5d9d1a01","isFinalBatch":true,"records":[{"externalReferenceId":"S-1001","email":"asha@example.com"}]}'
-SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$SIGNING_SECRET" -hex | sed 's/^.* //')
+TS=$(date +%s)
+SIG=$(printf '%s' "$TS.$BODY" | openssl dgst -sha256 -hmac "$SIGNING_SECRET" -hex | sed 's/^.* //')
 curl -i "${url}" \\
   -H "X-Provider-Key: $PROVIDER_KEY" \\
-  -H "X-Kavach-Signature: $SIG" \\
+  -H "X-Kavach-Timestamp: $TS" \\
+  -H "X-Kavach-Signature: sha256=$SIG" \\
   -H "Content-Type: application/json" \\
   --data-binary "$BODY"`;
 
@@ -72,8 +74,12 @@ curl -i "${url}" \\
                     <dd className="mt-1 text-ink-3">The provider key from the list above.</dd>
                 </div>
                 <div>
+                    <dt className="text-xs font-semibold text-ink-2">Header X-Kavach-Timestamp</dt>
+                    <dd className="mt-1 text-ink-3">The current time in Unix seconds. Kavach accepts it within 5 minutes before or after its own clock.</dd>
+                </div>
+                <div className="sm:col-span-2">
                     <dt className="text-xs font-semibold text-ink-2">Header X-Kavach-Signature</dt>
-                    <dd className="mt-1 text-ink-3">HMAC-SHA256 of the exact request body, using the signing secret, written as hex.</dd>
+                    <dd className="mt-1 text-ink-3"><span className="font-mono text-xs">sha256=</span> followed by the hex of HMAC-SHA256, with the signing secret as key, of <span className="font-mono text-xs">&quot;&lt;timestamp&gt;.&quot;</span> plus the exact request body.</dd>
                 </div>
             </dl>
 
@@ -84,8 +90,25 @@ curl -i "${url}" \\
                 <li>Every person needs an <span className="font-mono text-xs">externalReferenceId</span> or an <span className="font-mono text-xs">email</span>. Rows that fail checks are skipped and listed under the load.</li>
             </ul>
 
+            <div>
+                <p className="text-xs font-semibold text-ink-2">Answers from Kavach</p>
+                <dl className="mt-1.5 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-[4rem_1fr]">
+                    <dt className="font-mono text-xs text-ink-2">202</dt><dd className="text-ink-3">Accepted. The batch is stored.</dd>
+                    <dt className="font-mono text-xs text-ink-2">401</dt><dd className="text-ink-3">Wrong key or signature, or the timestamp is more than 5 minutes off.</dd>
+                    <dt className="font-mono text-xs text-ink-2">400</dt><dd className="text-ink-3">The JSON is not valid.</dd>
+                    <dt className="font-mono text-xs text-ink-2">429</dt><dd className="text-ink-3">Too fast. Wait for the number of seconds in the <span className="font-mono text-xs">Retry-After</span> header.</dd>
+                    <dt className="font-mono text-xs text-ink-2">503</dt><dd className="text-ink-3">Try later. Send the same batch again.</dd>
+                </dl>
+            </div>
+
             <CodeBlock title="Example request body" text={SAMPLE_BODY} />
             <CodeBlock title="Example with curl" text={curl} />
+
+            <div>
+                <h3 className="text-sm font-semibold text-ink">Kavach to your system (erasure and DSAR requests)</h3>
+                <p className="mt-1 max-w-3xl text-sm text-ink-3">Kavach sends a signed request to the endpoint address saved on the data source. Your system answers <span className="font-mono text-xs">200</span> straight away with the result, or <span className="font-mono text-xs">202</span> and reports the result later through a callback. Until the answer comes, the step shows as waiting for the source system.</p>
+                <p className="mt-2 text-sm text-ink-3">The full contract is in <span className="font-mono text-xs">{DOCS_PATH}</span> in the backend repository.</p>
+            </div>
         </section>
     );
 }

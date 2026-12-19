@@ -14,8 +14,6 @@ const DONE_REQUEST = /^(fulfilled|rejected|withdrawn|expired)$/i;
 const recent = (t, span) => t > 0 && Date.now() - t <= span;
 const day = (d) => (d ? formatDate(d) : "");
 
-// Everything on the user side that wants the person's attention. Keys include the item's current state
-// (status / number of replies / version) so that a change makes an already-seen item "new" again.
 export async function getUserAlerts() {
     const customer = isDataPrincipal();
     const principalId = getProfile()?.userId;

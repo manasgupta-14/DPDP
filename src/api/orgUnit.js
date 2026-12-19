@@ -85,7 +85,6 @@ export function updateOrgUnit(id, { name, code }) {
 
 export async function deleteOrgUnit(id) {
     const res = await apiFetch(`/api/OrgUnit/${seg(id)}`, { method: "DELETE" });
-    // 404 only means "not found". 409 (child units, assigned staff or customers) carries the backend's own Message.
     if (!res.ok && res.status === 404) return { ...res, error: "This unit was not found. It may already have been deleted." };
     return res;
 }

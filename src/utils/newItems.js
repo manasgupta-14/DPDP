@@ -1,8 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
 
-
-// Admin kinds: breach, grievance, rights, dpia, consent, erasure, import, task.
-// User kinds: mytask, mygrievance, myrequest, mynotice, myreport.
 const PREFIX = {
     breach: "b", grievance: "g", rights: "r", dpia: "d", consent: "c", erasure: "e", import: "i", task: "t", mapping: "m",
     mytask: "mt", mygrievance: "mg", myrequest: "mr", mynotice: "mn", myreport: "mp",
@@ -67,7 +64,6 @@ export function markSeen(kind, id) {
     emit();
 }
 
-// Mark every currently open item of `kind` as seen (optionally only keys that start with `prefix`).
 export function markKindSeen(kind, prefix = "") {
     if (!PREFIX[kind]) return;
     let changed = false;
@@ -116,18 +112,15 @@ const decode = (v) => {
 export function markFromPath(pathname) {
     const path = String(pathname || "").replace(/\/+$/, "");
 
-    // Admin: opening one record marks just that record.
     const m = /^\/dashboard\/(grievances|rights-requests|dpia)\/([^/]+)$/.exec(path);
     if (m && m[2] !== "new") {
         const kind = { grievances: "grievance", "rights-requests": "rights", dpia: "dpia" }[m[1]];
         markSeen(kind, decode(m[2]));
         return;
     }
-    // Admin: opening a list-only module marks everything waiting in it.
     const modules = { "/dashboard/my-tasks": "task", "/dashboard/retention": "erasure", "/dashboard/imports": "import", "/dashboard/mapping-approvals": "mapping" };
     if (modules[path]) return markKindSeen(modules[path]);
 
-    // User side.
     const g = /^\/user\/grievance\/([^/]+)$/.exec(path);
     if (g) return markKindSeen("mygrievance", `${PREFIX.mygrievance}-${decode(g[1])}-`);
     const userModules = { "/user/tasks": "mytask", "/user/notices": "mynotice", "/user/privacy": "myrequest", "/user/reports": "myreport" };

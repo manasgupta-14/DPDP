@@ -6,7 +6,7 @@ import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
 
-function CopyRow({ label, value }) {
+export function CopyRow({ label, value }) {
     const [copied, setCopied] = useState(false);
     const copy = async () => {
         if (await copyText(value)) {
@@ -28,14 +28,13 @@ function CopyRow({ label, value }) {
     );
 }
 
-// Shown once, right after a key is created. The server cannot show the secret again.
-export function SecretModal({ credential, onClose }) {
+export function SecretModal({ credential, rotated = false, onClose }) {
     const [saved, setSaved] = useState(false);
     return (
-        <Modal title="New key created" onClose={() => saved && onClose()}>
+        <Modal title={rotated ? "Key rotated" : "New key created"} onClose={() => saved && onClose()}>
             <div className="mx-auto w-full max-w-xl space-y-4 rounded-2xl border border-line bg-surface p-6">
-                <h2 className="text-lg font-semibold">Key for {credential.name}</h2>
-                <Alert tone="warning">Copy the signing secret now. It is shown only this one time: Kavach keeps it only in encrypted form and cannot show it to you again. If it is lost, revoke this key and create a new one.</Alert>
+                <h2 className="text-lg font-semibold">{rotated ? "New secret for" : "Key for"} {credential.name}</h2>
+                <Alert tone="warning">Copy the signing secret now. It is shown only this one time: Kavach keeps it only in encrypted form and cannot show it to you again. If it is lost, rotate the key again.</Alert>
                 <CopyRow label="Provider key (sent as X-Provider-Key)" value={credential.providerKey} />
                 <CopyRow label="Signing secret" value={credential.signingSecret} />
                 <label className="flex items-start gap-2.5 text-sm text-ink-2">

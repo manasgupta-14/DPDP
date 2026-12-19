@@ -1,5 +1,3 @@
-// One place for every form rule: what may be typed (only) and what may be submitted (*Error).
-// Every *Error function returns "" when the value is fine.
 
 const strip = (bad) => (v) => v.replace(bad, "");
 
@@ -24,7 +22,6 @@ const CLEAN = {
     guid: (v) => v.replace(/[^0-9A-Fa-f-]/g, "").slice(0, 36),
 };
 
-// Wraps an onChange so that characters the field cannot hold never reach the state.
 export const only = (rule, onChange) => (e) => {
     const el = e.target;
     const next = CLEAN[rule](el.value);
@@ -50,7 +47,6 @@ export function nameError(value, label = "full name", { required = true } = {}) 
     return NAME.test(v) && LETTERS.test(v) && v.length <= 100 ? "" : "Use letters only (spaces, . ' - allowed), at least 2 letters.";
 }
 
-// Titles, subjects and descriptions: long enough and actually containing words.
 export function textError(value, label, { min = 3, required = true } = {}) {
     const v = trim(value);
     if (!v) return required ? `Enter the ${label}.` : "";
@@ -65,12 +61,10 @@ export function urlError(value) {
         const url = new URL(v);
         if (/^https?:$/.test(url.protocol) && url.hostname.includes(".")) return "";
     } catch {
-        // falls through to the message
     }
     return "Enter a full link, for example https://example.com/page.";
 }
 
-// Adds only real messages, so Object.keys(errors).length stays meaningful.
 export function addErrors(errors, checks) {
     for (const [key, message] of Object.entries(checks)) if (message && !errors[key]) errors[key] = message;
     return errors;

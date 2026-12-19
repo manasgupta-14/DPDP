@@ -1,7 +1,6 @@
-/* eslint-disable react-refresh/only-export-components -- this file also exports chart helpers and hooks */
+/* eslint-disable react-refresh/only-export-components */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-
 
 export const C = {
     brand: "var(--kc-1)",

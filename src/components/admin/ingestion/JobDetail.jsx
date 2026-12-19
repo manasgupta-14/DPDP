@@ -20,7 +20,6 @@ function Fact({ label, children }) {
     );
 }
 
-// Split bar: how the received rows ended up. Only drawn once something has been received.
 function OutcomeBar({ job }) {
     const total = job.received;
     if (!total) return null;
@@ -47,7 +46,6 @@ export default function JobDetail({ jobId, onBack }) {
     const [nonce, setNonce] = useState(0);
     const [copied, setCopied] = useState(false);
 
-    // Refreshes by itself every few seconds while the load is still running.
     useEffect(() => {
         let active = true;
         let timer;

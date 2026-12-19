@@ -65,7 +65,7 @@ function PlaceForm({ sources, onClose, onSaved }) {
 }
 
 export default function LegalHoldsTab({ sources, query }) {
-    const manage = canNow(["ComplianceJob.Run"]); // backend has no permission on legal holds; follows the job permission
+    const manage = canNow(["ComplianceJob.Run"]);
     const [activeOnly, setActiveOnly] = useState(true);
     const [state, setState] = useState({ loading: true, rows: [], error: "" });
     const [modal, setModal] = useState(null);

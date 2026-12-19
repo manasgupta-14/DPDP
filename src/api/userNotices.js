@@ -3,7 +3,6 @@ import { getPurposes } from "./consent.js";
 import { asArray } from "../utils/breach.js";
 import { parsePurposes } from "../utils/noticeApi.js";
 
-
 const pick = (o, k) => o?.[k] ?? o?.[k.charAt(0).toUpperCase() + k.slice(1)];
 const str = (v) => (v === undefined || v === null ? "" : String(v));
 

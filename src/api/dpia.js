@@ -2,10 +2,6 @@ import { apiFetch } from "./client.js";
 import { asArray } from "../utils/breach.js";
 import { normalizeDpia } from "../utils/dpia.js";
 
-// GET /api/Dpia/all sends only id, reference, title, purposes, residual risk and status. The dates and the
-// creator (createdAt, createdByUserId, reviewedAt, nextReviewDate, notes, department) come only from
-// GET /api/Dpia/{id}. The DPO queue, the "oldest waiting" age, the monthly chart and "due for re-review"
-// need them, so each DPIA's details are fetched once and reused until its status changes.
 const detailCache = new Map();
 const DETAIL_FIELDS = ["createdAt", "createdByUserId", "reviewedAt", "reviewedByUserId", "nextReviewDate", "reviewNotes", "assessmentDetails", "department"];
 

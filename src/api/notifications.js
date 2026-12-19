@@ -1,7 +1,6 @@
 import { apiFetch } from "./client.js";
 import { asArray } from "../utils/breach.js";
 
-// Backend: NotificationsController (/api/Notifications). Each signed-in person only gets their own alerts.
 const g = (o, k) => o?.[k] ?? o?.[k.charAt(0).toUpperCase() + k.slice(1)];
 
 const normNotification = (n) => ({
@@ -27,7 +26,6 @@ export const markNotificationRead = (id) => apiFetch(`/api/Notifications/${encod
 
 export const markAllNotificationsRead = () => apiFetch("/api/Notifications/read-all", { method: "POST" });
 
-// Opening a mapping version also clears its server alert.
 export async function markEntityAlertsRead(entityId) {
     const res = await getNotifications();
     if (!res.ok) return false;

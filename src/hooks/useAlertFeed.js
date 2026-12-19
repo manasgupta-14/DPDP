@@ -7,9 +7,6 @@ export const refreshAlerts = () => window.dispatchEvent(new Event(ALERTS_CHANGED
 
 const EMPTY = { items: [], all: [] };
 
-// Keeps a list of "needs attention" items fresh: on mount, on a timer, when the tab regains focus,
-// after route changes and when something calls refreshAlerts(). Newly arrived items count as unseen
-// until the person opens them (see utils/newItems.js).
 export default function useAlertFeed(fetcher, { interval = 30000, events = [] } = {}) {
     const { pathname } = useLocation();
     const [feed, setFeed] = useState(EMPTY);
@@ -54,7 +51,6 @@ export default function useAlertFeed(fetcher, { interval = 30000, events = [] } 
         return () => clearTimeout(t);
     }, [pathname, refresh]);
 
-    // Only unseen items are listed: once opened (or marked read) an item leaves the list and the count drops.
     const items = feed.items.map((n) => ({ ...n, unseen: !newItems.isSeenKey(n.kind, n.key) })).filter((n) => n.unseen);
     return { items, unseen: items.length, total: items.length, all: feed.all, refresh };
 }

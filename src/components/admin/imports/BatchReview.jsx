@@ -9,7 +9,6 @@ import ExecuteDialog from "./ExecuteDialog.jsx";
 import StatTile from "../../shared/StatTile.jsx";
 import { canNow } from "../../../auth/access.js";
 
-
 export default function BatchReview({ batchId, onBack }) {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);

@@ -73,13 +73,10 @@ export default function RoleEditor({ mode }) {
 
     const total = useMemo(() => allPermissionIds(modules).length, [modules]);
 
-    // Admin-level roles are read-only for anyone who is not a super admin. Admin-level and DataPrincipal roles cannot be renamed.
     const lockedForMe = isEdit && !!originalName && isLockedRole(originalName, isSuper);
     const readOnly = mode === "view" || lockedForMe;
     const nameLocked = isEdit && !!originalName && (isDataPrincipalRole(originalName) || isLockedRole(originalName, true));
-    // Permissions the signed-in user does not hold themselves cannot be given to a role.
     const ownLockedIds = useMemo(() => lockedPermissionIds(modules, sessionPermissions()), [modules]);
-    // The approval switches (Mapping.Approve, ComplianceJob.Approve) are open for every role. Only a permission the user does not hold is greyed out.
     const lockedIds = ownLockedIds;
     const effective = selected;
     const grantableIds = useMemo(() => allPermissionIds(modules).filter((pid) => !lockedIds?.has(pid)), [modules, lockedIds]);

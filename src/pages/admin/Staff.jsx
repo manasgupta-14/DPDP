@@ -22,7 +22,6 @@ import { only, isEmail, nameError, addErrors } from "../../utils/validate.js";
 
 const EMPTY = { name: "", email: "", password: "", orgUnitId: "" };
 const UNASSIGNED = "";
-// Only people whose role is exactly "Staff" can be deactivated or activated from this screen.
 const isStaffRole = (role) => /^staff$/i.test(String(role ?? "").trim());
 
 const unitLabel = (u) => `${"\u00A0\u00A0".repeat(u.depth - 1)}${u.name} (${u.kind})`;
@@ -32,10 +31,8 @@ function AddStaffForm({ roles, units, onSaved, onClose }) {
     const [errors, setErrors] = useState({});
     const [busy, setBusy] = useState(false);
     const [apiError, setApiError] = useState("");
-    // Someone without an org-wide role can only add staff inside their own branch, so the unit is required for them.
     const unitRequired = !isOrgWideNow();
 
-    // New staff always get the "Staff" role. Nothing else can be chosen here.
     const staffRole = useMemo(() => roles.find((r) => /^staff$/i.test(String(r.name).trim())) || null, [roles]);
     const set = (k) => (e) => {
         setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -260,7 +257,6 @@ export default function Staff() {
         });
     }, [staff, query, status]);
 
-    // Non-super users cannot hand out (or take over) admin-level roles.
     const editRoles = roles;
 
     const toggle = async (s) => {

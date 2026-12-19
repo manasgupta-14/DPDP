@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { CountUp, fmtNum, useFloatTip, useInView } from "../charts/kit.jsx";
 import Icon from "./Icon.jsx";
 
-
 const TONES = {
     info: { ink: "text-brand-ink", ico: "bg-brand-soft text-brand-ink", bar: "var(--k-brand)", tint: "kd-tint-info" },
     ok: { ink: "text-ok-ink", ico: "bg-ok-soft text-ok-ink", bar: "var(--k-ok)", tint: "kd-tint-ok" },

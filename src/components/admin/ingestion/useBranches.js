@@ -3,7 +3,6 @@ import { getOrgHierarchy } from "../../../api/orgUnit.js";
 import { canNow } from "../../../auth/access.js";
 import { flatten } from "../../../utils/orgUnit.js";
 
-// Branch (org unit) choices for "put the new people in this branch". Hidden when the role cannot view org units.
 export default function useBranches() {
     const allowed = canNow(["OrgUnit.View"]);
     const [branches, setBranches] = useState([]);
