@@ -1,7 +1,6 @@
 import { apiFetch } from "./client.js";
 import { asArray } from "../utils/breach.js";
 
-// Sent as orgUnitId on edit to take the user out of any unit. Leaving orgUnitId out means "no change".
 export const NO_UNIT = "00000000-0000-0000-0000-000000000000";
 
 export async function addEmployee({ fullName, email, phoneNumber, password, roleId, orgUnitId }) {
@@ -61,14 +60,12 @@ export async function updateUser(userId, { fullName, email, phoneNumber, roleId,
         phoneNumber: phoneNumber.trim(),
         roleId,
     };
-    // undefined = leave the unit as it is, NO_UNIT = remove the unit, anything else = move to that unit.
     if (orgUnitId !== undefined) body.orgUnitId = orgUnitId || NO_UNIT;
     const res = await apiFetch(`/api/User/edit/${encodeURIComponent(userId)}`, { method: "PUT", body });
 
     if (!res.ok) {
         let error = res.error.replace(/^Database error:\s*/i, "");
         if (res.status === 403) {
-            // Keep the backend's own text (for example "outside your branch"); only add the permission hint when it sent none.
             error = res.error || "You do not have the Users.Edit permission to update users.";
         } else if (/inner exception|duplicate|unique/i.test(error) && !/org unit|branch/i.test(error)) {
             error = "Could not update this user. The email may already be in use.";
@@ -78,7 +75,6 @@ export async function updateUser(userId, { fullName, email, phoneNumber, roleId,
     return { ok: true, data: res.data };
 }
 
-// Moves one user to another org unit, or unassigns them (orgUnitId = null / "").
 export async function changeUserOrgUnit(userId, orgUnitId) {
     return apiFetch(`/api/User/${encodeURIComponent(userId)}/org-unit`, {
         method: "PUT",

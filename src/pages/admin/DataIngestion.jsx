@@ -16,7 +16,6 @@ import Icon from "../../components/shared/Icon.jsx";
 import { ghostBtn } from "../../components/shared/ui.js";
 import { SHOW_PROVIDER_KEYS, isRunning } from "../../utils/ingestion.js";
 
-// [key, label, permission needed to see the tab]
 const TABS = [
     ["jobs", "Loads", ["Ingestion.View"]],
     ["direct", "Load from a database", ["Ingestion.Manage"]],
@@ -79,22 +78,34 @@ export default function DataIngestion() {
         };
     }, [applyStatus, applyJobs]);
 
-    // While any load is running, the list and the memory strip refresh by themselves.
     const anyRunning = jobs.some((j) => isRunning(j.status));
     useEffect(() => {
         if (!anyRunning || activeId) return undefined;
         let active = true;
         const timer = setInterval(async () => {
-            const [s, j] = await Promise.all([getIngestionStatus(), getIngestionJobs()]);
+            const j = await getIngestionJobs();
             if (!active) return;
-            applyStatus(s);
             applyJobs(j);
         }, 5000);
         return () => {
             active = false;
             clearInterval(timer);
         };
-    }, [anyRunning, activeId, applyStatus, applyJobs]);
+    }, [anyRunning, activeId, applyJobs]);
+
+    useEffect(() => {
+        if (activeId) return undefined;
+        let active = true;
+        const timer = setInterval(async () => {
+            if (document.hidden) return;
+            const s = await getIngestionStatus();
+            if (active && s.ok) applyStatus(s);
+        }, 3000);
+        return () => {
+            active = false;
+            clearInterval(timer);
+        };
+    }, [activeId, applyStatus]);
 
     const started = (job) => {
         setNotice(`Loading from ${job.sourceSystem || "the data source"} has started.`);

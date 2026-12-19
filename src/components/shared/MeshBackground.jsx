@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { THEME_EVENT, getTheme } from "../../utils/theme.js";
 
-
 const PALETTES = {
     trust: ["#BFF0E6", "#CFE3FF", "#DDB8FF", "#F7C6E6", "#FFE2C2"],
     care: ["#FFE0F1", "#F28CCB", "#C77DFF", "#FF9FB8", "#FFE6C7"],

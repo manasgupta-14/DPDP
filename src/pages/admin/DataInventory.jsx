@@ -11,7 +11,6 @@ import { PRINCIPAL_CATEGORIES, basisLabel, isMinor, principalShort, retentionTex
 import StatTile from "../../components/shared/StatTile.jsx";
 import { canNow } from "../../auth/access.js";
 
-
 export default function DataInventory() {
     const { query } = useOutletContext() || { query: "" };
     const [items, setItems] = useState([]);

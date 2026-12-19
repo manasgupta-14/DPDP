@@ -41,11 +41,8 @@ export const principalRoles = (roles) => (Array.isArray(roles) ? roles.filter(is
 
 export const staffRoles = (roles) => (Array.isArray(roles) ? roles.filter((r) => !isDataPrincipalRole(r)) : []);
 
-// ---- Reserved role names and "who may grant what" (checked on the server too; these give early, clear messages)
 const sameName = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
 
-// Returns a message when `name` is reserved for the current user, otherwise "".
-// `original` is the role's current name when editing, so an unchanged name is never flagged.
 export function reservedNameError(name, { isSuper, original = "" } = {}) {
     const clean = String(name ?? "").trim();
     if (!clean || sameName(clean, original)) return "";
@@ -54,7 +51,6 @@ export function reservedNameError(name, { isSuper, original = "" } = {}) {
     return "";
 }
 
-// A role the user may look at but not change: admin-level roles for non-super users.
 export const isLockedRole = (name, isSuper) => !isSuper && /^(admin|super[\s_-]*admin|system[\s_-]*admin|dpo)$/i.test(String(name ?? "").trim());
 
 const part = (s) => String(s ?? "").replace(/[\s_-]/g, "").toLowerCase();
@@ -63,11 +59,6 @@ const normKey = (key) => {
     return `${part(head)}.${part(rest.join("."))}`;
 };
 
-// Ids of permissions the signed-in user does NOT hold themselves. They cannot hand those to a role.
-// The two approval permissions are the exception: they are open for every role, and a SuperAdmin / SystemAdmin
-// (who do not hold them by default) may switch them on for their own role. The server has the final say.
-// Returns null when the comparison cannot be made (no permissions in the token, or the names never line up),
-// so the screen is never locked by mistake.
 export function lockedPermissionIds(modules, myPermissions) {
     const mine = (myPermissions || []).map(normKey);
     if (!mine.length || mine.includes("*")) return null;

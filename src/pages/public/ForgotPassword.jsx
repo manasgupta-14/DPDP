@@ -8,12 +8,9 @@ import { useCooldown } from "../../hooks/useCooldown.js";
 import { only, isEmail } from "../../utils/validate.js";
 
 const OTP_LENGTH = 6;
-const MIN_PASSWORD = 8; // ResetPasswordDto.NewPassword [MinLength(8)]
+const MIN_PASSWORD = 8;
 const RESEND_SECONDS = 30;
 
-// Backend flow:
-// 1) POST /api/Auth/forgot-password { email }                                  -> OTP e-mailed (valid 10 minutes)
-// 2) POST /api/Auth/reset-password { email, otp, newPassword, confirmPassword } -> password changed
 export default function ForgotPassword() {
     const navigate = useNavigate();
     const [step, setStep] = useState("email");
@@ -26,7 +23,6 @@ export default function ForgotPassword() {
     const [loading, setLoading] = useState(false);
     const [cooldown, setCooldown] = useState(0);
     const otpRef = useRef(null);
-    // 429 from the server: buttons stay shut for Retry-After seconds.
     const wait = useCooldown();
     const limitMsg = tooManyMessage(wait.seconds);
     const shownFormError = wait.active ? limitMsg : formError;
@@ -57,7 +53,6 @@ export default function ForgotPassword() {
         setFormError("");
     };
 
-    // Step 1: ask the backend to e-mail a reset OTP.
     const sendOtp = async (e) => {
         e?.preventDefault();
         const value = email.trim();
@@ -105,7 +100,6 @@ export default function ForgotPassword() {
         return Object.keys(next).length === 0;
     };
 
-    // Step 2: OTP + new password.
     const onReset = async (e) => {
         e.preventDefault();
         if (wait.active || !validate()) return;

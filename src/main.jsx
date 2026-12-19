@@ -25,8 +25,6 @@ later(() => {
 
 const root = createRoot(document.getElementById("root"));
 
-// Who is signed in is decided by the server (HttpOnly cookie), so ask once before drawing the app.
-// A failed or slow answer just means "signed out" - the login page then handles it.
 root.render(
   <div role="status" aria-live="polite" style={{ minHeight: "100vh", display: "grid", placeItems: "center", color: "#64748b", fontFamily: "system-ui, sans-serif", fontSize: 14 }}>
     Loading...

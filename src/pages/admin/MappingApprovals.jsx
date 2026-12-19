@@ -21,7 +21,7 @@ export default function MappingApprovals() {
     const sources = useDataSources();
     const [state, setState] = useState({ loading: true, rows: [], error: "" });
     const [filter, setFilter] = useState("pending");
-    const [params, setParams] = useSearchParams(); // ?version=<id> opens it (used by the bell)
+    const [params, setParams] = useSearchParams();
     const openId = params.get("version") || "";
     const setOpenId = (id) => setParams(id ? { version: id } : {}, { replace: true });
     const [inbox, setInbox] = useState({ loading: canApprove, rows: null, error: "" });
@@ -49,7 +49,6 @@ export default function MappingApprovals() {
         return () => { active = false; };
     }, [canApprove, stamp]);
 
-    // Approvers: the pending endpoint is the source of truth. Others: derived from each source's history.
     const waiting = useMemo(() => inbox.rows ?? state.rows.filter((v) => v.status === PENDING), [inbox.rows, state.rows]);
     const shown = useMemo(() => {
         if (filter === "pending") return waiting;

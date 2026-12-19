@@ -12,8 +12,6 @@ import VersionsTab from "../../components/admin/connector/VersionsTab.jsx";
 import SyncTab from "../../components/admin/connector/SyncTab.jsx";
 import { useDataSources } from "../../components/admin/connector/helpers.js";
 
-// [key, label, permission needed to see the tab]. A tab is hidden when the role lacks its permission (R1).
-// Legal holds have no permission on the backend; they follow the compliance-job permissions.
 const TABS = [
     ["sources", "Data sources", ["DataSource.View"]],
     ["mappings", "Field mappings", ["DataSource.View"]],
@@ -28,7 +26,6 @@ export default function DataConnectors() {
     const { query = "" } = useOutletContext() || {};
     const [params] = useSearchParams();
     const visible = TABS.filter(([, , perm]) => canNow(perm));
-    // Supports deep links such as /dashboard/connectors?tab=versions (used by the "Add data source" wizard).
     const [picked, setTab] = useState(() => (TABS.some(([key]) => key === params.get("tab")) ? params.get("tab") : "sources"));
     const tab = visible.some(([key]) => key === picked) ? picked : visible[0]?.[0];
     const sources = useDataSources();

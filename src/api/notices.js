@@ -5,7 +5,6 @@ import { normalizeNoticeDetail, normalizeNoticeListItem } from "../utils/noticeA
 const seg = (id) => encodeURIComponent(id);
 const msg = (res, fallback) => res.data?.message ?? res.data?.Message ?? fallback;
 
-
 const HINT_KEY = "pg.notice.hints";
 const readHints = () => {
     try {
@@ -58,7 +57,6 @@ export async function updateNotice(id, form) {
         body: { noticeTemplateId: form.templateId, purposes: form.purposes, translations },
     });
     if (!res.ok) {
-        // Backend ab template missing hone pe 400 "Notice template not found." deta hai - purana (stale) hint hata do.
         if (/template not found/i.test(res.error || "")) setNoticeHint(id, { templateId: "" });
         return res;
     }
@@ -78,7 +76,6 @@ export async function createNoticeVersion(id) {
     setNoticeHint(newId, getNoticeHint(id));
     return { ...res, data: { id: newId, message: msg(res, "New version created.") } };
 }
-
 
 export async function getTemplateOptions() {
     const res = await apiFetch("/api/NoticeTemplate/all");

@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-// A "now" that ticks by itself. Only the small component that calls it re-renders, never the whole page.
 export function useNow(intervalMs = 1000) {
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {

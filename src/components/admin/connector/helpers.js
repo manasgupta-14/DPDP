@@ -5,11 +5,9 @@ import { canNow } from "../../../auth/access.js";
 
 export const shortId = (id) => (id ? `${String(id).slice(0, 8)}…` : "-");
 
-// id -> { name, ref }. Kept for the whole session so a list never asks twice for the same person.
 const PRINCIPALS = new Map();
 const MAX_LOOKUPS = 30;
 
-// Shows a person's name instead of a raw ID. Needs DataPrincipal.View; without it (or while loading) the short ID stays.
 export function usePrincipalNames(ids) {
     const allowed = canNow(["DataPrincipal.View"]);
     const key = useMemo(() => [...new Set((ids || []).filter(Boolean))].slice(0, MAX_LOOKUPS).join(","), [ids]);
@@ -32,9 +30,7 @@ export function usePrincipalNames(ids) {
     }, []);
 }
 
-// Data sources are needed by 4 of the 5 tabs, so each tab loads them with this hook.
 export function useDataSources() {
-    // Without DataSource.View the list endpoint answers 403, so do not even call it (tabs fall back to names from the API).
     const allowed = canNow(["DataSource.View"]);
     const [state, setState] = useState({ loading: allowed, rows: [], error: "" });
     const load = useCallback(async () => {

@@ -1,7 +1,6 @@
 import { apiFetch } from "./client.js";
 import { asArray } from "../utils/breach.js";
 
-
 export const NOTICE_LANGUAGES = [
     { code: "en", label: "English" },
     { code: "hi", label: "Hindi" },

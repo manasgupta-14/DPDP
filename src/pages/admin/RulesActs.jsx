@@ -11,7 +11,6 @@ import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.j
 import { formatDate } from "../../utils/breach.js";
 import { only, textError, urlError, addErrors } from "../../utils/validate.js";
 
-
 const EMPTY = { title: "", category: "DPDP_Act", description: "", documentUrl: "" };
 
 function CategoryPill({ category }) {

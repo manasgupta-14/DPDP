@@ -58,7 +58,6 @@ export default function ConnectorInventory() {
         setBusy("");
     };
 
-    // Returns an error text (shown in the table) or "" when the decision was saved.
     const decide = async (t, decision, reason) => {
         setBusy("decide");
         const r = await decideTable(t.id, decision, reason);

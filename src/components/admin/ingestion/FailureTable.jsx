@@ -8,7 +8,6 @@ import { ghostBtn, panel } from "../../shared/ui.js";
 
 const PAGE = 50;
 
-// Rows that were rejected. The server masks e-mail addresses, because rejected rows still hold personal data.
 export default function FailureTable({ jobId, total, dataSourceId = "" }) {
     const navigate = useNavigate();
     const canLink = canNow(["IdentityMap.Manage"]);
@@ -38,8 +37,6 @@ export default function FailureTable({ jobId, total, dataSourceId = "" }) {
         };
     }, [jobId, apply]);
 
-    // "Review:" rows have a possible match that Kavach will not settle by itself. A DPO or Admin links the person by hand
-    // on the Identity links screen, where the data source and the key from this row are already filled in.
     const linkByHand = (r) =>
         navigate("/dashboard/connectors?tab=identity", {
             state: { linkFromIngestion: { dataSourceId, externalKey: r.sourceId, maskedEmail: r.email, reason: r.reason } },

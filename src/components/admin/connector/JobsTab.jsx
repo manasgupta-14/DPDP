@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { approveJob, cancelJob, downloadJobFile, dryRunJob, getComplianceJob, getComplianceJobs, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPE_DSAR, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
+import { approveJob, isApiBridge, cancelJob, downloadJobFile, dryRunJob, getComplianceJob, getComplianceJobs, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPE_DSAR, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow, currentUserId } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
@@ -10,19 +10,16 @@ import { Empty, ErrorState, errText, lbl, Pill, PrincipalPicker, Shimmer, td, th
 import { shortId, usePrincipalNames } from "./helpers.js";
 import { only } from "../../../utils/validate.js";
 
-const APPROVABLE = 1; // AwaitingApproval
-const CANCELLABLE = new Set([0, 1, 2, 3, 7]); // backend cancels anything except Completed; a Running job stops at its next lease check
-const RETRYABLE = new Set([4, 6]); // PartiallyCompleted / Failed never restart by themselves (manual retry only)
-const ACTIVE = new Set([2, 3]); // Queued / Running: keep refreshing
+const APPROVABLE = 1;
+const CANCELLABLE = new Set([0, 1, 2, 3, 7]);
+const RETRYABLE = new Set([4, 6]);
+const ACTIVE = new Set([2, 3]);
 
-// The dry-run JSON is written with the default System.Text.Json settings: top-level names are camelCase, but the nested
-// records (identity candidates, schema issues) keep their C# PascalCase names, so read both spellings.
 const pk = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
     return null;
 };
 
-// Step 6 / Step 8 results of the dry run: why a source is blocked and what to do about it.
 function DryRunChecks({ list }) {
     const items = list.map((s) => {
         const lines = [];
@@ -63,6 +60,8 @@ function DryRunChecks({ list }) {
     );
 }
 
+const isBridgeRow = (s) => (s.linkedKeys ?? s.LinkedKeys) != null || s.connectionMode === "ApiBridge";
+
 function DryRunTable({ job }) {
     const d = parseDryRun(job.dryRun);
     if (!d) return null;
@@ -72,13 +71,17 @@ function DryRunTable({ job }) {
     return (
         <>
             <div className="overflow-x-auto rounded-lg border border-line">
-                <table className="w-full min-w-[620px]">
-                    <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Mapping version</th><th className={th}>{dsar ? "Columns to export" : "Columns to erase"}</th><th className={th}>Exempt</th><th className={th}>Legal hold</th><th className={`${th} pr-4`}>Columns planned</th></tr></thead>
+                <table className="w-full min-w-[700px]">
+                    <thead className="bg-soft"><tr><th className={`${th} pl-4`}>Data source</th><th className={th}>Mapping version</th><th className={th}>Linked keys</th><th className={th}>{dsar ? "Columns to export" : "Columns to erase"}</th><th className={th}>Exempt</th><th className={th}>Legal hold</th><th className={`${th} pr-4`}>Columns planned</th></tr></thead>
                     <tbody className="divide-y divide-line">
                         {list.map((s) => (
                             <tr key={s.dataSourceId ?? s.sourceName}>
-                                <td className={`${td} pl-4 font-medium text-ink`}>{s.sourceName}</td>
-                                <td className={td}>{s.mappingVersion ? `v${s.mappingVersion}` : "-"}</td>
+                                <td className={`${td} pl-4 font-medium text-ink`}>
+                                    {s.sourceName}
+                                    {(s.note ?? s.Note) && <span className="mt-0.5 block max-w-[280px] break-words text-xs font-normal text-ink-3">{s.note ?? s.Note}</span>}
+                                </td>
+                                <td className={td}>{isBridgeRow(s) ? "Not used" : s.mappingVersion ? `v${s.mappingVersion}` : "-"}</td>
+                                <td className={td}>{isBridgeRow(s) ? (s.linkedKeys ?? s.LinkedKeys ?? 0) : "-"}</td>
                                 <td className={td}>{s.eligibleColumns}</td>
                                 <td className={td}>{dsar ? "Included" : s.exemptColumns}</td>
                                 <td className={td}>{dsar ? "-" : s.onLegalHold ? <Pill tone="bad">Blocked</Pill> : <Pill tone="ok">None</Pill>}</td>
@@ -93,8 +96,8 @@ function DryRunTable({ job }) {
     );
 }
 
-// R3: Completed + not verified is NOT the same as "erased and checked". Say so clearly.
-function VerifiedCell({ s, dsar }) {
+function VerifiedCell({ s, dsar, bridge }) {
+    if (bridge && !dsar && s.status === 2) return <Pill tone="ok" title="Kavach cannot look into that database itself. The source system confirmed the result.">Confirmed by source system</Pill>;
     if (dsar) return s.status === 2 ? <span className="text-xs text-ink-3">Not applicable: nothing is changed</span> : "-";
     if (s.status === 2) {
         if (s.verifiedZero) return <Pill tone="ok" title="Re-checked after execution: no matching rows remain">Verified zero</Pill>;
@@ -115,9 +118,9 @@ const OWN_JOB_TIP = "You created this job. Another person with the approval perm
 function StepError({ s, jobStatus }) {
     const { permanent, message } = parseStepError(s.error);
     if (!message) return null;
-    // A Completed step keeps an informational note (e.g. "no identity link found"); it is not an error.
     if (s.status === 2) return <span className="mt-0.5 block max-w-[240px] break-words text-xs font-normal text-warn-ink">{message}</span>;
     if (s.status === 5) return <span className="mt-0.5 block max-w-[240px] break-words text-xs font-normal text-ink-3">{message}</span>;
+    if (s.status === 6) return <span className="mt-0.5 block max-w-[260px] break-words text-xs font-normal text-brand-ink">{message}<span className="mt-0.5 block text-ink-3">Kavach checks again every few minutes and stops waiting after 7 days.</span></span>;
     return (
         <span className="mt-0.5 block max-w-[260px] break-words text-xs font-normal text-bad-ink">
             {message}
@@ -140,11 +143,11 @@ function Steps({ job, sources }) {
                     {job.steps.map((s) => (
                         <tr key={s.id} className="align-top">
                             <td className={`${td} pl-4 font-medium text-ink`}>{nameOf(s)}<StepError s={s} jobStatus={job.status} /></td>
-                            <td className={td}><Pill tone={toneOf(STEP_STATUSES, s.status)}>{labelOf(STEP_STATUSES, s.status)}</Pill>{s.status === 4 && parseStepError(s.error).permanent && <span className="mt-1 block"><Pill tone="bad">Permanent</Pill></span>}</td>
+                            <td className={td}><Pill tone={toneOf(STEP_STATUSES, s.status)} title={s.status === 6 ? "Kavach has sent the request and is waiting for the source system to answer" : undefined}>{labelOf(STEP_STATUSES, s.status)}</Pill>{s.status === 4 && parseStepError(s.error).permanent && <span className="mt-1 block"><Pill tone="bad">Permanent</Pill></span>}</td>
                             <td className={td}>{s.estimated}</td>
                             <td className={td}>{s.matched}</td>
                             <td className={td}>{s.affected}</td>
-                            <td className={td}><VerifiedCell s={s} dsar={dsar} /></td>
+                            <td className={td}><VerifiedCell s={s} dsar={dsar} bridge={isApiBridge(sources.find((x) => x.id === s.dataSourceId)?.mode)} /></td>
                             <td className={`${td} pr-4`}>{s.retries}</td>
                         </tr>
                     ))}
@@ -222,8 +225,6 @@ function NewJobForm({ sources, onClose, onCreated }) {
     );
 }
 
-// R3: PartialMask keeps the last 4 characters. Count the active Partial-mask columns of the sources this job touches
-// (best effort: needs DataSource.View, silently skipped without it).
 function usePartialMaskCount(job) {
     const [count, setCount] = useState(0);
     const ids = useMemo(() => [...new Set((job?.steps ?? []).map((s) => s.dataSourceId).filter(Boolean))].join(","), [job]);
@@ -241,7 +242,7 @@ function usePartialMaskCount(job) {
 }
 
 function JobDetail({ jobId, sources, onClose, onChanged }) {
-    const canRun = canNow(["ComplianceJob.Run"]); // cancel / retry
+    const canRun = canNow(["ComplianceJob.Run"]);
     const canApprove = canNow(["ComplianceJob.Approve"]);
     const [state, setState] = useState({ loading: true, job: null, error: "" });
     const [busy, setBusy] = useState("");
@@ -293,8 +294,11 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
     const principal = usePrincipalNames(detailIds);
     const isDsar = j?.type === JOB_TYPE_DSAR;
     const ownJob = !!j?.requestedBy && j.requestedBy.toLowerCase() === currentUserId();
-    const finished = !!j && (j.status === 4 || j.status === 5); // PartiallyCompleted / Completed: the server issues files for both
-    const verifyGap = !!j && !isDsar && j.status !== 0 && j.steps.some((s) => s.status === 2 && !s.verifiedZero);
+    const finished = !!j && (j.status === 4 || j.status === 5);
+    const bridgeIds = new Set(sources.filter((x) => isApiBridge(x.mode)).map((x) => x.id));
+    const hasBridgeStep = !!j && j.steps.some((s) => bridgeIds.has(s.dataSourceId));
+    const waitingSteps = j ? j.steps.filter((s) => s.status === 6).length : 0;
+    const verifyGap = !!j && !isDsar && j.status !== 0 && j.steps.some((s) => s.status === 2 && !s.verifiedZero && !bridgeIds.has(s.dataSourceId));
     const permanentSteps = j ? j.steps.filter((s) => s.status === 4 && parseStepError(s.error).permanent).length : 0;
     return (
         <Modal title="Compliance job" onClose={() => !busy && onClose()}>
@@ -324,6 +328,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         {j.status === 4 && <Alert tone="warning">Partially completed: some sources finished and some did not. This job does <b>not</b> run again by itself. Fix the cause shown on the failed step, then use <b>Retry job</b>; only failed steps run again.</Alert>}
                         {j.status === 6 && <Alert>Failed (dead-letter). {permanentSteps ? "A step hit a permanent error (mapping, schema, permission or constraint), so retrying alone will not help." : `The job used up its ${RETRY_POLICY.maxAttempts} attempts.`} It does <b>not</b> run again by itself. Fix the cause shown on the step, then use <b>Retry job</b>.</Alert>}
                         {j.status === 8 && <Alert tone="info">Cancelled. Nothing more will run for this job.</Alert>}
+                        {waitingSteps > 0 && <Alert tone="info"><b>Source system ke jawab ka intezaar.</b> {waitingSteps} step{waitingSteps === 1 ? " is" : "s are"} waiting for the other system to answer. Kavach checks again every few minutes and stops waiting after 7 days.</Alert>}
                         {partialMasks > 0 && <Alert tone="warning"><b>Partial, not full erasure.</b> {partialMasks} mapped column{partialMasks === 1 ? "" : "s"} in these sources use Partial mask, which keeps the last 4 characters of the value. Change the mapping to Row-unique token or Type-safe constant if the value must be fully erased.</Alert>}
                         {verifyGap && <Alert tone="warning"><b>Verification gap.</b> At least one step is Completed but was not verified (no identity key was found for this person in that source). Nothing was changed there and nothing was re-checked, so do not treat it as erased.</Alert>}
                         {j.approvedAt && <p className="text-xs text-ink-3">Approved {formatDate(j.approvedAt)}{j.approvedBy ? ` by ${shortId(j.approvedBy)}` : ""}.</p>}
@@ -341,6 +346,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                             <button type="button" onClick={() => load(false)} disabled={!!busy} className={ghostBtn}><Icon name="refresh" className="h-4 w-4" />Refresh</button>
                             {isDsar && finished && canApprove && <button type="button" onClick={() => download("dsar")} disabled={!!file.busy} className={ghostBtn}><Icon name="download" className="h-4 w-4" />{file.busy === "dsar" ? "Preparing ZIP..." : "Download export (ZIP)"}</button>}
                             {!isDsar && finished && canNow(["ComplianceJob.View"]) && <button type="button" onClick={() => download("certificate")} disabled={!!file.busy} className={ghostBtn}><Icon name="download" className="h-4 w-4" />{file.busy === "certificate" ? "Preparing PDF..." : "Erasure certificate (PDF)"}</button>}
+                            {!isDsar && finished && hasBridgeStep && <span className="max-w-xs text-xs text-ink-3">For API Bridge sources the certificate records that the source system confirmed the erasure. Kavach did not check that database itself.</span>}
                             {canRun && CANCELLABLE.has(j.status) && <button type="button" onClick={() => act("cancel")} disabled={!!busy} className={ghostBtn}>{busy === "cancel" ? "Cancelling..." : "Cancel job"}</button>}
                             {canRun && RETRYABLE.has(j.status) && !confirmRetry && <button type="button" onClick={() => setConfirmRetry(true)} className={primaryBtn}><Icon name="refresh" className="h-4 w-4" />Retry job</button>}
                             {canRun && RETRYABLE.has(j.status) && confirmRetry && <button type="button" onClick={() => act("retry")} disabled={!!busy} className={dangerBtn}>{busy === "retry" ? "Queuing..." : "Yes, retry failed steps"}</button>}
@@ -355,7 +361,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
 }
 
 export default function JobsTab({ sources, query }) {
-    const canRun = canNow(["ComplianceJob.Run"]); // new job, run due jobs
+    const canRun = canNow(["ComplianceJob.Run"]);
     const [status, setStatus] = useState("");
     const [state, setState] = useState({ loading: true, rows: [], error: "" });
     const [modal, setModal] = useState(null);

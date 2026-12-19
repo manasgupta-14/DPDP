@@ -136,7 +136,6 @@ function ConfirmDelete({ policy, onClose, onDeleted }) {
     );
 }
 
-
 function RunNowConfirm({ onClose, onDone }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -332,7 +331,6 @@ function ErasureQueue({ query, reloadKey = 0 }) {
                                             onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && r.id) { e.preventDefault(); setOpenId(r.id); } }}
 
                                             className="group cursor-pointer transition hover:bg-brand-soft/40 focus-visible:bg-brand-soft/40 focus-visible:outline-none [&>td:first-child]:border-l-[3px] [&>td:first-child]:border-transparent hover:[&>td:first-child]:border-brand"
-
 
                                         >
                                             <td className={`${td} pl-5`}>

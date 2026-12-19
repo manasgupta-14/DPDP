@@ -1,12 +1,10 @@
 import { apiFetch } from "./client.js";
 import { asArray } from "../utils/breach.js";
 
-
 export const TRIGGER_EVENTS = [
     { value: "DataCreatedDate", label: "From the date the record was created" },
     { value: "LastActivity", label: "From the last activity (last time the record was updated)" },
 ];
-// Backend: "Delete" and "Anonymize" both erase personal data in place; the record shell (reference ID) and consent/request history stay as audit proof.
 export const ACTION_TYPES = [
     { value: "Anonymize", label: "Anonymise (erase name, email, mobile and identifiers)" },
     { value: "Delete", label: "Delete personal data (irreversible, audit trail kept)" },
@@ -114,8 +112,6 @@ export async function getErasureQueue() {
     };
 }
 
-// Step 10: people already anonymised in Kavach who are still linked to an external database get a RetentionSweep job.
-// RetentionSweepRunResult: checked, jobsCreated, autoApproved, blocked, skipped. null when the server did not send it.
 function normSweep(o) {
     if (!o || typeof o !== "object") return null;
     return {
@@ -164,7 +160,6 @@ export async function getErasedRecords() {
     };
 }
 
-// The server does not return a principal's current hold status, so this only sets or releases it.
 export async function setLegalHold(id, { on, reason }) {
     const res = await apiFetch(`/api/RetentionPolicy/legal-hold/${seg(id)}`, {
         method: "PATCH",

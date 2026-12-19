@@ -2,7 +2,6 @@ import { BASE_URL, apiFetch } from "./client.js";
 import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
 import { asArray } from "../utils/breach.js";
 
-
 const pick = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
     return null;

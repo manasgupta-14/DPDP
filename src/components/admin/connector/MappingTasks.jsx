@@ -6,9 +6,6 @@ import { formatDate } from "../../../utils/breach.js";
 import Icon from "../../shared/Icon.jsx";
 import { panel, primaryBtn } from "../../shared/ui.js";
 
-// "My Tasks" card list for DPO / approvers: mapping versions waiting for THIS person's approval.
-// Same source as the notification bell (GET /api/MappingVersions/pending), so both always agree.
-// onCount(n) lets the page know whether anything is shown (to hide the "all caught up" message).
 export default function MappingTasks({ onCount }) {
     const allowed = canNow(["Mapping.Approve"]);
     const [items, setItems] = useState([]);
@@ -20,7 +17,7 @@ export default function MappingTasks({ onCount }) {
         const run = () => getPendingVersions().then((res) => {
             if (!active) return;
             if (res.ok) {
-                const mine = res.data.filter((v) => v.id && v.canApprove); // the submitter cannot approve their own version
+                const mine = res.data.filter((v) => v.id && v.canApprove);
                 setItems(mine);
                 setError("");
                 onCount?.(mine.length);

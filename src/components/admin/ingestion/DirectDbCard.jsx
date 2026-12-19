@@ -9,7 +9,6 @@ import useBranches from "./useBranches.js";
 
 const dbLabel = (value) => DB_TYPES.find((t) => t.value === Number(value))?.label ?? "Database";
 
-// Loads people straight from a connected customer database (read-only login, page by page).
 export default function DirectDbCard({ sources, ready, reason = "", checking = false, onStarted }) {
     const { allowed: canPickBranch, branches } = useBranches();
     const [sourceId, setSourceId] = useState("");
@@ -20,8 +19,7 @@ export default function DirectDbCard({ sources, ready, reason = "", checking = f
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
 
-    // Only real customer databases can be read: not the internal one, and only with a read-only login saved.
-    const choices = useMemo(() => sources.rows.filter((s) => s.dbType >= 1 && s.hasDiscovery), [sources.rows]);
+    const choices = useMemo(() => sources.rows.filter((s) => s.dbType >= 1 && s.hasDiscovery && s.mode === "DirectTls" && String(s.health).toLowerCase() === "healthy"), [sources.rows]);
     const picked = choices.find((s) => s.id === sourceId);
 
     const start = async () => {
@@ -61,7 +59,7 @@ export default function DirectDbCard({ sources, ready, reason = "", checking = f
                         {choices.map((s) => <option key={s.id} value={s.id}>{s.name} ({dbLabel(s.dbType)})</option>)}
                     </select>
                     {!sources.loading && choices.length === 0 && !sources.error && (
-                        <span className="mt-1.5 block text-xs font-normal text-muted">No readable data source yet. Add one with a read-only login under Data connectors.</span>
+                        <span className="mt-1.5 block text-xs font-normal text-muted">No healthy Direct DB source yet. Add one under Data connectors and run Test connection until it shows Healthy.</span>
                     )}
                 </label>
 

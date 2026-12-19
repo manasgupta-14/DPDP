@@ -216,8 +216,6 @@ function View360({ principal, onClose }) {
     );
 }
 
-// The backend puts every new customer into the signed-in person's own org unit (taken from the signed-in session),
-// so this shows which unit that is. Nothing here is sent to the server.
 function useMyUnit() {
     const [unitId] = useState(() => {
         const raw = String(getSession()?.orgUnitId ?? "").trim();

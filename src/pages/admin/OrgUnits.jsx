@@ -25,15 +25,12 @@ export default function OrgUnits() {
     const [collapsed, setCollapsed] = useState(() => new Set());
     const [dialog, setDialog] = useState(null);
     const [busyId, setBusyId] = useState(null);
-    // Every customer in the organisation (from the count API). Used to show customers that sit in no unit.
     const [orgCustomers, setOrgCustomers] = useState(null);
     const myOrgId = useMemo(() => String(getSession()?.organizationId || ""), []);
 
     const flat = useMemo(() => flatten(tree), [tree]);
     const stats = useMemo(() => summarize(flat), [flat]);
     const rows = useMemo(() => visibleRows(tree, collapsed, query), [tree, collapsed, query]);
-    // The backend counts customers per unit, but a customer added by someone with no unit belongs to no unit at all.
-    // Those only show up in the organisation-wide total, so the difference is shown here instead of a silent 0.
     const unassigned = isOrgWideNow() && orgCustomers !== null ? Math.max(0, orgCustomers - stats.customers) : 0;
     const parents = useMemo(() => flat.filter((u) => u.children.length > 0).map((u) => u.id), [flat]);
 

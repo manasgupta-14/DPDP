@@ -35,7 +35,6 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
     const [errors, setErrors] = useState({});
     const [apiError, setApiError] = useState("");
     const [busy, setBusy] = useState(false);
-    // Org units the caller may place the customer in (the server also checks this: own branch and below, or any unit for org-wide roles).
     const [units, setUnits] = useState([]);
     useEffect(() => {
         let active = true;
