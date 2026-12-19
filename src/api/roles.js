@@ -46,7 +46,6 @@ function toSummary(role, members, modules, api) {
     return {
         id: role.id,
         name: role.name,
-        // GET /api/Roles is the source of truth; the values below are only a fallback for servers without it.
         description: apiDesc !== null ? String(apiDesc) : "",
         createdAt: null,
         userCount: apiUsers !== null ? Number(apiUsers) : members ? members.filter((m) => m.role === role.name).length : null,
@@ -58,7 +57,6 @@ function toSummary(role, members, modules, api) {
     };
 }
 
-// GET /api/Roles -> [{ id, name, description, permissionCount, userCount }] for the signed-in organisation.
 async function fetchRoleSummaries() {
     const res = await apiFetch("/api/Roles");
     if (!res.ok) return res;
@@ -73,7 +71,6 @@ async function fetchRoleSummaries() {
     return { ...res, data: list, raw: byId };
 }
 
-// Prefer the real summary endpoint; fall back to the dropdown only if the server does not have it yet (404).
 async function loadRoles() {
     const summaries = await fetchRoleSummaries();
     if (summaries.ok || summaries.status !== 404) return summaries;

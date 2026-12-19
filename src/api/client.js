@@ -2,9 +2,6 @@ import { clearSession, hasSession, markSessionExpired, rememberReturnTo } from "
 import { permissionMessage } from "./permissionMap.js";
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
-// Dev Tunnel URL ko browser se seedha call karne par CORS / tunnel-auth 400 aata hai.
-// Isliye production me tunnel URL ignore karke same-origin "/api/..." use karte hain;
-// Vercel ka rewrite (vercel.json) use tunnel tak server-side forward kar deta hai.
 const IS_DEV_TUNNEL = /\.devtunnels\.ms/i.test(RAW_BASE_URL);
 export const BASE_URL = import.meta.env.PROD && IS_DEV_TUNNEL ? "" : RAW_BASE_URL;
 const TIMEOUT_MS = 15000;
@@ -23,7 +20,6 @@ export function readEnvelope(body) {
 }
 
 function extractError(data, status, method, path) {
-    // The backend sends { Message } (or { Error }) on 400 / 403 / 404 / 409. Show that text first; fall back to the permission hint.
     const text = (v) => (typeof v === "string" ? v.trim() : "");
     const backendMessage =
         data && typeof data === "object" && !Array.isArray(data) ? text(data.message) || text(data.Message) || text(data.error) || text(data.Error) : "";
@@ -51,8 +47,6 @@ function extractError(data, status, method, path) {
     return "Something went wrong. Please try again.";
 }
 
-// 429: seconds to wait. The Retry-After header is the source; the number in the message ("... in 60 seconds.") is the fallback,
-// because a browser can only read the header when the server lists it in Access-Control-Expose-Headers.
 export function retryAfterSeconds(headers, message) {
     const raw = String(headers?.get?.("Retry-After") ?? "").trim();
     if (/^\d+$/.test(raw)) return Math.max(1, Number(raw));
@@ -69,7 +63,6 @@ export async function apiFetch(path, { method = "GET", body, auth = true, timeou
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
     if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
-    // No Authorization header any more: the session is an HttpOnly cookie that the browser attaches by itself.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 

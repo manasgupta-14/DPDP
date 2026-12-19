@@ -14,7 +14,6 @@ const when = (d) => (d ? d.toLocaleString(undefined, { dateStyle: "medium", time
 
 const byLabel = (a, b) => a.label.localeCompare(b.label);
 
-
 function ActionBadge({ action }) {
     const kind = actionKind(action);
     return (

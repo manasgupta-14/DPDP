@@ -191,7 +191,6 @@ export function buildExecutive(data, now = new Date()) {
     }
     if (retention) {
         sec.retention = { score: clampScore(100 - retention.overdue * 10), detail: retention.overdue ? `${retention.overdue} overdue` : `${retention.activePolicies} active policies`, gap: retention.overdue ? `${plural(retention.overdue, "record")} ${retention.overdue === 1 ? "has" : "have"} passed their retention date.` : retention.activePolicies === 0 ? "No retention policy is active." : null };
-        // No policy, nothing overdue and no inventory yet = no data. Never invent a 50 for an empty organisation.
         if (retention.activePolicies === 0 && !retention.overdue) {
             const hasInventory = !!inv && inv.total > 0;
             sec.retention = hasInventory ? { ...sec.retention, score: 50 } : { score: null, detail: "No retention policy yet" };
@@ -224,8 +223,6 @@ export function buildExecutive(data, now = new Date()) {
     const watch = known.filter((x) => x.score >= 60 && x.score < 80);
     const exposure = atRisk.reduce((t, x) => t + x.max, 0);
     const derived = avg(known.map((x) => x.score));
-    // Always worked out from the DPDP areas shown on the card, so the score never contradicts them. No data -> no score.
-    // DEF-22: when the server says there is no compliance data yet (complianceHealthScore is null), show "No data yet", never a computed number.
     const score = s && s.score === null ? null : known.length ? derived : null;
 
     const bySec = Object.fromEntries(sections.map((x) => [x.key, x]));
@@ -336,7 +333,6 @@ export function buildExecutive(data, now = new Date()) {
         summary: s,
         score,
         scoreBand: band(score),
-        // DEF-22: when the server reports no compliance data (null score), show its own label ("N/A" / "Not Started"), never a made-up "Good standing".
         noDataLabel: s && s.score === null ? s.standing || "N/A" : null,
         severity,
         requests: reqStats,

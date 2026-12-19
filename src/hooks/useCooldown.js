@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 
-// A countdown in whole seconds. start(60) makes "seconds" count 60, 59, ... 0, then it stops by itself.
-// Used to keep a button shut for as long as the server said (HTTP 429 + Retry-After).
 export function useCooldown() {
     const [until, setUntil] = useState(0);
     const [seconds, setSeconds] = useState(0);

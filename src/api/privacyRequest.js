@@ -9,7 +9,6 @@ const first = (o, ...keys) => {
 
 const VALID_TYPES = ["Access", "Correction", "Completion", "Update", "Erasure", "Portability", "ProcessingSummary"];
 
-// SEC-13: the backend takes the data principal from the login token, so the id is never sent from here.
 export async function raisePrivacyRequest({ requestType, requestDetails }) {
     if (!VALID_TYPES.includes(requestType)) return { ok: false, status: 400, data: null, error: "Invalid request type. Choose one of the listed request types." };
     const res = await apiFetch("/api/PrivacyRequest/raise", {
@@ -20,7 +19,6 @@ export async function raisePrivacyRequest({ requestType, requestDetails }) {
     return { ...res, data: { message: first(res.data, "message", "Message"), requestId: first(res.data, "requestId", "RequestId") } };
 }
 
-// SEC-13: token-based route, no id in the URL (the old my-requests/{id} route only works for your own id).
 export async function getMyPrivacyRequests() {
     const res = await apiFetch("/api/PrivacyRequest/my-requests");
     return res.ok ? { ...res, data: asArray(res.data).map(normalizeRequest) } : res;
@@ -58,7 +56,6 @@ export async function resolvePrivacyRequest(id, { status, resolutionRemarks }) {
         body: { status, resolutionRemarks: resolutionRemarks.trim() },
     });
 }
-
 
 const pickV = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];

@@ -19,9 +19,6 @@ import { actionBtn, dangerAct, okAct } from "../../components/shared/peopleUi.js
 import { only, isEmail, nameError, addErrors } from "../../utils/validate.js";
 
 const EMPTY = { name: "", email: "", phone: "", password: "", roleId: "", orgUnitId: "" };
-// Deactivate is offered for every staff role the backend allows. Admin-level roles (SuperAdmin, SystemAdmin, Admin, DPO)
-// are refused by PATCH /api/User/toggle-status ("Admin accounts cannot be deactivated."), so they get no Deactivate button;
-// if one of them is already inactive, Activate still works and is shown.
 const input = "mt-1.5 h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-focus/40";
 
 export default function AddUsers() {
@@ -99,7 +96,6 @@ export default function AddUsers() {
         return () => { active = false; };
     }, []);
 
-    // Without an org-wide role a user can only add people inside their own branch, so the unit is required.
     const unitRequired = !isOrgWideNow();
 
     const set = (k) => (e) => {
@@ -198,7 +194,6 @@ export default function AddUsers() {
 
     const renderActions = (u) => {
         if (!canEdit) return null;
-        // Data principals are customers, not staff: they are edited from the Data principals page, not here.
         if (isDataPrincipalRole(u.role)) return <span className="text-xs text-muted">-</span>;
         const busy = busyId === u.id;
         return (

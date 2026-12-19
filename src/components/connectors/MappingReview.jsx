@@ -18,7 +18,6 @@ function Stat({ label, value }) {
     );
 }
 
-// Loads and edits the column suggestions of ONE data source (/api/ColumnSuggestions).
 export default function MappingReview({ dataSourceId, sourceName = "", onOpenInventory }) {
     const manage = canNow(["Mapping.Manage"]);
     const [data, setData] = useState({ summary: null, tables: [], items: [] });
@@ -29,7 +28,7 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
     const [keys, setKeys] = useState({});
     const fileRef = useRef(null);
     const [submitOpen, setSubmitOpen] = useState(false);
-    const [pending, setPending] = useState(null); // version already waiting for the DPO, if any
+    const [pending, setPending] = useState(null);
 
     const load = useCallback(async () => {
         const res = await getSuggestions(dataSourceId);
@@ -55,7 +54,6 @@ export default function MappingReview({ dataSourceId, sourceName = "", onOpenInv
         return () => { on = false; };
     }, [dataSourceId]);
 
-    // Runs one API call, shows its result text, then reloads the list.
     const act = async (name, call, okText) => {
         setBusy(name); setMsg(null);
         const res = await call();

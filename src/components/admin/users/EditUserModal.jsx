@@ -13,7 +13,6 @@ const sameText = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? 
 
 const roleIdFor = (user, roles) => roles.find((r) => sameText(r.name, user.role))?.id ?? "";
 
-// Value of the "Unassigned" choice in the org unit select. If the unit is not changed, nothing is sent for it.
 const NONE = "__none";
 
 const unitLabel = (u) => `${"\u00A0\u00A0".repeat(u.depth - 1)}${u.name} (${u.kind})`;
@@ -21,7 +20,6 @@ const unitLabel = (u) => `${"\u00A0\u00A0".repeat(u.depth - 1)}${u.name} (${u.ki
 export default function EditUserModal({ user, users, roles, units, rolesLoading, rolesError, onClose, onSaved }) {
     const [form, setForm] = useState({ name: user.name, email: user.email, phone: normalisePhone(user.phone) });
     const [pickedRole, setPickedRole] = useState(null);
-    // The dropdown starts on the unit this person is in now, so the current organisation is always visible.
     const startUnit = user.orgUnitId ? String(user.orgUnitId) : NONE;
     const [unit, setUnit] = useState(startUnit);
     const unitChanged = !sameText(unit, startUnit);
@@ -46,7 +44,6 @@ export default function EditUserModal({ user, users, roles, units, rolesLoading,
         setErrors((current) => ({ ...current, phone: error || undefined }));
     };
 
-    // An admin-level role is hidden from the list for people who are not super admins. Keep it as it is.
     const hiddenRole = !!user.role && isAdminLevelRoleName(user.role) && !roles.some((r) => sameText(r.name, user.role));
     const lockedCurrent = !!user.role && isAdminLevelRoleName(user.role) && !canAssignRoleName(user.role);
     const originalRoleId = roleIdFor(user, roles) || (hiddenRole ? user.roleId || "" : "");

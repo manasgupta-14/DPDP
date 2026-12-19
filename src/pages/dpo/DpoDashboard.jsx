@@ -12,7 +12,6 @@ import { RISKS, STATUS, displayStatus } from "../../utils/dpia.js";
 import { PHASES } from "../../utils/executive.js";
 import { toDate, toTime } from "../../utils/audit.js";
 
-// Silent background refresh while the tab is open. Change this one number to refresh faster or slower.
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
 const DAY = 86400000;
 const rise = (i) => ({ animation: `pg-rise .55s cubic-bezier(.22,1,.36,1) ${i * 60}ms both` });
@@ -47,12 +46,10 @@ export default function DpoDashboard() {
     const [round, setRound] = useState(0);
     const [loadedAt, setLoadedAt] = useState(null);
     const [mountedAt] = useState(() => Date.now());
-    // "Now" for age calculations: the time of the last load, so render never calls Date.now().
     const nowTs = loadedAt ? loadedAt.getTime() : mountedAt;
 
     const load = useCallback(async () => {
         const res = await getAllDpia();
-        // A failed refresh keeps the numbers already on screen and only shows the error.
         setState((s) => (res.ok ? { loading: false, error: "", items: res.data } : { loading: false, error: res.error, items: s.items }));
         if (res.ok) setLoadedAt(new Date());
     }, []);
@@ -66,7 +63,6 @@ export default function DpoDashboard() {
         });
         const onChange = () => load();
         window.addEventListener(DPIA_CHANGED, onChange);
-        // Timed refresh: a failed call keeps the numbers already on screen.
         let running = false;
         const id = setInterval(async () => {
             if (running || document.visibilityState !== "visible") return;
@@ -78,7 +74,6 @@ export default function DpoDashboard() {
                     setLoadedAt(new Date());
                 }
             } catch {
-                // keep showing the last good data
             } finally {
                 running = false;
             }
@@ -94,7 +89,6 @@ export default function DpoDashboard() {
         const items = state.items;
         const by = (s) => items.filter((d) => displayStatus(d.status) === s);
         const meId = String(getSession()?.userId ?? "");
-        // The DPO cannot review a DPIA they prepared themselves, so it does not belong in their queue.
         const pending = by(STATUS.PENDING).filter((d) => !meId || !d.createdByUserId || String(d.createdByUserId) !== meId).sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt));
         const now = nowTs;
         const months = [];

@@ -21,7 +21,6 @@ export const JOB_TONE = {
     [JOB_STATUS.FAILED]: "bg-bad/10 text-bad-ink ring-bad/25",
 };
 
-// The webhook and the on-prem agent use the same endpoint, so the server stores both as "Webhook".
 export const CHANNEL_LABEL = {
     DirectDb: "Read from database",
     Webhook: "Pushed by a system",
@@ -30,13 +29,10 @@ export const CHANNEL_LABEL = {
 
 export const isRunning = (status) => status === JOB_STATUS.RUNNING;
 
-// Webhook keys: each key belongs to one ApiBridge data source.
 export const SHOW_PROVIDER_KEYS = true;
 
-// A rejected row whose message starts with "Review:" has a possible match that a person must settle by hand.
 export const needsManualLink = (reason) => /^review:/i.test(String(reason ?? "").trim());
 
-// Indian digit grouping (1,00,00,000) because loads are counted in lakhs and crores.
 export const fmtCount = (n) => Number(n || 0).toLocaleString("en-IN");
 
 export function fmtScale(n) {
@@ -46,10 +42,8 @@ export function fmtScale(n) {
     return fmtCount(v);
 }
 
-// "dbo|students" (stored by the server for Direct DB jobs) -> "dbo.students"
 export const sourceTable = (detail) => (detail ? detail.replace("|", ".") : "");
 
-// "L:12400000" -> "12400000" (the server stores the position as "<type>:<value>")
 export const readableCheckpoint = (checkpoint) => (checkpoint ? checkpoint.replace(/^[A-Z]:/, "") : "");
 
 export async function copyText(text) {

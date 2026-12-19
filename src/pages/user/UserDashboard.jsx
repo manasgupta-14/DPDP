@@ -14,7 +14,6 @@ import { band } from "../../utils/executive.js";
 import { dateText, typeLabel as requestTypeLabel } from "../../utils/privacyRequest.js";
 import { toDate } from "../../utils/audit.js";
 
-// Silent background refresh while the tab is open. Change this one number to refresh faster or slower.
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
 const rise = (i) => ({ animation: `pg-rise .55s cubic-bezier(.22,1,.36,1) ${i * 60}ms both` });
@@ -35,7 +34,6 @@ function Stat({ icon, tone, label, value, to, hint, i }) {
     );
 }
 
-
 export default function UserDashboard() {
     const { profile: shellProfile } = useOutletContext() || {};
     const profile = shellProfile || getProfile();
@@ -48,7 +46,6 @@ export default function UserDashboard() {
     useEffect(() => {
         let active = true;
         let running = false;
-        // quiet = a timed refresh. It never replaces numbers already on screen with an empty or error state.
         const run = (quiet) => {
             if (running) return;
             running = true;

@@ -1,7 +1,3 @@
-// Cookie-based session.
-// The JWT now lives in an HttpOnly cookie (kavach_auth_token) that JavaScript cannot read.
-// So nothing is saved in localStorage / sessionStorage. The signed-in person's details come from
-// GET /api/Auth/me and are kept in memory only; a page reload asks /me again (see restoreSession in authStore.js).
 
 const EXPIRED_KEY = "pg_session_expired";
 const RETURN_KEY = "pg_return_to";
@@ -24,7 +20,6 @@ const toDate = (v) => {
     return Number.isNaN(d.getTime()) ? null : d;
 };
 
-// Name-like fields: use the text, or the nested name if the server sends an object like { name: "Acme" }.
 const text = (v) => {
     if (v === undefined || v === null) return null;
     if (typeof v === "object") return text(v.name ?? v.Name ?? v.title);
@@ -34,7 +29,6 @@ const text = (v) => {
 
 const list = (v) => (v === undefined || v === null ? [] : [].concat(v)).map(String).filter(Boolean);
 
-// Turns the /api/Auth/me answer into the one session shape the app uses.
 export function normalizeMe(raw) {
     const r = raw?.data && typeof raw.data === "object" && !Array.isArray(raw.data) ? raw.data : raw;
     if (!r || typeof r !== "object") return null;
@@ -68,7 +62,6 @@ export function clearSession() {
     current = null;
 }
 
-// The signed-in person, or null. A session whose time is up counts as signed out (and remembers why).
 export function getSessionData() {
     if (!current) return null;
     if (current.expiresAt && current.expiresAt.getTime() <= Date.now()) {
@@ -81,7 +74,6 @@ export function getSessionData() {
 
 export const hasSession = () => !!getSessionData();
 
-// Remembers that the last session ended because it ran out, so /login can say why.
 export function markSessionExpired() {
     try {
         sessionStorage.setItem(EXPIRED_KEY, "1");
@@ -106,8 +98,6 @@ export function clearSessionExpired() {
     }
 }
 
-// Page the user wanted before a full-page redirect to /login (router state cannot survive window.location.assign).
-// Only a path is stored here, never a token or any personal data.
 export function rememberReturnTo(path) {
     try {
         sessionStorage.setItem(RETURN_KEY, JSON.stringify({ path, at: Date.now() }));
@@ -128,7 +118,6 @@ export function takeReturnTo() {
     }
 }
 
-// Old builds saved the token in the browser. Remove those leftovers once so nothing readable stays behind.
 export function purgeLegacyTokens() {
     try {
         ["pg_auth_token", "pg_signed_in_at"].forEach((k) => {
