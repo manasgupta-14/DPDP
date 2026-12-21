@@ -33,10 +33,17 @@ export async function getConsentNotices() {
 export function pickNoticeForConsent(notices, record) {
     if (!Array.isArray(notices) || notices.length === 0) return null;
     const given = toTime(record?.submittedAt);
-    const sorted = [...notices].sort((a, b) => toTime(a.createdAt) - toTime(b.createdAt));
-    if (!given) return sorted[sorted.length - 1];
-    const before = sorted.filter((n) => toTime(n.createdAt) <= given);
-    return before.length ? before[before.length - 1] : sorted[0];
+    // Single pass, O(n): latest notice up to the consent date, else the earliest.
+    let match = null;
+    let matchTime = 0;
+    let earliest = null;
+    let earliestTime = 0;
+    for (const n of notices) {
+        const t = toTime(n.createdAt);
+        if (!earliest || t < earliestTime) [earliest, earliestTime] = [n, t];
+        if ((!given || t <= given) && (!match || t >= matchTime)) [match, matchTime] = [n, t];
+    }
+    return match ?? earliest;
 }
 
 export async function getConsentNoticeDetail(id) {
