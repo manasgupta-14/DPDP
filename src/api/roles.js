@@ -31,14 +31,25 @@ async function loadMembers() {
     return res.ok ? res.data.filter((m) => isGuid(m.id)) : null;
 }
 
-async function permissionsOfRole(role, members) {
-    const holder = (members ?? []).find((m) => m.role === role.name);
+// One pass over members: role name -> first holder and user count.
+function indexByRole(members) {
+    const index = new Map();
+    for (const m of members ?? []) {
+        const entry = index.get(m.role);
+        if (entry) entry.count += 1;
+        else index.set(m.role, { holder: m, count: 1 });
+    }
+    return index;
+}
+
+async function permissionsOfRole(role, index) {
+    const holder = index.get(role.name)?.holder;
     if (!holder) return null;
     const res = await getUserPermissionsGrouped(holder.id);
     return res.ok ? res.data : null;
 }
 
-function toSummary(role, members, modules, api) {
+function toSummary(role, userCount, modules, api) {
     const haveModules = Array.isArray(modules);
     const apiCount = api ? pick(api, "permissionCount", "PermissionCount") : null;
     const apiUsers = api ? pick(api, "userCount", "UserCount") : null;
@@ -48,7 +59,7 @@ function toSummary(role, members, modules, api) {
         name: role.name,
         description: apiDesc !== null ? String(apiDesc) : "",
         createdAt: null,
-        userCount: apiUsers !== null ? Number(apiUsers) : members ? members.filter((m) => m.role === role.name).length : null,
+        userCount: apiUsers !== null ? Number(apiUsers) : userCount,
         permissionsKnown: apiCount !== null || haveModules,
         permissionIdsKnown: haveModules,
         permissionCount: apiCount !== null ? Number(apiCount) : haveModules ? modules.reduce((sum, m) => sum + m.actions.length, 0) : null,
@@ -81,8 +92,10 @@ async function loadRoles() {
 export async function getRoleList() {
     const [roles, members] = await Promise.all([loadRoles(), loadMembers()]);
     if (!roles.ok) return roles;
+    const index = indexByRole(members);
+    const countOf = (role) => (members ? (index.get(role.name)?.count ?? 0) : null);
     const data = await Promise.all(
-        roles.data.map(async (role) => toSummary(role, members, await permissionsOfRole(role, members), roles.raw.get(role.id.toLowerCase()))),
+        roles.data.map(async (role) => toSummary(role, countOf(role), await permissionsOfRole(role, index), roles.raw.get(role.id.toLowerCase()))),
     );
     return { ...roles, data };
 }
@@ -92,7 +105,9 @@ export async function getRoleById(roleId) {
     if (!roles.ok) return roles;
     const role = roles.data.find((r) => r.id.toLowerCase() === String(roleId).toLowerCase());
     if (!role) return { ok: false, status: 404, data: null, error: "This role was not found in your organisation." };
-    return { ...roles, data: toSummary(role, members, await permissionsOfRole(role, members), roles.raw.get(role.id.toLowerCase())) };
+    const index = indexByRole(members);
+    const count = members ? (index.get(role.name)?.count ?? 0) : null;
+    return { ...roles, data: toSummary(role, count, await permissionsOfRole(role, index), roles.raw.get(role.id.toLowerCase())) };
 }
 
 export async function getAllPermissions() {
