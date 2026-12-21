@@ -1,7 +1,6 @@
 import { apiFetch } from "./client.js";
 import { asArray } from "../utils/breach.js";
 
-
 const pick = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
     return null;
@@ -81,7 +80,6 @@ export async function get360View(id) {
 
 export async function addDataPrincipal(form) {
     const clean = (v) => (v && String(v).trim() ? String(v).trim() : null);
-    // Optional: without orgUnitId the server uses the caller's own unit; units outside the caller's scope are rejected (403).
     const orgUnitId = clean(form.orgUnitId);
     const res = await apiFetch("/api/dataprincipal/add", {
         method: "POST",
@@ -135,7 +133,6 @@ export async function getDataPrincipalCount(orgUnitId = "") {
     return { ...res, data: Number(pick(res.data, "totalCount", "TotalCount") ?? 0) };
 }
 
-// The backend gives every customer the organisation's "DataPrincipal" role itself, so no roleId is sent.
 export async function bulkImportDataPrincipals(rows, { onProgress } = {}) {
     const CHUNK = 500;
     const clean = (v) => (v && String(v).trim() ? String(v).trim() : null);

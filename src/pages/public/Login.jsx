@@ -8,7 +8,6 @@ import { tooManyMessage } from "../../api/client.js";
 import { useCooldown } from "../../hooks/useCooldown.js";
 import { only, isEmail } from "../../utils/validate.js";
 
-
 export default function Login() {
     const navigate = useNavigate();
     const location = useLocation();
@@ -18,10 +17,8 @@ export default function Login() {
     const [errors, setErrors] = useState({});
     const [formError, setFormError] = useState("");
     const [loading, setLoading] = useState(false);
-    // 429 from the server: keep the button shut for Retry-After seconds and say how long is left.
     const wait = useCooldown();
     const shownError = wait.active ? tooManyMessage(wait.seconds) : formError;
-    // The banner is already showing, so the "expired" memory is no longer needed.
     useEffect(() => {
         if (sessionExpired) clearSessionExpired();
     }, [sessionExpired]);
@@ -45,14 +42,12 @@ export default function Login() {
     const goHome = () => {
         const fallback = homePath(getSession());
         const requested = location.state?.from || takeReturnTo();
-        // Only same-site paths ("/x", never "//host") are allowed, so the redirect cannot leave the app.
         const from = typeof requested === "string" && requested.startsWith("/") && !requested.startsWith("//") ? requested : null;
         const allowedFrom = from && (from.startsWith(fallback) || !/^\/(dashboard|dpo|user)(\/|$)/.test(from));
         const target = allowedFrom ? from : fallback;
         navigate(target, { replace: true, state: { justLoggedIn: true } });
     };
 
-    // One step: backend checks the password and sets the session cookie (no OTP on login).
     const onSubmit = async (e) => {
         e.preventDefault();
         if (wait.active || !validate()) return;
@@ -68,7 +63,6 @@ export default function Login() {
             }
             return;
         }
-        // Keep the button busy until the redirect so the sign-in page does not flash.
         goHome();
     };
 

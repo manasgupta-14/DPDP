@@ -91,8 +91,6 @@ function RunsPanel({ dataSourceId }) {
     );
 }
 
-// Step 6: can an erasure run on this source right now? The server checks the approved mapping version, the open
-// blocking drift and the live column list (metadata only, no row values). The same checks run again in the dry run.
 function ReadinessPanel({ dataSourceId }) {
     const [state, setState] = useState({ loading: false, data: null, error: "" });
 
@@ -240,7 +238,7 @@ export default function SyncTab({ sources }) {
     }, []);
 
     const pickSource = (id) => { setSourceId(id); setStatus({ loading: false, data: null, error: "" }); setFlash(""); if (id) loadStatus(id); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- convenience auto-pick when there is only one source
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
     useEffect(() => { if (sources.rows.length === 1 && !sourceId) pickSource(sources.rows[0].id); }, [sources.rows]);
 
     const syncNow = async () => {

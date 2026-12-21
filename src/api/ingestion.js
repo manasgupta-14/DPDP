@@ -1,6 +1,5 @@
 import { apiFetch } from "./client.js";
 
-// Backend: IngestionController (/api/ingestion/...). The server sends camelCase; both spellings are read to be safe.
 const pick = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
     return null;
@@ -39,6 +38,8 @@ function normalizeCredential(c) {
         id: str(c, "id", "Id"),
         name: str(c, "name", "Name"),
         providerKey: str(c, "providerKey", "ProviderKey"),
+        dataSourceId: str(c, "dataSourceId", "DataSourceId"),
+        dataSourceName: str(c, "dataSourceName", "DataSourceName"),
         orgUnitId: str(c, "orgUnitId", "OrgUnitId"),
         isActive: pick(c, "isActive", "IsActive") !== false,
         expiresAt: pick(c, "expiresAtUtc", "ExpiresAtUtc"),
@@ -47,7 +48,6 @@ function normalizeCredential(c) {
     };
 }
 
-// GET /api/ingestion/status -> is the pipeline ready, and how many chunks wait in memory.
 export async function getIngestionStatus() {
     const res = await apiFetch("/api/ingestion/status");
     if (!res.ok) return res;
@@ -86,17 +86,12 @@ export async function getIngestionFailures(id, { page = 1, pageSize = 50 } = {})
     return { ...res, data: { rows, totalFailed: num(res.data, "totalFailed", "TotalFailed") } };
 }
 
-// The server sends { Error } (or { Message }) on 409 and 503.
 const serverText = (d) => {
     if (!d || typeof d !== "object" || Array.isArray(d)) return "";
     for (const k of ["error", "Error", "message", "Message"]) if (typeof d[k] === "string" && d[k].trim()) return d[k].trim();
     return "";
 };
 
-// POST /api/ingestion/direct-db/start
-//   202 -> the new job
-//   409 -> the server's own sentence (mapping not approved / several tables, pick one / a load is already running)
-//   503 -> the pipeline is not ready yet
 export async function startDirectDbIngestion({ dataSourceId, schemaName, tableName, orgUnitId }) {
     const res = await apiFetch("/api/ingestion/direct-db/start", {
         method: "POST",
@@ -119,12 +114,24 @@ export async function getProviderCredentials() {
     return res.ok ? { ...res, data: asList(res.data).map(normalizeCredential) } : res;
 }
 
-// The signing secret is in this answer only once. The server cannot show it again.
-export async function createProviderCredential({ name, orgUnitId, expiresInDays }) {
+export async function createProviderCredential({ dataSourceId, name, orgUnitId, expiresInDays }) {
     const res = await apiFetch("/api/ingestion/provider-credentials", {
         method: "POST",
-        body: { name: name.trim(), orgUnitId: orgUnitId || null, expiresInDays: expiresInDays || null },
+        body: { dataSourceId, name: name.trim(), orgUnitId: orgUnitId || null, expiresInDays: expiresInDays || null },
     });
+    if (!res.ok) return res;
+    return {
+        ...res,
+        data: {
+            ...normalizeCredential(res.data),
+            providerKey: str(res.data, "providerKey", "ProviderKey"),
+            signingSecret: str(res.data, "signingSecret", "SigningSecret"),
+        },
+    };
+}
+
+export async function rotateProviderCredential(id) {
+    const res = await apiFetch(`/api/ingestion/provider-credentials/${seg(id)}/rotate`, { method: "POST" });
     if (!res.ok) return res;
     return {
         ...res,

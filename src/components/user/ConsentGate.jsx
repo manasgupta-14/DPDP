@@ -66,7 +66,6 @@ export default function ConsentGate() {
         };
     }, [userId]);
 
-    // Published privacy notice (version, title, summary) comes from the backend, not from code.
     useEffect(() => {
         if (!open) return undefined;
         let active = true;

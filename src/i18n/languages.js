@@ -1,7 +1,6 @@
 export const SOURCE_LANG = "en-IN";
 export const LANG_STORAGE_KEY = "pg_lang";
 
-// English + the 22 scheduled languages supported by Sarvam (sarvam-translate:v1).
 export const LANGUAGES = [
     { code: "en-IN", label: "English", native: "English" },
     { code: "hi-IN", label: "Hindi", native: "हिन्दी" },

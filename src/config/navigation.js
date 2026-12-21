@@ -1,4 +1,3 @@
-// Multi-DB Connector: the menu item shows when the user holds at least one of the 7 connector permissions.
 export const CONNECTOR_PERMS = ["DataSource.View", "DataSource.Manage", "Mapping.Manage", "IdentityMap.Manage", "ComplianceJob.View", "ComplianceJob.Run", "ComplianceJob.Approve"];
 
 const ALL_ADMIN_SECTIONS = [

@@ -2,8 +2,6 @@ import { apiFetch as rawFetch } from "./client.js";
 import { requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
-// Backend: SchemaSyncController (/api/SchemaSync). Step 5 of the Direct DB connector: scheduled
-// re-scan of a source and drift findings against its approved mapping version.
 export const DENIED_PREFIX = "Access denied.";
 export const isDenied = (error) => typeof error === "string" && error.startsWith(DENIED_PREFIX);
 
@@ -116,7 +114,7 @@ function normFinding(f) {
         mappingVersionId: str(f, "mappingVersionId", "MappingVersionId"),
         mappingVersionNumber: Number(g(f, "mappingVersionNumber") ?? 0),
         kind: Number(g(f, "kind") ?? 0),
-        severity: Number(g(f, "severity") ?? 0), // 0 = Warning, 1 = Blocking
+        severity: Number(g(f, "severity") ?? 0),
         schema: str(f, "schemaName", "SchemaName"),
         table: str(f, "tableName", "TableName"),
         column: str(f, "columnName", "ColumnName"),
@@ -137,7 +135,6 @@ export async function getSyncStatus(dataSourceId) {
     return res.ok ? { ...res, data: normStatus(res.data) } : res;
 }
 
-// A sync walks tables -> columns -> drift on the server, so give it real time.
 export async function runSyncNow(dataSourceId) {
     const res = await apiFetch(`/api/SchemaSync/datasource/${seg(dataSourceId)}/run`, { method: "POST", timeoutMs: 120000 });
     if (!res.ok) return res;
@@ -170,8 +167,6 @@ export async function acknowledgeDrift(findingId, note) {
     return res.ok ? { ...res, data: normFinding(res.data) } : (!res.ok && res.status === 404 ? { ...res, error: "This finding was not found. It may already be resolved." } : res);
 }
 
-/* ---------------- Erasure readiness (Step 6) ---------------- */
-// ErasureGateIssueSource is sent as a number.
 export const ERASURE_ISSUE_SOURCES = [
     { value: 0, key: "SyncFinding", label: "From the last sync" },
     { value: 1, key: "LiveCheck", label: "Live check just now" },
@@ -190,8 +185,6 @@ function normIssue(i) {
     };
 }
 
-// Is this source ready for an erasure right now? The server checks the approved mapping version, open blocking drift
-// and reads the live column list (metadata only), so give it time.
 export async function getErasureReadiness(dataSourceId) {
     const res = await apiFetch(`/api/SchemaSync/datasource/${seg(dataSourceId)}/erasure-readiness`, { timeoutMs: 60000 });
     if (!res.ok) return res.status === 404 ? { ...res, error: "This data source was not found." } : res;

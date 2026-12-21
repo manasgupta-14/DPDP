@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getProviderCredentials, revokeProviderCredential } from "../../../api/ingestion.js";
+import { getProviderCredentials, revokeProviderCredential, rotateProviderCredential } from "../../../api/ingestion.js";
 import { canNow } from "../../../auth/access.js";
 import { formatWhen } from "../../../utils/bulkImport.js";
 import { credentialState } from "../../../utils/ingestion.js";
@@ -10,7 +10,7 @@ import { CredentialBadge } from "./Badges.jsx";
 import { NewCredentialModal, SecretModal } from "./CredentialModals.jsx";
 import useBranches from "./useBranches.js";
 
-export default function CredentialsCard() {
+export default function CredentialsCard({ sources = [] }) {
     const canManage = canNow(["Ingestion.Manage"]);
     const { branches } = useBranches();
     const [rows, setRows] = useState([]);
@@ -19,6 +19,9 @@ export default function CredentialsCard() {
     const [creating, setCreating] = useState(false);
     const [created, setCreated] = useState(null);
     const [revoking, setRevoking] = useState(null);
+    const [rotating, setRotating] = useState(null);
+    const [rotated, setRotated] = useState(null);
+    const [rotateError, setRotateError] = useState("");
     const [busy, setBusy] = useState(false);
 
     const apply = useCallback((res) => {
@@ -54,15 +57,28 @@ export default function CredentialsCard() {
         load();
     };
 
+    const rotate = async () => {
+        setBusy(true);
+        setRotateError("");
+        const res = await rotateProviderCredential(rotating.id);
+        setBusy(false);
+        if (!res.ok) return setRotateError(res.error || "Could not rotate this key.");
+        setRotating(null);
+        setRotated(res.data);
+        load();
+    };
+
     return (
         <section className={`${panel} p-6`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 className="text-lg font-semibold">Keys for connected systems</h2>
-                    <p className="mt-0.5 max-w-2xl text-xs text-muted">Each system that pushes people to Kavach (a cloud ERP, or the on-prem agent) gets its own key. Revoke a key and that system is locked out at once.</p>
+                    <p className="mt-0.5 max-w-2xl text-xs text-muted">Each system that pushes people to Kavach (a cloud ERP, or the on-prem agent) gets its own key. Each key belongs to one API Bridge data source. Revoke a key and that system is locked out at once.</p>
                 </div>
-                {canManage && <button type="button" onClick={() => setCreating(true)} className={primaryBtn}><span aria-hidden className="text-base leading-none">+</span> New key</button>}
+                {canManage && <button type="button" onClick={() => setCreating(true)} disabled={sources.length === 0} title={sources.length === 0 ? "Add an API Bridge data source first" : undefined} className={primaryBtn}><span aria-hidden className="text-base leading-none">+</span> New key</button>}
             </div>
+
+            {canManage && sources.length === 0 && <div className="mt-4"><Alert tone="warning">No API Bridge data source yet. Add one in Data connectors (Connector mode: API Bridge), then create its key here.</Alert></div>}
 
             {error && <div className="mt-4"><Alert action={<button type="button" onClick={load} className="shrink-0 font-semibold underline">Retry</button>}>{error}</Alert></div>}
 
@@ -77,10 +93,11 @@ export default function CredentialsCard() {
                 )
             ) : (
                 <div className="mt-4 overflow-x-auto">
-                    <table className="w-full min-w-[760px] text-left text-sm">
+                    <table className="w-full min-w-[880px] text-left text-sm">
                         <thead>
                             <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
                                 <th className="py-2 pr-3 font-semibold">Name</th>
+                                <th className="py-2 pr-3 font-semibold">Data source</th>
                                 <th className="py-2 pr-3 font-semibold">Provider key</th>
                                 <th className="py-2 pr-3 font-semibold">Belongs to</th>
                                 <th className="py-2 pr-3 font-semibold">Expires</th>
@@ -95,12 +112,14 @@ export default function CredentialsCard() {
                                 return (
                                     <tr key={c.id} className="border-b border-line last:border-0">
                                         <td className="py-3 pr-3 font-medium text-ink">{c.name}</td>
+                                        <td className="py-3 pr-3 text-ink-3">{c.dataSourceName || "-"}</td>
                                         <td className="py-3 pr-3 font-mono text-xs text-ink-3">{c.providerKey}</td>
                                         <td className="py-3 pr-3 text-ink-3">{c.orgUnitId ? branchName[c.orgUnitId] || "A branch" : "Whole organisation"}</td>
                                         <td className="py-3 pr-3 text-ink-3">{c.expiresAt ? formatWhen(c.expiresAt) : "Never"}</td>
                                         <td className="py-3 pr-3 text-ink-3">{c.lastUsedAt ? formatWhen(c.lastUsedAt) : "Not used yet"}</td>
                                         <td className="py-3 pr-3"><CredentialBadge state={state} /></td>
                                         <td className="py-3 text-right">
+                                            {canManage && c.isActive && <button type="button" onClick={() => { setRotateError(""); setRotating(c); }} className="mr-4 text-sm font-semibold text-brand-ink hover:underline">Rotate</button>}
                                             {canManage && c.isActive && <button type="button" onClick={() => setRevoking(c)} className="text-sm font-semibold text-bad-ink hover:underline">Revoke</button>}
                                         </td>
                                     </tr>
@@ -111,8 +130,25 @@ export default function CredentialsCard() {
                 </div>
             )}
 
-            {creating && <NewCredentialModal branches={branches} onClose={() => setCreating(false)} onCreated={(c) => { setCreating(false); setCreated(c); load(); }} />}
+            {creating && <NewCredentialModal sources={sources} branches={branches} onClose={() => setCreating(false)} onCreated={(c) => { setCreating(false); setCreated(c); load(); }} />}
             {created && <SecretModal credential={created} onClose={() => setCreated(null)} />}
+
+            {rotated && <SecretModal credential={rotated} rotated onClose={() => setRotated(null)} />}
+
+            {rotating && (
+                <Modal title="Rotate key" onClose={() => !busy && setRotating(null)}>
+                    <div className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface p-6">
+                        <h2 className="pr-8 text-lg font-semibold">Rotate the secret for {rotating.name}?</h2>
+                        <Alert tone="warning">The old secret stops working immediately. Give the new secret to the team that runs the other system before you close the next screen.</Alert>
+                        <p className="text-sm text-ink-3">The provider key stays the same. The new signing secret is shown only one time.</p>
+                        {rotateError && <Alert>{rotateError}</Alert>}
+                        <div className="flex gap-2.5">
+                            <button type="button" onClick={() => setRotating(null)} disabled={busy} className={`${ghostBtn} flex-1`}>Cancel</button>
+                            <button type="button" onClick={rotate} disabled={busy} className={`${dangerBtn} flex-[2]`}>{busy ? "Rotating..." : "Yes, rotate secret"}</button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
 
             {revoking && (
                 <Modal title="Revoke key" onClose={() => !busy && setRevoking(null)}>

@@ -3,8 +3,6 @@ import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/toke
 import { APPROVER_ONLY_MESSAGE, APPROVER_PERMS, requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
-// Connector permissions (R1). A 403 from any connector endpoint is turned into an "Access denied" error that
-// names the permission the endpoint needs, so every tab can show one clean Access Denied state.
 export const DENIED_PREFIX = "Access denied.";
 export const isDenied = (error) => typeof error === "string" && error.startsWith(DENIED_PREFIX);
 export const deniedMessage = (perm) => `${DENIED_PREFIX} ${perm ? `Your role does not have the "${perm}" permission.` : "Your role does not have permission for this."} Ask an administrator to add it in Roles & permissions.`;
@@ -16,9 +14,6 @@ async function apiFetch(path, opts = {}) {
     return { ...res, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
 }
 
-// Backend enums are sent as NUMBERS (no JsonStringEnumConverter in Program.cs), and the
-// request bodies must also carry numbers. Each table maps number -> label. Strings are accepted on read too.
-// port = default port of the engine (Internal has no connection fields). key lets a name such as "MySql" be read back too.
 export const DB_TYPES = [
     { value: 0, key: "Internal", label: "Internal (Kavach)", port: null },
     { value: 1, key: "SqlServer", label: "SQL Server", port: 1433 },
@@ -27,13 +22,26 @@ export const DB_TYPES = [
 ];
 export const defaultPortOf = (dbType) => DB_TYPES.find((t) => t.value === Number(dbType))?.port ?? null;
 
-// Only DirectTls works today. OnPremAgent and ApiBridge are reserved names: the backend answers
-// "not available yet", so the form shows them disabled.
 export const CONNECTION_MODES = [
     { value: "DirectTls", label: "Direct DB (TLS)", enabled: true },
     { value: "OnPremAgent", label: "On-prem agent", enabled: false },
-    { value: "ApiBridge", label: "API / webhook bridge", enabled: false },
+    { value: "ApiBridge", label: "API Bridge", enabled: true },
 ];
+export const isApiBridge = (mode) => mode === "ApiBridge";
+export const ENDPOINT_MAX = 500;
+export function endpointProblem(value) {
+    const v = String(value || "").trim();
+    if (!v) return "";
+    if (!/^https:\/\//i.test(v)) return "Endpoint address must start with https://";
+    if (v.length > ENDPOINT_MAX) return `Max ${ENDPOINT_MAX} characters.`;
+    try {
+        const u = new URL(v);
+        if (!u.hostname) return "Enter a complete address, for example https://erp.college.edu/kavach.";
+    } catch {
+        return "Enter a complete address, for example https://erp.college.edu/kavach.";
+    }
+    return "";
+}
 export const modeLabel = (v) => CONNECTION_MODES.find((m) => m.value === v)?.label ?? (v || "-");
 export const ERASE_ACTIONS = [{ value: 0, label: "Mask" }, { value: 1, label: "Delete" }, { value: 2, label: "Nullify" }];
 export const MASK_STRATEGIES = [
@@ -43,8 +51,6 @@ export const MASK_STRATEGIES = [
     { value: 3, label: "Row-unique token" },
     { value: 4, label: "Partial mask (keeps last 4 characters)" },
 ];
-// The backend accepts Erasure, RetentionSweep and DsarExport (Step 9). Correction still answers 400 on create,
-// so the form shows it as "not available yet". A DSAR export needs a data principal and changes nothing in the sources.
 export const JOB_TYPES = [
     { value: 0, label: "Erasure", enabled: true },
     { value: 1, label: "Correction", enabled: false },
@@ -54,11 +60,8 @@ export const JOB_TYPES = [
 export const JOB_TYPE_DSAR = 2;
 export const isJobTypeSupported = (v) => JOB_TYPES.find((t) => t.value === Number(v))?.enabled === true;
 
-// R2: retry policy shown to the admin (mirrors ComplianceJobService)
 export const RETRY_POLICY = { maxAttempts: 5, backoff: "30 s, 2 min, 10 min, 1 h, 6 h (+ up to 20% jitter)" };
 
-// R3: a step error that starts with "[permanent]" will never be retried by the worker. The admin has to fix the
-// configuration / schema / permission and press Retry on the job.
 export function parseStepError(text) {
     const raw = String(text ?? "").trim();
     if (!raw) return { permanent: false, message: "" };
@@ -83,9 +86,9 @@ export const STEP_STATUSES = [
     { value: 3, key: "PartiallyCompleted", label: "Partially completed", tone: "warn" },
     { value: 4, key: "Failed", label: "Failed", tone: "bad" },
     { value: 5, key: "Blocked", label: "Blocked", tone: "bad" },
+    { value: 6, key: "WaitingForSource", label: "Source system ke jawab ka intezaar", tone: "info" },
 ];
 
-// number or name -> number
 const toNum = (table, v, fallback = 0) => {
     if (typeof v === "number") return v;
     const hit = table.find((t) => String(t.key ?? t.label).toLowerCase().replace(/[\s-]/g, "") === String(v ?? "").toLowerCase().replace(/[\s-]/g, ""));
@@ -94,15 +97,15 @@ const toNum = (table, v, fallback = 0) => {
 export const labelOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.label ?? (v === null || v === undefined || v === "" ? "-" : String(v));
 export const toneOf = (table, v) => table.find((t) => t.value === toNum(table, v, -1))?.tone ?? "muted";
 
-export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unconfigured: "warn", unsupported: "bad", unknown: "muted" };
-// The server refuses private / VPN addresses unless Connectors:AllowPrivateNetworkTargets is on. Say what that means.
+export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "bad", unconfigured: "warn", waitingfordata: "info", unsupported: "bad", unknown: "muted" };
 export const explainConnectError = (text) => {
     const t = String(text ?? "");
     if (!/not permitted|could not be resolved/i.test(t)) return t;
     if (/not permitted/i.test(t)) return `${t} Kavach server private ya VPN address (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) tak tabhi pahunchta hai jab server setting Connectors:AllowPrivateNetworkTargets = true ho. Ye setting backend config mein hoti hai, yahan se nahi badal sakte.`;
     return `${t} Host ka naam Kavach server se resolve nahi hua. Spelling check kijiye, ya IP address use kijiye.`;
 };
-export const healthLabel = (s) => (s === "PendingCheck" ? "Pending check" : s || "Unknown");
+const HEALTH_LABEL = { PendingCheck: "Pending check", WaitingForData: "Waiting for data" };
+export const healthLabel = (s) => HEALTH_LABEL[s] || s || "Unknown";
 
 const seg = (id) => encodeURIComponent(id);
 const pick = (o, ...keys) => {
@@ -113,10 +116,8 @@ const str = (o, ...k) => String(pick(o, ...k) ?? "");
 const cap = (k) => k.charAt(0).toUpperCase() + k.slice(1);
 const g = (o, k) => pick(o, k, cap(k));
 
-// The backend answers 404 with an EMPTY body for GetById / Update / Delete / Release etc.
 const notFound = (res, text) => (!res.ok && res.status === 404 && !res.data?.message && !res.data?.Message ? { ...res, error: text } : res);
 
-/* ---------------- Data sources ---------------- */
 function normSource(s) {
     return {
         id: str(s, "id", "Id"),
@@ -129,16 +130,16 @@ function normSource(s) {
         health: str(s, "lastHealthStatus", "LastHealthStatus") || "Unknown",
         checkedAt: g(s, "lastCheckedAtUtc"),
         createdAt: g(s, "createdAtUtc"),
-        // Direct DB target (not secret). Passwords are never returned by the API.
         host: str(s, "host", "Host"),
         port: g(s, "port"),
         databaseName: str(s, "databaseName", "DatabaseName"),
         discoveryUser: str(s, "discoveryUsername", "DiscoveryUsername"),
         executionUser: str(s, "executionUsername", "ExecutionUsername"),
         trustCert: g(s, "trustServerCertificate") === true,
+        apiBridgeEndpointUrl: str(s, "apiBridgeEndpointUrl", "ApiBridgeEndpointUrl"),
+        hasApiBridgeSecret: g(s, "hasApiBridgeSecret") === true,
         serverVersion: str(s, "serverVersion", "ServerVersion"),
         lastScanAt: g(s, "lastInventoryScanAtUtc"),
-        // true = the read-only login can change data (warn), null = not tested yet
         discoveryCanWrite: typeof g(s, "discoveryLoginCanWrite") === "boolean" ? g(s, "discoveryLoginCanWrite") : null,
     };
 }
@@ -149,14 +150,11 @@ export async function getDataSources(orgUnitId) {
     return res.ok ? { ...res, data: asArray(res.data).map(normSource) } : res;
 }
 
-// GET /api/DataSources/{id}: one source, fresh from the server (used when the Edit form opens).
 export async function getDataSource(id) {
     const res = await apiFetch(`/api/DataSources/${seg(id)}`);
     return res.ok ? { ...res, data: normSource(res.data) } : notFound(res, "This data source was not found. It may have been deleted.");
 }
 
-// A login goes out as { username, password }. A blank password is sent as null: on edit that means
-// "keep the saved password" (the backend only honours it when the username is unchanged).
 const login = (username, password) => ({ username: username.trim(), password: password ? password : null });
 
 function sourceBody(f, creating) {
@@ -166,20 +164,95 @@ function sourceBody(f, creating) {
         connectionMode: f.mode,
     };
     if (creating) body.dbType = Number(f.dbType);
-    if (Number(f.dbType) === 0) return body; // Internal: Kavach's own database, no connection fields
+    if (isApiBridge(f.mode)) {
+        body.apiBridgeEndpointUrl = (f.endpoint || "").trim() || null;
+        return body;
+    }
+    if (Number(f.dbType) === 0) return body;
 
     body.host = f.host.trim();
     body.port = Number(f.port);
     body.databaseName = f.databaseName.trim();
     body.trustServerCertificate = !!f.trust;
     body.discovery = login(f.discUser, f.discPass);
-    // The write login is optional. null keeps whatever is saved; removeExecution:true deletes the saved one.
     if (!creating && f.removeExecution) {
         body.removeExecution = true;
     } else if (f.writeOpen && f.execUser.trim()) {
         body.execution = login(f.execUser, f.execPass);
     }
     return body;
+}
+
+function normFoundDb(d) {
+    if (typeof d === "string") return { name: d, added: false, addedAs: "" };
+    const addedAs = str(d, "alreadyAddedAs", "AlreadyAddedAs");
+    return {
+        name: str(d, "databaseName", "DatabaseName", "name"),
+        added: g(d, "alreadyAdded") === true || !!addedAs,
+        addedAs,
+    };
+}
+
+export async function discoverDatabases(f) {
+    const body = f.fromDataSourceId
+        ? { dbType: Number(f.dbType), fromDataSourceId: f.fromDataSourceId }
+        : {
+            dbType: Number(f.dbType),
+            host: f.host.trim(),
+            port: Number(f.port),
+            trustServerCertificate: !!f.trust,
+            discovery: login(f.discUser, f.discPass),
+        };
+    const res = await apiFetch("/api/DataSources/discover-databases", { method: "POST", body, timeoutMs: 60000 });
+    if (!res.ok) return res;
+    const list = Array.isArray(res.data) ? res.data : asArray(g(res.data || {}, "databases"));
+    return { ...res, data: list.map(normFoundDb).filter((d) => d.name) };
+}
+
+export async function bulkCreateDataSources(f) {
+    const databases = f.databases.map((d) => {
+        const row = { databaseName: d.databaseName };
+        if (d.sourceName && d.sourceName.trim()) row.sourceName = d.sourceName.trim();
+        if (d.orgUnitId) row.orgUnitId = d.orgUnitId;
+        return row;
+    });
+    const body = f.fromDataSourceId
+        ? { dbType: Number(f.dbType), fromDataSourceId: f.fromDataSourceId, orgUnitId: f.orgUnitId || null, databases }
+        : {
+            dbType: Number(f.dbType),
+            host: f.host.trim(),
+            port: Number(f.port),
+            trustServerCertificate: !!f.trust,
+            discovery: login(f.discUser, f.discPass),
+            orgUnitId: f.orgUnitId || null,
+            databases,
+        };
+    if (!f.fromDataSourceId && f.writeOpen && f.execUser.trim()) body.execution = login(f.execUser, f.execPass);
+    const res = await apiFetch("/api/DataSources/bulk", { method: "POST", body, timeoutMs: 120000 });
+    if (!res.ok) return res;
+    const d = res.data || {};
+    const results = asArray(g(d, "results")).map((r) => ({
+        databaseName: str(r, "databaseName", "DatabaseName"),
+        success: g(r, "success") === true,
+        dataSourceId: g(r, "dataSourceId") ? str(r, "dataSourceId") : "",
+        sourceName: str(r, "sourceName", "SourceName"),
+        error: str(r, "error", "Error"),
+    }));
+    return {
+        ...res,
+        data: {
+            created: Number(g(d, "created") ?? results.filter((r) => r.success).length),
+            failed: Number(g(d, "failed") ?? results.filter((r) => !r.success).length),
+            results,
+        },
+    };
+}
+
+export async function generateApiBridgeSecret(id) {
+    const res = await apiFetch(`/api/DataSources/${seg(id)}/api-bridge/secret`, { method: "POST" });
+    if (!res.ok) return notFound(res, "This data source was not found. It may have been deleted.");
+    const d = res.data || {};
+    return { ...res, data: { dataSourceId: str(d, "dataSourceId", "DataSourceId"), signingSecret: str(d, "signingSecret", "SigningSecret"), note: str(d, "note", "Note") } };
 }
 
 export async function createDataSource(f) {
@@ -210,13 +283,12 @@ export async function testDataSource(id) {
             checkedAt: g(d, "checkedAtUtc"),
             serverVersion: str(d, "serverVersion", "ServerVersion"),
             discoveryCanWrite: typeof g(d, "discoveryLoginCanWrite") === "boolean" ? g(d, "discoveryLoginCanWrite") : null,
-            executionHealthy: typeof g(d, "executionHealthy") === "boolean" ? g(d, "executionHealthy") : null, // null = no write login saved
-            warning: str(d, "warning", "Warning"), // ready-made text, shown under the message
+            executionHealthy: typeof g(d, "executionHealthy") === "boolean" ? g(d, "executionHealthy") : null,
+            warning: str(d, "warning", "Warning"),
         },
     };
 }
 
-/* ---------------- Schema & field mappings ---------------- */
 function normColumn(c) {
     return {
         schema: str(c, "schemaName", "SchemaName"),
@@ -267,7 +339,6 @@ export async function getMappingsByInventory(inventoryId) {
     return res.ok ? { ...res, data: asArray(res.data).map(normMapping) } : res;
 }
 
-// GET /api/SchemaFieldMappings/{id}: one mapping, fresh from the server (used when the Edit form opens).
 export async function getMapping(id) {
     const res = await apiFetch(`/api/SchemaFieldMappings/${seg(id)}`);
     return res.ok ? { ...res, data: normMapping(res.data) } : notFound(res, "This mapping was not found. It may have been removed.");
@@ -304,7 +375,6 @@ export async function deactivateMapping(id) {
     return notFound(res, "This mapping was not found. It may already be removed.");
 }
 
-/* ---------------- Principal identity maps ---------------- */
 function normIdentity(m) {
     return {
         id: str(m, "id", "Id"),
@@ -341,8 +411,6 @@ export async function unlinkIdentity(id) {
     return notFound(res, "This link was not found. It may already be removed.");
 }
 
-/* ---------------- Identity discovery (Step 8) ---------------- */
-// IdentityDiscoveryOutcome is sent as a number.
 export const DISCOVERY_OUTCOMES = [
     { value: 0, key: "AlreadyLinked", label: "Already linked", tone: "ok" },
     { value: 1, key: "UniqueMatch", label: "One match found", tone: "info" },
@@ -372,7 +440,6 @@ function normDiscoverySource(s) {
     };
 }
 
-// Searches every active external source (or only dataSourceId) for the principal's e-mail / phone. Nothing is linked here.
 export async function discoverIdentity(principalId, dataSourceId) {
     const qs = dataSourceId ? `?dataSourceId=${seg(dataSourceId)}` : "";
     const res = await apiFetch(`/api/IdentityLinking/principal/${seg(principalId)}/discover${qs}`, { method: "POST", timeoutMs: 90000 });
@@ -381,13 +448,11 @@ export async function discoverIdentity(principalId, dataSourceId) {
     return { ...res, data: { checkedAt: g(d, "checkedAtUtc"), sources: asArray(g(d, "sources")).map(normDiscoverySource) } };
 }
 
-// Links the key behind one candidate token (the token is valid for 30 minutes).
 export async function confirmIdentityLink(candidateToken) {
     const res = await apiFetch("/api/IdentityLinking/confirm", { method: "POST", body: { candidateToken } });
     return res.ok ? { ...res, data: normIdentity(res.data) } : res;
 }
 
-/* ---------------- Legal holds ---------------- */
 function normHold(h) {
     return {
         id: str(h, "id", "Id"),
@@ -424,7 +489,6 @@ export async function releaseLegalHold(id) {
     return res.ok ? { ...res, data: normHold(res.data) } : notFound(res, "This legal hold was not found.");
 }
 
-/* ---------------- Compliance jobs ---------------- */
 function normStep(s) {
     return {
         id: str(s, "id", "Id"),
@@ -442,7 +506,6 @@ function normStep(s) {
     };
 }
 
-// DryRunSummaryJson is a JSON string whose shape the backend decides. Parse defensively and show raw text if unknown.
 export function parseDryRun(text) {
     if (!text) return null;
     try {
@@ -462,7 +525,6 @@ function normJob(j) {
         dryRun: str(j, "dryRunSummaryJson", "DryRunSummaryJson"),
         approvedBy: g(j, "approvedByUserId") ? str(j, "approvedByUserId") : "",
         approvedAt: g(j, "approvedAtUtc"),
-        // Who created the job: that person must not approve it. Empty when the server does not send it.
         requestedBy: g(j, "requestedByUserId") ? str(j, "requestedByUserId") : "",
         correlationId: str(j, "correlationId", "CorrelationId"),
         idempotencyKey: str(j, "idempotencyKey", "IdempotencyKey"),
@@ -511,7 +573,6 @@ export async function cancelJob(id) {
     return res.ok ? { ...res, data: normJob(res.data) } : notFound(res, "This job was not found.");
 }
 
-// R2: PartiallyCompleted / Failed jobs never restart by themselves. 409 = the job is not in a retryable state.
 export async function retryJob(id) {
     const res = await apiFetch(`/api/ComplianceJobs/${seg(id)}/retry`, { method: "POST" });
     return res.ok ? { ...res, data: normJob(res.data) } : notFound(res, "This job was not found.");
@@ -522,13 +583,11 @@ export async function runDueJobs(batchSize = 10) {
     return res.ok ? { ...res, data: { processed: Number(g(res.data || {}, "processedCount") ?? 0) } } : res;
 }
 
-/* ---------------- Job files (Step 9 DSAR export ZIP, Step 10 erasure certificate PDF) ---------------- */
 export const JOB_FILES = {
     dsar: { path: "dsar-export", accept: "application/zip", fallback: "DSAR_export.zip" },
     certificate: { path: "certificate", accept: "application/pdf", fallback: "Erasure_certificate.pdf" },
 };
 
-// Downloads the file of a finished job. The browser saves it; the result carries the file name and a SHA-256 to note down.
 export async function downloadJobFile(jobId, kind) {
     const spec = JOB_FILES[kind];
     const path = `/api/ComplianceJobs/${seg(jobId)}/${spec.path}`;
@@ -557,7 +616,6 @@ export async function downloadJobFile(jobId, kind) {
             const m = data?.message ?? data?.Message;
             if (m) message = m;
         } catch {
-            // no JSON body: keep the default text
         }
         return { ok: false, error: message };
     }

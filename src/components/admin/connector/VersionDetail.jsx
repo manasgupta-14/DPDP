@@ -46,8 +46,8 @@ export default function VersionDetail({ id, canManage, canApprove, onClose, onCh
     const [state, setState] = useState({ loading: true, detail: null, error: "" });
     const [busy, setBusy] = useState("");
     const [note, setNote] = useState("");
-    const [mode, setMode] = useState(""); // "approve" | "reject" | ""
-    const [inbox, setInbox] = useState(undefined); // this version's row in the approver's pending list (undefined = still loading)
+    const [mode, setMode] = useState("");
+    const [inbox, setInbox] = useState(undefined);
 
     useEffect(() => {
         if (!canApprove) return undefined;

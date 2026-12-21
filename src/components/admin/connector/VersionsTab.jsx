@@ -9,7 +9,6 @@ import { shortId } from "./helpers.js";
 import SubmitModal from "./SubmitModal.jsx";
 import VersionDetail from "./VersionDetail.jsx";
 
-// Approvers get everything waiting in one call; others are checked source by source.
 async function fetchWaiting(sources, canApprove) {
     if (canApprove) {
         const res = await getPendingVersions();
@@ -48,7 +47,7 @@ export default function VersionsTab({ sources, query }) {
 
     const pickSource = (id) => { setSourceId(id); setStatus({ loading: false, data: null, error: "" }); setList({ loading: false, rows: [], error: "" }); setFlash(""); if (id) loadAll(id); };
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- convenience auto-pick when there is only one source
+    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
     useEffect(() => { if (sources.rows.length === 1 && !sourceId) pickSource(sources.rows[0].id); }, [sources.rows]);
 
     useEffect(() => {

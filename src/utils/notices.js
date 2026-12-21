@@ -1,7 +1,6 @@
 import { DEFAULT_COLOR } from "./noticeTemplate.js";
 import { toDate } from "./audit.js";
 
-
 export const NOTICE_STATUS = { draft: "Draft", published: "Published", archived: "Archived" };
 export const REVIEW = { none: "Not required", pending: "Pending review", approved: "Approved" };
 

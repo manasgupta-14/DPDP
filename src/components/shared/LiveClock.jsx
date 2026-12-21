@@ -1,13 +1,11 @@
 import { greetingFor, useNow } from "../../hooks/useNow.js";
 import Icon from "./Icon.jsx";
 
-// Greeting that switches by itself at 12:00 and 17:00.
 export function LiveGreeting() {
     const now = useNow(30000);
     return <>{greetingFor(now)}</>;
 }
 
-// Current date and time, second by second.
 export default function LiveClock({ className = "" }) {
     const now = useNow(1000);
     const date = now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -30,7 +28,6 @@ const ago = (ms) => {
     return `${h} hr ago`;
 };
 
-// "Last updated 3 min ago" that keeps counting up.
 export function UpdatedAgo({ at }) {
     const now = useNow(10000);
     if (!at) return <span>Loading latest data…</span>;

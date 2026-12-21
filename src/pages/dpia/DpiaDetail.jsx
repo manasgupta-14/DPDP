@@ -73,7 +73,6 @@ function DpiaDetailInner({ id }) {
         return res.ok;
     }, [id]);
 
-    // Moving from one DPIA to another must not show the previous record or error while the new one loads.
     const [loadedId, setLoadedId] = useState(id);
     if (loadedId !== id) {
         setLoadedId(id);

@@ -54,8 +54,6 @@ function LinkForm({ principal, sources, initial, onClose, onSaved }) {
     );
 }
 
-// Step 8: Kavach searches the approved e-mail / phone columns of each external source for this person and offers the keys
-// it finds. Nothing is linked until a person confirms one candidate. The real key never reaches the browser.
 function DiscoverPanel({ principal, sources, manage, onLinked }) {
     const [sourceId, setSourceId] = useState("");
     const [state, setState] = useState({ loading: false, data: null, error: "" });
@@ -171,7 +169,6 @@ function Resolver({ sources }) {
 
 export default function IdentityTab({ sources }) {
     const manage = canNow(["IdentityMap.Manage"]);
-    // Set when the user came here with "Link by hand" from a rejected ingestion row (kept in memory only, never in the address).
     const location = useLocation();
     const [fromRow, setFromRow] = useState(() => location.state?.linkFromIngestion ?? null);
     const [principal, setPrincipal] = useState(null);

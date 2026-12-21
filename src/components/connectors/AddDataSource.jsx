@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CONNECTION_MODES, DB_TYPES, defaultPortOf } from "../../api/connector.js";
+import { CONNECTION_MODES, DB_TYPES, defaultPortOf, ENDPOINT_MAX, isApiBridge } from "../../api/connector.js";
 import { field, ghostBtn, panel } from "../shared/ui.js";
 import { only } from "../../utils/validate.js";
 
@@ -9,12 +9,11 @@ function Label({ children }) {
     return <span className="text-[13px] text-muted">{children}</span>;
 }
 
-// units = [{ id, name, depth }]. onTest / onSave get the form values and return nothing; the page shows the result.
-export default function AddDataSource({ units = [], orgName = "", busy = "", locked = false, onTest, onSave }) {
+export default function AddDataSource({ units = [], orgName = "", busy = "", locked = false, secretSet = false, onSecret, errors = {}, onTest, onSave }) {
     const [v, setV] = useState({
         name: "", orgUnitId: "", mode: "DirectTls", dbType: 2, host: "", port: String(defaultPortOf(2)), databaseName: "",
         discUser: "", discPass: "", trust: false,
-        writeOpen: false, execUser: "", execPass: "",
+        writeOpen: false, execUser: "", execPass: "", endpoint: "",
     });
     const set = (k) => (e) => setV((p) => ({ ...p, [k]: e.target.value }));
     const patch = (o) => setV((p) => ({ ...p, ...o }));
@@ -23,7 +22,9 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
         setV((p) => ({ ...p, dbType, port: String(defaultPortOf(dbType) ?? "") }));
     };
     const off = !!busy;
-    const internal = Number(v.dbType) === 0; // Internal (Kavach): its own database, no connection details
+    const internal = Number(v.dbType) === 0;
+    const bridge = isApiBridge(v.mode);
+    const noConn = internal || bridge;
 
     return (
         <section className={`${panel} p-5 sm:p-6`} aria-labelledby="ads-title">
@@ -48,7 +49,7 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
                     </select>
                 </label>
                 <label className="block"><Label>Connector mode</Label>
-                    <select className={field} value={v.mode} onChange={set("mode")} disabled={off}>
+                    <select className={field} value={v.mode} onChange={set("mode")} disabled={off || locked}>
                         {CONNECTION_MODES.map((m) => <option key={m.value} value={m.value} disabled={!m.enabled}>{m.label}{m.enabled ? "" : " (soon)"}</option>)}
                     </select>
                 </label>
@@ -57,7 +58,7 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
                     {locked && <span className="mt-1 block text-xs text-muted">Cannot be changed after the source is saved.</span>}
                 </label>
 
-                {!internal && (
+                {!noConn && (
                     <>
                         <label className="block"><Label>Host</Label>
                             <input className={field} value={v.host} onChange={only("host", set("host"))} disabled={off} placeholder="hosteldb.example.internal" autoComplete="off" spellCheck={false} maxLength={255} />
@@ -78,7 +79,19 @@ export default function AddDataSource({ units = [], orgName = "", busy = "", loc
                 )}
             </div>
 
-            {internal ? (
+            {bridge ? (
+                <div className="mt-4 space-y-3">
+                    <label className="block"><Label>Endpoint address</Label>
+                        <input className={field} value={v.endpoint} onChange={set("endpoint")} disabled={off} maxLength={ENDPOINT_MAX} inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://erp.college.edu/kavach" />
+                        {errors.endpoint && <span className="mt-1 block text-xs text-bad-ink">{errors.endpoint}</span>}
+                    </label>
+                    <p className="text-sm text-muted">API Bridge: the other system sends data to Kavach with a webhook key (Data ingestion &gt; Systems that push people). No host, port, database or login is needed. The engine is for information only.</p>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button type="button" className={ghostBtn} disabled={off || !locked || !onSecret} onClick={onSecret}>Signing secret banao</button>
+                        {locked ? <span className={`text-xs font-semibold ${secretSet ? "text-ok-ink" : "text-warn-ink"}`}>{secretSet ? "Secret set" : "Secret missing"}</span> : <span className="text-xs text-muted">Save the source first, then create its signing secret. The secret is shown only once.</span>}
+                    </div>
+                </div>
+            ) : internal ? (
                 <p className="mt-4 text-sm text-muted">Internal uses Kavach&apos;s own database. No host, port, database or login is needed.</p>
             ) : (
                 <>

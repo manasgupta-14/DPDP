@@ -3913,7 +3913,6 @@ html[data-area="app"] .kv-hero {
   }
 }
 
-/* Bell / top-bar count: same brand highlight as the sidebar badge */
 .kv-count-badge {
   background: var(--k-brand);
   color: #fff;
@@ -3932,7 +3931,6 @@ html[data-area="app"] .kv-hero {
   z-index: -1;
 }
 
-/* Row that holds an unseen item */
 .kv-new-row {
   background: color-mix(in srgb, var(--k-brand) 8%, transparent);
 }

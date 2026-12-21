@@ -1,7 +1,3 @@
-// GET /api/Auth/me does not send the user's permissions, and GET /api/Roles/my-permissions/grouped
-// sends only the display names ("User & Role Management" / "View Users"), not the system names
-// ("Users.View") that the menu and the pages check. This table (copied from the backend DataSeeder)
-// turns one into the other. A permission that is not listed here is ignored.
 const SYSTEM_NAMES = new Map([
     ["User & Role Management::View Users", "Users.View"],
     ["User & Role Management::Add New User", "Users.Create"],
@@ -45,10 +41,8 @@ const SYSTEM_NAMES = new Map([
     ["Data Principal::Manage Data Principals", "DataPrincipal.Manage"],
     ["Bulk Import::View Imports", "Import.View"],
     ["Bulk Import::Manage Imports", "Import.Manage"],
-    // High-volume ingestion: 2 permissions seeded by DataSeeder
     ["Data Ingestion::View Ingestion Jobs", "Ingestion.View"],
     ["Data Ingestion::Manage Ingestion", "Ingestion.Manage"],
-    // Multi-DB Connector (R1): 7 permissions seeded by DataSeeder.EnsureConnectorPermissions
     ["Multi-DB Connector::View Data Sources", "DataSource.View"],
     ["Multi-DB Connector::Manage Data Sources", "DataSource.Manage"],
     ["Multi-DB Connector::Manage Schema Mappings", "Mapping.Manage"],

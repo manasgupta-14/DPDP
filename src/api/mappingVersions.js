@@ -2,9 +2,6 @@ import { apiFetch as rawFetch } from "./client.js";
 import { APPROVER_ONLY_MESSAGE, APPROVER_PERMS, requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
-// Backend: MappingVersionsController (/api/MappingVersions). Step 4 of the Direct DB connector:
-// an admin submits the live column mappings as a version; a different approver (Mapping.Approve)
-// approves or rejects it; erasure jobs run only on the approved version.
 export const DENIED_PREFIX = "Access denied.";
 export const isDenied = (error) => typeof error === "string" && error.startsWith(DENIED_PREFIX);
 
@@ -99,7 +96,6 @@ export async function getVersionStatus(dataSourceId) {
     return res.ok ? { ...res, data: normStatus(res.data) } : res;
 }
 
-// Approver's inbox: every waiting version of the organisation in one call (needs Mapping.Approve).
 export async function getPendingVersions() {
     const res = await apiFetch("/api/MappingVersions/pending");
     if (!res.ok) return res;
@@ -122,7 +118,6 @@ export async function getVersion(id) {
     return res.ok ? { ...res, data: normDetail(res.data) } : notFound(res, "This mapping version was not found.");
 }
 
-// 422 on submit: the body carries { message, errors, warnings } instead of the usual { message } shape.
 function submitError(res) {
     if (res.ok || res.status !== 422) return res;
     const errors = asArray(g(res.data || {}, "errors"));

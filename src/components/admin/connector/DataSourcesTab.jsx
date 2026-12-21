@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CONNECTION_MODES, createDataSource, DB_TYPES, defaultPortOf, deleteDataSource, explainConnectError, getDataSource, healthLabel, HEALTH_TONE, labelOf, modeLabel, testDataSource, updateDataSource } from "../../../api/connector.js";
+import HowToSend from "../ingestion/HowToSend.jsx";
+import ApiBridgeSecretModal from "./ApiBridgeSecret.jsx";
+import { CONNECTION_MODES, createDataSource, DB_TYPES, defaultPortOf, deleteDataSource, explainConnectError, getDataSource, ENDPOINT_MAX, endpointProblem, healthLabel, HEALTH_TONE, isApiBridge, labelOf, modeLabel, testDataSource, updateDataSource } from "../../../api/connector.js";
 import { getOrgHierarchy } from "../../../api/orgUnit.js";
 import { flatten } from "../../../utils/orgUnit.js";
 import { formatDate } from "../../../utils/breach.js";
@@ -13,7 +15,6 @@ import { field, ghostBtn, panel, primaryBtn, dangerBtn } from "../../shared/ui.j
 import { Empty, ErrorState, errText, lbl, Pill, Shimmer, td, th } from "./bits.jsx";
 import { only } from "../../../utils/validate.js";
 
-// Host goes into a connection string on the server, so these characters are never valid in it.
 const HOST_BAD = /[\s'"`;]/;
 
 const EMPTY = {
@@ -21,9 +22,9 @@ const EMPTY = {
     host: "", port: String(defaultPortOf(1)), databaseName: "", trust: false,
     discUser: "", discPass: "",
     execUser: "", execPass: "", writeOpen: false, removeExecution: false,
+    endpoint: "",
 };
 
-// Form values from a saved source. Passwords are never returned by the API, so they always start empty.
 function formFrom(src) {
     const type = Number(src.dbType);
     return {
@@ -31,17 +32,22 @@ function formFrom(src) {
         host: src.host || "", port: String(src.port ?? defaultPortOf(type) ?? ""), databaseName: src.databaseName || "", trust: !!src.trustCert,
         discUser: src.discoveryUser || "", discPass: "",
         execUser: src.executionUser || "", execPass: "", writeOpen: !!src.hasExecution, removeExecution: false,
+        endpoint: src.apiBridgeEndpointUrl || "",
     };
 }
 
-// saved = the source as last loaded from the server (null when adding).
 function validate(form, saved) {
     const editing = !!saved;
     const e = {};
     const name = form.name.trim();
     if (!name) e.name = "Source name is required.";
     else if (name.length > 120) e.name = "Max 120 characters.";
-    if (Number(form.dbType) === 0) return e; // Internal: nothing to connect to
+    if (isApiBridge(form.mode)) {
+        const problem = endpointProblem(form.endpoint);
+        if (problem) e.endpoint = problem;
+        return e;
+    }
+    if (Number(form.dbType) === 0) return e;
 
     const host = form.host.trim();
     if (!host) e.host = "Host is required.";
@@ -56,7 +62,6 @@ function validate(form, saved) {
     if (!database) e.databaseName = "Database name is required.";
     else if (database.length > 128) e.databaseName = "Max 128 characters.";
 
-    // Read-only (discovery) login. A blank password keeps the saved one, but only for the SAME username.
     const du = form.discUser.trim();
     if (!du) e.discUser = "The read-only login username is required.";
     else if (du.length > 128) e.discUser = "Max 128 characters.";
@@ -64,7 +69,6 @@ function validate(form, saved) {
     if (du && discNeedsPassword && !form.discPass) e.discPass = editing && saved.discoveryUser ? "A changed username needs its password again." : "Password is required.";
     else if (form.discPass.length > 256) e.discPass = "Max 256 characters.";
 
-    // Optional write (execution) login.
     if (form.writeOpen && !form.removeExecution) {
         const eu = form.execUser.trim();
         if (!eu) e.execUser = "Enter the write login username, or remove the write login.";
@@ -77,12 +81,10 @@ function validate(form, saved) {
     return e;
 }
 
-// One test-connection answer -> what the table shows under Health.
 const toResult = (res) => (res.ok
-    ? { ok: res.data.healthy, text: res.data.message || res.data.status, warning: res.data.warning, executionHealthy: res.data.executionHealthy, discoveryCanWrite: res.data.discoveryCanWrite }
+    ? { ok: res.data.healthy, status: res.data.status, text: res.data.message || res.data.status, warning: res.data.warning, executionHealthy: res.data.executionHealthy, discoveryCanWrite: res.data.discoveryCanWrite }
     : { ok: false, text: explainConnectError(res.error), warning: "", executionHealthy: null });
 
-// Write-login badge. After a passing test: true = OK, false = failed, null = none saved. Otherwise: just saved or not.
 function WriteBadge({ source, result }) {
     const title = source.executionUser ? `Username: ${source.executionUser}` : undefined;
     if (result?.executionHealthy === true) return <Pill tone="ok" title={title}>Write OK</Pill>;
@@ -95,8 +97,6 @@ const checkbox = "h-4 w-4 shrink-0 rounded border-line-strong text-brand focus:r
 const card = "rounded-[14px] border border-line bg-surface p-4 sm:p-5";
 const cardTitle = "flex flex-wrap items-center gap-2.5 text-base font-semibold text-ink";
 
-// One login (username + password), laid out on the same 3-column grid as the rest of the form.
-// `keepHint` = a blank password keeps the saved one.
 function LoginFields({ idPrefix, userLabel, passLabel, user, pass, onUser, onPass, userError, passError, disabled, keepHint, userPlaceholder }) {
     return (
         <div className="mt-3 grid gap-x-4 sm:grid-cols-2">
@@ -116,17 +116,19 @@ function SourceForm({ source, onClose, onSaved }) {
     const editing = !!source;
     const [initialForm] = useState(() => (editing ? formFrom(source) : EMPTY));
     const [form, setForm] = useState(initialForm);
-    const [saved, setSaved] = useState(source || null); // latest copy from the server, used to decide what needs a password
+    const [saved, setSaved] = useState(source || null);
     const [units, setUnits] = useState([]);
     const [errors, setErrors] = useState({});
-    const [action, setAction] = useState(""); // "" | "save" | "test"
+    const [action, setAction] = useState("");
     const busy = action !== "";
     const [error, setError] = useState("");
     const internal = Number(form.dbType) === 0;
+    const bridge = isApiBridge(form.mode);
+    const noConn = internal || bridge;
+    const [secretOpen, setSecretOpen] = useState(false);
     const [loading, setLoading] = useState(editing);
     const [loadFailed, setLoadFailed] = useState(false);
 
-    // Edit: load the latest copy of this source (GET /api/DataSources/{id}) so the form never shows stale values.
     useEffect(() => {
         if (!editing) return undefined;
         let active = true;
@@ -134,7 +136,6 @@ function SourceForm({ source, onClose, onSaved }) {
             if (!active) return;
             if (res.ok) {
                 setSaved(res.data);
-                // Only refresh the fields while the form is still untouched: what the user already typed must not be overwritten.
                 setForm((f) => (JSON.stringify(f) === JSON.stringify(initialForm) ? formFrom(res.data) : f));
             } else { setLoadFailed(true); setError(res.error || "Could not load the latest copy of this data source."); }
             setLoading(false);
@@ -151,7 +152,6 @@ function SourceForm({ source, onClose, onSaved }) {
     const patch = (changes) => { setForm((f) => ({ ...f, ...changes })); setErrors((er) => ({ ...er, ...Object.fromEntries(Object.keys(changes).map((k) => [k, undefined])) })); };
     const set = (k) => (e) => patch({ [k]: e.target.value });
     const setPort = (e) => patch({ port: e.target.value.replace(/\D/g, "").slice(0, 5) });
-    // Picking an engine fills in its default port, unless the port was changed to a custom one.
     const setType = (e) => {
         const t = Number(e.target.value);
         setForm((f) => {
@@ -161,7 +161,6 @@ function SourceForm({ source, onClose, onSaved }) {
         setErrors((er) => ({ ...er, port: undefined }));
     };
 
-    // andTest = "Test connection": the backend can only test a saved source, so save first and then test it.
     const run = async (andTest) => {
         const found = validate(form, saved);
         setErrors(found);
@@ -171,10 +170,16 @@ function SourceForm({ source, onClose, onSaved }) {
         const res = editing ? await updateDataSource(source.id, form) : await createDataSource(form);
         if (!res.ok) { setAction(""); return setError(explainConnectError(res.error)); }
         const name = form.name.trim();
-        // Every save of an external source is tested right away.
         if (internal) {
             setAction("");
             return onSaved(`"${name}" ${editing ? "updated" : "saved"}.`);
+        }
+        if (bridge) {
+            const id = res.data?.id || source?.id;
+            const st = await testDataSource(id);
+            setAction("");
+            const warn = st.ok && st.data.warning ? ` ${st.data.warning}` : "";
+            return onSaved(`"${name}" ${editing ? "updated" : "saved"}. Status: ${st.ok ? healthLabel(st.data.status) : "not checked"}.${warn}`, { id, result: toResult(st) });
         }
         if (!andTest) setAction("test");
         const id = res.data?.id || source?.id;
@@ -184,7 +189,7 @@ function SourceForm({ source, onClose, onSaved }) {
     };
     const submit = (e) => { e.preventDefault(); run(true); };
 
-    const legacy = editing && !internal && saved && !saved.host; // saved before host details were stored
+    const legacy = editing && !noConn && saved && !saved.host;
     const keepDisc = editing && !!saved?.discoveryUser && form.discUser.trim() === saved.discoveryUser;
     const keepExec = editing && !!saved?.hasExecution && !!saved?.executionUser && form.execUser.trim() === saved.executionUser;
     const execOff = busy || form.removeExecution;
@@ -200,6 +205,7 @@ function SourceForm({ source, onClose, onSaved }) {
     const setExecUser = (e) => patch({ execUser: e.target.value, writeOpen: e.target.value.trim() !== "" });
 
     return (
+        <>
         <Modal title={editing ? "Edit data source" : "Add data source"} onClose={() => !busy && onClose()}>
             <form onSubmit={submit} noValidate className={`${panel} max-h-[90vh] overflow-y-auto p-5 sm:p-7`}>
                 <div className="pr-10">
@@ -222,7 +228,7 @@ function SourceForm({ source, onClose, onSaved }) {
                                 </select>
                             </label>
                             <label className={lbl}>Connector mode
-                                <select value={form.mode} onChange={set("mode")} disabled={busy || internal} className={field}>
+                                <select value={form.mode} onChange={set("mode")} disabled={busy || internal || editing} className={field}>
                                     {CONNECTION_MODES.map((m) => <option key={m.value} value={m.value} disabled={!m.enabled}>{m.enabled ? m.label : `${m.label} (coming soon)`}</option>)}
                                 </select>
                             </label>
@@ -233,9 +239,37 @@ function SourceForm({ source, onClose, onSaved }) {
                                 {editing && <span className="mt-1 block text-xs text-muted">Cannot be changed after creation.</span>}
                             </label>
                         </div>
+                        {editing && <p className="mt-2 text-xs text-muted">Connector mode cannot be changed after creation.</p>}
                     </section>
 
-                    {internal ? (
+                    {bridge ? (
+                        <section className={card} aria-labelledby="ds-bridge">
+                            <h3 id="ds-bridge" className={cardTitle}>
+                                <Icon name="database" className="h-[18px] w-[18px]" />API Bridge
+                                {editing && <Pill tone={saved?.hasApiBridgeSecret ? "ok" : "warn"}>{saved?.hasApiBridgeSecret ? "Secret set" : "Secret missing"}</Pill>}
+                            </h3>
+                            <p className="mt-1 text-sm text-muted">The other system sends data with a webhook key (Data ingestion &gt; Systems that push people). No host, port, database or login is needed. The engine is for information only.</p>
+                            <label className={`${lbl} mt-3`}>Endpoint address
+                                <input value={form.endpoint} onChange={set("endpoint")} disabled={busy} maxLength={ENDPOINT_MAX} autoComplete="off" spellCheck={false} inputMode="url" placeholder="https://erp.college.edu/kavach" className={field} />
+                                <span className={errText}>{errors.endpoint}</span>
+                            </label>
+                            {editing ? (
+                                <div className="mt-3 flex flex-wrap items-center gap-3">
+                                    <button type="button" onClick={() => setSecretOpen(true)} disabled={busy || loading || loadFailed} className={ghostBtn}>{saved?.hasApiBridgeSecret ? "Signing secret badlo (rotate)" : "Signing secret banao"}</button>
+                                    <span className="text-xs text-muted">The secret is shown only once.</span>
+                                </div>
+                            ) : (
+                                <p className="mt-3 text-xs text-muted">Save the source first, then open Edit to create its signing secret.</p>
+                            )}
+                            {editing && !loading && !saved?.hasApiBridgeSecret && <p className="mt-2 text-xs font-medium text-warn-ink">Erasure and DSAR requests cannot be sent to the other system until a signing secret exists.</p>}
+                            {editing && (
+                                <details className="mt-4 rounded-[12px] border border-line bg-soft px-4 py-3">
+                                    <summary className="cursor-pointer text-sm font-semibold text-ink">Integration guide for developers</summary>
+                                    <div className="mt-3"><HowToSend /></div>
+                                </details>
+                            )}
+                        </section>
+                    ) : internal ? (
                         <p className="rounded-[12px] border border-line bg-soft px-4 py-3 text-sm text-ink-3">Internal uses Kavach&apos;s own database. No host, port, database or login is needed.</p>
                     ) : (
                         <>
@@ -300,6 +334,8 @@ function SourceForm({ source, onClose, onSaved }) {
                 </div>
             </form>
         </Modal>
+        {secretOpen && <ApiBridgeSecretModal source={{ id: source.id, name: form.name.trim() || saved?.name || source.name, hasApiBridgeSecret: !!saved?.hasApiBridgeSecret }} onClose={() => setSecretOpen(false)} onCreated={() => setSaved((x) => ({ ...x, hasApiBridgeSecret: true }))} />}
+        </>
     );
 }
 
@@ -333,20 +369,34 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
     const [modal, setModal] = useState(null);
     const [flash, setFlash] = useState("");
     const [flashTone, setFlashTone] = useState("success");
+    const [secretFor, setSecretFor] = useState(null);
+    const [grouped, setGrouped] = useState(false);
     const [testing, setTesting] = useState("");
     const [results, setResults] = useState({});
-    const manage = canNow(["DataSource.Manage"]); // add / edit / delete / test connection
+    const manage = canNow(["DataSource.Manage"]);
 
     const rows = useMemo(() => {
         const q = (query || "").trim().toLowerCase();
         return sources.rows.filter((s) => !q || [s.name, s.mode, s.health, labelOf(DB_TYPES, s.dbType), s.host, s.databaseName, s.serverVersion].some((v) => String(v ?? "").toLowerCase().includes(q)));
     }, [sources.rows, query]);
 
-    // test = result of "Test connection" pressed inside the form (the source was saved first).
+    const rowItems = useMemo(() => {
+        if (!grouped) return rows.map((s) => ({ s }));
+        const groups = new Map();
+        for (const s of rows) {
+            const direct = Number(s.dbType) !== 0 && !isApiBridge(s.mode) && !!s.host;
+            const key = direct ? `${s.host.toLowerCase()}:${s.port ?? ""}:${s.dbType}` : "other";
+            if (!groups.has(key)) groups.set(key, { key, direct, sample: s, list: [] });
+            groups.get(key).list.push(s);
+        }
+        const ordered = [...groups.values()].sort((a, b) => (a.direct === b.direct ? a.key.localeCompare(b.key) : a.direct ? -1 : 1));
+        return ordered.flatMap((g) => [{ header: true, ...g }, ...g.list.map((s) => ({ s }))]);
+    }, [rows, grouped]);
+
     const done = (msg, test) => {
         setModal(null);
         setFlash(msg);
-        setFlashTone(test && !test.result.ok ? "warning" : "success");
+        setFlashTone(test && (!test.result.ok || test.result.warning) ? "warning" : "success");
         if (test) setResults((r) => ({ ...r, [test.id]: test.result }));
         onChanged();
     };
@@ -358,7 +408,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
         const res = await testDataSource(s.id);
         setTesting("");
         setResults((r) => ({ ...r, [s.id]: toResult(res) }));
-        if (res.ok) onChanged(); // the server saved the version and the read-login check, so reload them
+        if (res.ok) onChanged();
     };
 
     return (
@@ -366,6 +416,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="max-w-3xl text-sm text-ink-3">External and internal databases that hold personal data. Test a connection after adding or editing it; health shows Pending check until the first test.</p>
                 <div className="flex gap-2">
+                    <button type="button" onClick={() => setGrouped((g) => !g)} aria-pressed={grouped} className={ghostBtn}>{grouped ? "Ungroup" : "Group by server"}</button>
                     <button type="button" onClick={onChanged} disabled={sources.loading} className={ghostBtn}><Icon name="refresh" className={`h-4 w-4 ${sources.loading ? "animate-spin" : ""}`} />Refresh</button>
                     {manage && <button type="button" onClick={() => navigate("/dashboard/connectors/inventory")} className={ghostBtn}>Table inventory</button>}
                     {manage && <button type="button" onClick={() => navigate("/dashboard/connectors/new")} className={primaryBtn}>+ Add data source</button>}
@@ -383,9 +434,26 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                         <table className="w-full min-w-[1040px]">
                             <thead className="bg-soft"><tr><th className={`${th} pl-5`}>Source</th><th className={th}>Type</th><th className={th}>Mode</th><th className={th}>Target</th><th className={th}>Logins</th><th className={th}>Health</th><th className={`${th} pr-5`} /></tr></thead>
                             <tbody className="divide-y divide-line">
-                                {rows.map((s) => {
+                                {rowItems.map((it) => {
+                                    if (it.header) {
+                                        return (
+                                            <tr key={`group-${it.key}`} className="bg-soft">
+                                                <td colSpan={7} className={`${td} pl-5`}>
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <p className="font-semibold text-ink">
+                                                            {it.direct ? <span className="break-all font-mono text-xs">{it.sample.host}{it.sample.port ? `:${it.sample.port}` : ""}</span> : "Other sources"}
+                                                            <span className="ml-2 text-xs font-normal text-muted">{it.direct ? `${labelOf(DB_TYPES, it.sample.dbType)} · ` : "Internal, API Bridge or no host saved · "}{it.list.length} source{it.list.length === 1 ? "" : "s"}</span>
+                                                        </p>
+                                                        {manage && it.direct && <button type="button" onClick={() => navigate(`/dashboard/connectors/new?from=${encodeURIComponent(it.sample.id)}`)} className="text-sm font-semibold text-brand-ink hover:underline">Is server se aur jodo</button>}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    }
+                                    const s = it.s;
                                     const r = results[s.id];
                                     const internal = Number(s.dbType) === 0;
+                                    const bridge = isApiBridge(s.mode);
                                     return (
                                         <tr key={s.id} className="align-top hover:bg-soft">
                                             <td className={`${td} pl-5`}><p className="font-medium text-ink">{s.name}</p><p className="text-xs text-muted">Added {formatDate(s.createdAt)}</p></td>
@@ -393,17 +461,24 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                             <td className={td}>{internal ? "Built-in" : modeLabel(s.mode)}</td>
                                             <td className={td}>
                                                 {internal ? <span className="text-muted">Kavach internal database</span>
+                                                    : bridge ? <span className="text-muted">Data is pushed by the other system</span>
                                                     : s.host ? (
                                                         <>
                                                             <p className="break-all font-mono text-xs text-ink">{s.host}{s.port ? `:${s.port}` : ""}</p>
                                                             <p className="text-xs text-muted">{s.databaseName || "-"}</p>
                                                             {s.trustCert && <span className="mt-0.5 block text-xs text-warn-ink">Certificate not verified</span>}
                                                             <span className="mt-0.5 block text-xs text-muted">{s.lastScanAt ? `Tables scanned ${formatDate(s.lastScanAt)}` : "Tables not scanned yet"}</span>
+                                                            {manage && <button type="button" onClick={() => navigate(`/dashboard/connectors/new?from=${encodeURIComponent(s.id)}`)} className="mt-1 block text-xs font-semibold text-brand-ink hover:underline">Is server se aur jodo</button>}
                                                         </>
                                                     ) : <span className="text-xs font-medium text-warn-ink">Edit to add host details</span>}
                                             </td>
                                             <td className={td}>
-                                                {internal ? <span className="text-muted">Not needed</span> : (
+                                                {internal ? <span className="text-muted">Not needed</span> : bridge ? (
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        <Pill tone="info">Webhook</Pill>
+                                                        <Pill tone={s.hasApiBridgeSecret ? "ok" : "warn"} title={s.hasApiBridgeSecret ? s.apiBridgeEndpointUrl || undefined : "A signing secret is needed to send erasure or DSAR requests to the other system"}>{s.hasApiBridgeSecret ? "Secret set" : "Secret missing"}</Pill>
+                                                    </div>
+                                                ) : (
                                                     <div className="flex flex-wrap gap-1.5">
                                                         <Pill tone={s.hasDiscovery ? "ok" : "muted"} title={s.discoveryUser ? `Username: ${s.discoveryUser}` : undefined}>Read {s.hasDiscovery ? "set" : "not set"}</Pill>
                                                         <WriteBadge source={s} result={r} />
@@ -414,11 +489,12 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                             <td className={td}>
                                                 <Pill tone={HEALTH_TONE[String(s.health).toLowerCase()] || "muted"}>{healthLabel(s.health)}</Pill>
                                                 <span className="mt-1 block text-xs text-muted">{s.checkedAt ? `Checked ${formatDate(s.checkedAt)}` : "Never checked"}</span>
-                                                {r && <span className={`mt-1 block max-w-[260px] break-words text-xs ${r.ok ? "text-ok-ink" : "text-bad-ink"}`}>{r.text}</span>}
-                                                {r?.warning && <span className="mt-1 block max-w-[260px] break-words text-xs text-warn-ink">{r.warning}</span>}
+                                                {r && <span className={`mt-1 block max-w-[260px] break-words text-xs ${r.ok ? "text-ok-ink" : isApiBridge(s.mode) ? "text-ink-3" : "text-bad-ink"}`}>{r.text}</span>}
+                                                {r?.warning && <span className="mt-1 block max-w-[260px] break-words rounded-md border border-warn/30 bg-warn-soft px-2 py-1 text-xs font-medium text-warn-ink">{r.warning}</span>}
                                             </td>
                                             <td className={`${td} whitespace-nowrap pr-5 text-right`}>
-                                                {!internal && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${encodeURIComponent(s.id)}`)} className="mr-4 font-semibold text-brand-ink hover:underline">Tables</button>}
+                                                {!internal && !bridge && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${encodeURIComponent(s.id)}`)} className="mr-4 font-semibold text-brand-ink hover:underline">Tables</button>}
+                                                {manage && bridge && <button type="button" onClick={() => setSecretFor(s)} className="mr-4 font-semibold text-brand-ink hover:underline">Signing secret</button>}
                                                 {manage && <button type="button" onClick={() => test(s)} disabled={testing === s.id} className="font-semibold text-brand-ink hover:underline disabled:opacity-50">{testing === s.id ? "Testing..." : "Test connection"}</button>}
                                                 {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "form", item: s }); }} className="ml-4 font-semibold text-brand-ink hover:underline">Edit</button>}
                                                 {manage && <button type="button" onClick={() => { setFlash(""); setModal({ kind: "delete", item: s }); }} className="ml-4 font-semibold text-bad-ink hover:underline">Delete</button>}
@@ -432,6 +508,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                 )}
             </div>
             {modal?.kind === "form" && <SourceForm source={modal.item} onClose={() => setModal(null)} onSaved={done} />}
+            {secretFor && <ApiBridgeSecretModal source={{ id: secretFor.id, name: secretFor.name, hasApiBridgeSecret: secretFor.hasApiBridgeSecret }} onClose={() => setSecretFor(null)} onCreated={onChanged} />}
             {modal?.kind === "delete" && <ConfirmDelete source={modal.item} onClose={() => setModal(null)} onDeleted={done} />}
         </>
     );

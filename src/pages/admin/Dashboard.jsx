@@ -13,11 +13,9 @@ import Defer from "../../components/shared/Defer.jsx";
 import Modal from "../../components/shared/Modal.jsx";
 import { buildExecutive, executiveToCsv } from "../../utils/executive.js";
 
-
 const TONE_TEXT = { ok: "text-ok-ink", warn: "text-warn-ink", bad: "text-bad-ink", info: "text-brand-ink", muted: "text-muted" };
 const TONE_ICON_BG = { ok: "bg-ok-soft text-ok-ink", warn: "bg-warn-soft text-warn-ink", bad: "bg-bad-soft text-bad-ink", info: "bg-brand-soft text-brand-ink", muted: "bg-subtle text-muted", violet: "bg-violet/12 text-violet-ink" };
 
-// Silent background refresh while the tab is open. Change this one number to refresh faster or slower.
 const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
 function rise(i) {
@@ -224,7 +222,6 @@ export default function Dashboard() {
         };
     }, []);
 
-    // Keep the numbers fresh without the person pressing Refresh. Skipped while the tab is hidden or a load is running.
     useEffect(() => {
         let running = false;
         const quietLoad = async () => {
@@ -232,10 +229,8 @@ export default function Dashboard() {
             running = true;
             try {
                 const model = buildExecutive(await loadExecutiveData());
-                // A failed background refresh must never replace good numbers with an error screen.
                 if (!model.error) startTransition(() => setState({ loading: false, model, error: "" }));
             } catch {
-                // keep showing the last good data
             } finally {
                 running = false;
             }
@@ -318,7 +313,6 @@ export default function Dashboard() {
                             </Link>
                         </div>
                     )}
-
 
                     {showCompliance && healthTiles.length > 0 && (
                         <Card i={12} title="Health at a glance" sub="Six quick checks">

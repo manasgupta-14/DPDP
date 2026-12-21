@@ -1,14 +1,8 @@
-// DOM translation engine. It translates visible UI text in place (text nodes + a few attributes),
-// so no page/component has to be rewritten. Original text is remembered and restored on English.
-//
-// Opt out of translation for any element (names, ticket text, free-form user content):
-//   <p translate="no">...</p>   or   <p data-no-translate>...</p>   or   className="notranslate"
 import { PERSIST_MAX_CHARS, readMany, writeMany } from "./cache.js";
 import { LANG_STORAGE_KEY, RTL_LANGS, SOURCE_LANG, isSupported } from "./languages.js";
 
 const ENDPOINT = "/api/translate";
 const ATTRS = ["placeholder", "title", "aria-label", "alt"];
-// Text inside these is never translated. (input/textarea: their placeholder/title attributes still are.)
 const SKIP_TAGS = new Set(["script", "style", "noscript", "code", "pre", "kbd", "samp", "textarea", "input", "svg", "iframe", "canvas"]);
 const SKIP_SUBTREE = new Set(["script", "style", "noscript", "code", "pre", "kbd", "samp", "svg", "iframe", "canvas"]);
 const EXCLUDE = '[translate="no"],.notranslate,[data-no-translate],[contenteditable="true"]';
@@ -28,20 +22,19 @@ const state = {
     observer: null,
     textRecs: new WeakMap(),
     attrRecs: new WeakMap(),
-    mem: new Map(), // `${lang}\u0001${core}` -> translated
-    pending: new Map(), // core -> Set<{node, attr}>
-    inflight: new Set(), // `${lang}\u0001${core}`
-    failed: new Map(), // `${lang}\u0001${core}` -> retry-after timestamp
+    mem: new Map(),
+    pending: new Map(),
+    inflight: new Set(),
+    failed: new Map(),
     queue: [],
     running: 0,
     timer: 0,
     blockedUntil: 0,
-    hardBlockUntil: 0, // set after a server/config failure; no more requests until it passes
+    hardBlockUntil: 0,
     snapshot: { lang: SOURCE_LANG, busy: false, error: "" },
     listeners: new Set(),
 };
 
-// ---------- external store (for React) ----------
 function publish(patch = {}) {
     const busy = state.pending.size > 0 || state.running > 0 || state.queue.length > 0;
     const next = { ...state.snapshot, lang: state.lang, busy, ...patch };
@@ -56,7 +49,6 @@ export const subscribe = (l) => {
 };
 export const getSnapshot = () => state.snapshot;
 
-// ---------- records (original text bookkeeping) ----------
 const getRec = (node, attr) => (attr ? state.attrRecs.get(node)?.[attr] : state.textRecs.get(node));
 function setRec(node, attr, rec) {
     if (!attr) return state.textRecs.set(node, rec);
@@ -72,7 +64,6 @@ function delRec(node, attr) {
 const read = (node, attr) => (attr ? node.getAttribute(attr) : node.nodeValue);
 const write = (node, attr, v) => (attr ? node.setAttribute(attr, v) : (node.nodeValue = v));
 
-// ---------- eligibility ----------
 function translatable(core) {
     if (core.length < 2 || core.length > MAX_TEXT || !LATIN_WORD.test(core)) return false;
     return !SKIP_VALUE.some((p) => p.test(core));
@@ -85,7 +76,6 @@ function excluded(node, attr) {
     return !!el.closest(EXCLUDE);
 }
 
-// ---------- core: look at one text node / attribute ----------
 function consider(node, attr) {
     if (!node.isConnected) return;
     const cur = read(node, attr);
@@ -99,7 +89,7 @@ function consider(node, attr) {
             if (rec.lang === state.lang) return;
             orig = rec.orig;
         } else {
-            delRec(node, attr); // the app changed this text itself: treat the new value as the original
+            delRec(node, attr);
         }
     }
     if (state.lang === SOURCE_LANG) {
@@ -170,7 +160,6 @@ function restoreSubtree(root) {
     }
 }
 
-// ---------- batching + network ----------
 function schedule() {
     clearTimeout(state.timer);
     state.timer = setTimeout(flush, DEBOUNCE_MS);
@@ -199,12 +188,11 @@ async function flush() {
     const cores = [];
     for (const c of [...state.pending.keys()]) {
         const k = `${lang}\u0001${c}`;
-        if ((state.failed.get(k) || 0) > now) state.pending.delete(c); // recently failed: keep English for now
+        if ((state.failed.get(k) || 0) > now) state.pending.delete(c);
         else if (!state.inflight.has(k)) cores.push(c);
     }
     if (cores.length === 0) return publish();
 
-    // 1) device cache (short UI strings only)
     const keys = cores.filter((c) => c.length <= PERSIST_MAX_CHARS).map((c) => `${lang}\u0001${c}`);
     const stored = await readMany(keys);
     const missing = [];
@@ -218,7 +206,6 @@ async function flush() {
         }
     }
 
-    // 2) server (proxy) in small batches
     let batch = [];
     let chars = 0;
     for (const c of missing) {
@@ -251,7 +238,6 @@ function pump() {
 
 async function run({ lang, texts }) {
     try {
-        // Same-origin call: the browser sends the session cookie itself.
         const res = await fetch(ENDPOINT, {
             method: "POST",
             credentials: "include",
@@ -273,7 +259,6 @@ async function run({ lang, texts }) {
             try {
                 message = (await res.json())?.error || message;
             } catch {
-                // keep default
             }
             if (res.status >= 500 || res.status === 401 || res.status === 403) state.hardBlockUntil = Date.now() + 2 * 60_000;
             throw new Error(message);
@@ -306,7 +291,6 @@ async function run({ lang, texts }) {
     }
 }
 
-// ---------- observer + public API ----------
 function onMutations(list) {
     for (const m of list) {
         if (m.type === "characterData") consider(m.target);
@@ -334,14 +318,13 @@ function applyDocumentLang(lang) {
 export function setLanguage(lang) {
     if (!isSupported(lang)) return;
     state.lang = lang;
-    state.hardBlockUntil = 0; // picking a language again always retries
+    state.hardBlockUntil = 0;
     state.pending.clear();
     state.queue.length = 0;
     clearTimeout(state.timer);
     try {
         localStorage.setItem(LANG_STORAGE_KEY, lang);
     } catch {
-        // ignore
     }
     applyDocumentLang(lang);
     publish({ error: "" });
@@ -362,10 +345,8 @@ export function initTranslator() {
     try {
         saved = localStorage.getItem(LANG_STORAGE_KEY) || SOURCE_LANG;
     } catch {
-        // ignore
     }
     if (isSupported(saved) && saved !== SOURCE_LANG) requestAnimationFrame(() => setLanguage(saved));
 }
 
-// For tests only.
 export const __state = state;

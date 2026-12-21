@@ -127,10 +127,6 @@ export function timeAgo(value) {
 
 export const isUnassigned = (incident) => !incident.assignedTo && !incident.assignedToId;
 
-// DPDP Rules: the Board must be told within 72 hours of becoming aware of a breach.
-// The backend always stores DiscoveryDate (set to "now" when a grievance is escalated) and sends the
-// finished deadline as DeadlineUtc. The clock uses that; there is no fallback to the report time.
-// Like the backend, the clock stops for Closed / Resolved / Mitigated incidents.
 export const BOARD_WINDOW_HOURS = 72;
 
 export function boardWindow(incident, nowMs = Date.now()) {
@@ -154,7 +150,6 @@ export function boardWindow(incident, nowMs = Date.now()) {
     };
 }
 
-// Deadline as a number so incidents can be sorted by urgency. Finished or undated incidents go last.
 export function boardDeadlineMs(incident) {
     const w = boardWindow(incident);
     return w ? w.deadline.getTime() : Number.MAX_SAFE_INTEGER;

@@ -1,9 +1,6 @@
-// Small IndexedDB cache for translated UI strings. Everything is best effort:
-// if IndexedDB is blocked (private mode, old browser) the in-memory cache still works.
 const DB_NAME = "pg-i18n";
 const STORE = "t";
 const TTL_MS = 14 * 24 * 60 * 60 * 1000;
-// Only short UI strings are persisted on the device. Longer text (could be user content) stays in memory.
 export const PERSIST_MAX_CHARS = 160;
 
 let dbPromise;
@@ -60,7 +57,6 @@ export async function writeMany(entries) {
         const t = Date.now();
         for (const [key, v] of entries) store.put({ v, t }, key);
     } catch {
-        // ignore
     }
 }
 
@@ -70,6 +66,5 @@ export async function clearCache() {
     try {
         db.transaction(STORE, "readwrite").objectStore(STORE).clear();
     } catch {
-        // ignore
     }
 }

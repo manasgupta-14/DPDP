@@ -1,4 +1,3 @@
-// Small building blocks shared by the Staff and Users screens.
 
 import { initialsOf } from "./peopleUi.js";
 
@@ -28,7 +27,6 @@ export function Chip({ icon, children }) {
     );
 }
 
-// Filter pills with a live count. options: [{ value, label, count }]
 export function SegTabs({ value, onChange, options, label }) {
     return (
         <div role="group" aria-label={label} className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-subtle p-1 ring-1 ring-line">

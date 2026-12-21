@@ -23,8 +23,6 @@ export function Pill({ tone = "muted", children, title }) {
     return <span title={title} className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${TONES[tone] || TONES.muted}`}>{children}</span>;
 }
 
-
-// R1: a 403 shows one clean "Access denied" state (no raw error text, no retry that cannot succeed).
 export function AccessDenied({ children, compact }) {
     return (
         <div role="alert" className={`mx-auto max-w-lg text-center ${compact ? "py-8" : "py-14"}`}>
@@ -35,7 +33,6 @@ export function AccessDenied({ children, compact }) {
     );
 }
 
-// Shows the Access Denied state for a 403, a normal error alert (with optional Retry) for everything else.
 export function ErrorState({ error, onRetry }) {
     if (!error) return null;
     if (isDenied(error)) return <div className="rounded-[12px] border border-warn/30 bg-warn-soft"><AccessDenied compact>{error.replace(/^Access denied\.\s*/, "")}</AccessDenied></div>;
@@ -64,7 +61,6 @@ export function SourceSelect({ value, onChange, sources, disabled, allowAll, all
     );
 }
 
-// Search a data principal by name / reference / mobile / email and pick one. Emits { id, name, referenceId }.
 export function PrincipalPicker({ value, onChange, disabled }) {
     const [q, setQ] = useState("");
     const [rows, setRows] = useState([]);

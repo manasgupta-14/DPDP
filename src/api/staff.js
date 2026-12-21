@@ -25,8 +25,6 @@ export async function getStaffList() {
     if (!res.ok) {
         return res;
     }
-    // /api/Staff now returns the right role names, so there is no fallback to /api/User/my-team
-    // (that list also contains customers). An empty list is shown as an empty state.
     return { ...res, data: asArray(res.data).map(normalizeStaff) };
 }
 

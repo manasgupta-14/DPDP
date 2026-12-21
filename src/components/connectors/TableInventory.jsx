@@ -20,11 +20,10 @@ function Stat({ label, value }) {
     );
 }
 
-// summary / items come from GET /api/TableInventory. onDecide(item, decision, reason) must return an error text or "".
 export default function TableInventory({ summary, items = [], orgName = "", scannedAt = "", canDecide = true, busy = false, onDecide, onAcceptAll, onContinue }) {
     const [filter, setFilter] = useState("all");
-    const [open, setOpen] = useState(null);      // table id whose choice is showing
-    const [outId, setOutId] = useState(null);    // table id asking for an out-of-scope reason
+    const [open, setOpen] = useState(null);
+    const [outId, setOutId] = useState(null);
     const [reason, setReason] = useState("");
     const [err, setErr] = useState("");
 

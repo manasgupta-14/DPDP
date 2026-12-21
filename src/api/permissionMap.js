@@ -126,7 +126,6 @@ const RULES = [
     ["PUT", "/api/Notice/{id}/publish", "Notices.Publish"],
     ["PUT", "/api/Notice/{id}", "Notices.Update"],
     ["GET", "/api/Notice/{id}", "Notices.View"],
-    // Multi-DB Connector
     ["GET", "/api/DataSources", "DataSource.View"],
     ["GET", "/api/DataSources/{id:guid}", "DataSource.View"],
     ["POST", "/api/DataSources", "DataSource.Manage"],
@@ -164,7 +163,6 @@ const RULES = [
     ["POST", "/api/ComplianceJobs/{id:guid}/cancel", "ComplianceJob.Run"],
     ["POST", "/api/ComplianceJobs/{id:guid}/retry", "ComplianceJob.Run"],
     ["POST", "/api/ComplianceJobs/run-due", "ComplianceJob.Run"],
-    // Steps 6, 8, 9, 10 of the Direct DB connector
     ["GET", "/api/SchemaSync/datasource/{id:guid}/erasure-readiness", "DataSource.View"],
     ["POST", "/api/IdentityLinking/principal/{id:guid}/discover", "IdentityMap.Manage"],
     ["POST", "/api/IdentityLinking/confirm", "IdentityMap.Manage"],
@@ -189,7 +187,6 @@ export function requiredPermission(method, path) {
     return hit ? hit[2] : null;
 }
 
-// Approval permissions are off for SuperAdmin and SystemAdmin by default; any role can have them when a role editor turns them on.
 export const APPROVER_PERMS = ["Mapping.Approve", "ComplianceJob.Approve"];
 export const APPROVER_ONLY_MESSAGE = "Your role does not have the approval permission. Ask an administrator to turn it on for your role in Roles & permissions, then sign out and sign in again.";
 

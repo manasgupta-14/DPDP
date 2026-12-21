@@ -1,24 +1,28 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { createDataSource, explainConnectError, getDataSources, testDataSource, updateDataSource } from "../../api/connector.js";
+import { createDataSource, endpointProblem, explainConnectError, healthLabel, isApiBridge, getDataSources, testDataSource, updateDataSource } from "../../api/connector.js";
 import { getOrgHierarchy } from "../../api/orgUnit.js";
 import Alert from "../../components/shared/Alert.jsx";
+import ApiBridgeSecretModal from "../../components/admin/connector/ApiBridgeSecret.jsx";
 import AddDataSource from "../../components/connectors/AddDataSource.jsx";
+import ServerDatabases from "../../components/connectors/ServerDatabases.jsx";
 import MappingReview from "../../components/connectors/MappingReview.jsx";
 import { Pill } from "../../components/admin/connector/bits.jsx";
 import { flatten } from "../../utils/orgUnit.js";
 
-// /dashboard/connectors/new           -> add a data source, then its mapping review below
-// /dashboard/connectors/new?source=ID -> column mapping of a source that already exists (from Table inventory)
 export default function DataSourceNew() {
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const existing = params.get("source") || "";
+    const fromId = params.get("from") || "";
+    const [kind, setKind] = useState(fromId || params.get("mode") === "server" ? "server" : "single");
     const [units, setUnits] = useState([]);
     const [busy, setBusy] = useState("");
-    const [msg, setMsg] = useState(null); // { tone, text }
+    const [msg, setMsg] = useState(null);
     const [savedId, setSavedId] = useState("");
     const [names, setNames] = useState({});
+    const [secretOpen, setSecretOpen] = useState(false);
+    const [secretSet, setSecretSet] = useState(false);
 
     useEffect(() => {
         let on = true;
@@ -28,7 +32,8 @@ export default function DataSourceNew() {
     }, [savedId]);
 
     const check = (v) => {
-        if (Number(v.dbType) === 0) return ""; // Internal: nothing to connect to
+        if (isApiBridge(v.mode)) return endpointProblem(v.endpoint);
+        if (Number(v.dbType) === 0) return "";
         if (!v.host.trim()) return "Host is required.";
         if (/[\s'"`;]/.test(v.host.trim())) return "Host cannot contain spaces, quotes or semicolons.";
         const port = Number(v.port);
@@ -45,10 +50,9 @@ export default function DataSourceNew() {
         return "";
     };
 
-    // Saves (or updates the copy already saved) and returns the source id, or "" on failure.
     const persist = async (v) => {
         const unit = units.find((u) => u.id === v.orgUnitId);
-        const base = Number(v.dbType) === 0 ? "Internal (Kavach)" : v.databaseName.trim();
+        const base = Number(v.dbType) === 0 ? "Internal (Kavach)" : isApiBridge(v.mode) ? "API Bridge" : v.databaseName.trim();
         const typed = (v.name || "").trim();
         const form = { ...v, name: typed || `${base}${unit ? ` (${unit.name})` : ""}` };
         const res = savedId ? await updateDataSource(savedId, form) : await createDataSource(form);
@@ -64,10 +68,11 @@ export default function DataSourceNew() {
         setBusy(kind); setMsg(null);
         const id = await persist(v);
         if (id && Number(v.dbType) !== 0) {
-            // Every save of an external source is tested right away.
             setBusy("test");
             const t = await testDataSource(id);
-            if (t.ok && t.data.healthy) {
+            if (isApiBridge(v.mode)) {
+                setMsg(t.ok ? { tone: t.data.healthy && !t.data.warning ? "success" : "warning", text: `Saved. Status: ${healthLabel(t.data.status)}. ${t.data.message} ${t.data.warning}`.replace(/\s+/g, " ").trim() } : { tone: "warning", text: `Saved, but the status check failed: ${t.error || "no answer from the server."}` });
+            } else if (t.ok && t.data.healthy) {
                 const { executionHealthy, discoveryCanWrite, message, warning } = t.data;
                 setMsg({ tone: executionHealthy === false || discoveryCanWrite === true ? "warning" : "success", text: `Saved. ${message} ${warning}`.trim(), badges: { executionHealthy, discoveryCanWrite } });
             } else {
@@ -87,7 +92,15 @@ export default function DataSourceNew() {
                 <Link to="/dashboard/connectors" className="text-sm font-semibold text-brand-ink hover:underline">← Back to Data connectors</Link>
                 <h1 className="mt-2 text-[26px] font-bold tracking-tight text-ink sm:text-[28px]">{existing ? "Column mapping" : "Add data source"}</h1>
             </div>
-            {!existing && msg && (
+            {!existing && (
+                <div className="inline-flex rounded-[12px] border border-line bg-soft p-1" role="tablist" aria-label="How to add">
+                    {[["single", "One database"], ["server", "Server se databases chuno"]].map(([k, label]) => (
+                        <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} disabled={!!busy} className={`rounded-[9px] px-4 py-2 text-sm font-semibold transition-colors ${kind === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>{label}</button>
+                    ))}
+                </div>
+            )}
+            {!existing && kind === "server" && <ServerDatabases key={fromId || "manual"} units={units} fromId={fromId} onBack={() => setKind("single")} />}
+            {!existing && kind === "single" && msg && (
                 <Alert tone={msg.tone}>{msg.text}
                     {msg.badges && (
                         <span className="ml-2 inline-flex flex-wrap gap-1.5">
@@ -98,10 +111,11 @@ export default function DataSourceNew() {
                     {savedId && msg.tone !== "error" && <button type="button" onClick={() => navigate(`/dashboard/connectors/inventory?source=${savedId}`)} className="ml-3 font-semibold underline">Open Table inventory</button>}
                 </Alert>
             )}
-            {!existing && <AddDataSource units={units} busy={busy} locked={!!savedId} onTest={(v) => run("test", v)} onSave={(v) => run("save", v)} />}
-            {sourceId && <MappingReview key={sourceId} dataSourceId={sourceId} sourceName={names[sourceId] || ""} onOpenInventory={() => navigate(`/dashboard/connectors/inventory?source=${sourceId}`)} />}
+            {!existing && kind === "single" && <AddDataSource units={units} busy={busy} locked={!!savedId} secretSet={secretSet} onSecret={() => setSecretOpen(true)} onTest={(v) => run("test", v)} onSave={(v) => run("save", v)} />}
+            {kind === "single" && secretOpen && savedId && <ApiBridgeSecretModal source={{ id: savedId, name: names[savedId] || "this source", hasApiBridgeSecret: secretSet }} onClose={() => setSecretOpen(false)} onCreated={() => setSecretSet(true)} />}
+            {(existing || kind === "single") && sourceId && <MappingReview key={sourceId} dataSourceId={sourceId} sourceName={names[sourceId] || ""} onOpenInventory={() => navigate(`/dashboard/connectors/inventory?source=${sourceId}`)} />}
 
-            {sourceId && (
+            {(existing || kind === "single") && sourceId && (
                 <div className="flex justify-end">
                     <Link to="/dashboard/connectors?tab=versions" className="text-sm font-semibold text-brand-ink hover:underline">Mappings look right? Submit them for approval →</Link>
                 </div>

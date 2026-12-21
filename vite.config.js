@@ -4,8 +4,6 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { loadEnv } from "vite";
 
-// Local dev only: serves the SAME serverless function (api/translate.js) at /api/translate,
-// so "npm run dev" works without the Vercel CLI. Secrets come from .env.local (never VITE_ prefixed).
 function translateDevApi() {
   return {
     name: "pg-translate-dev-api",

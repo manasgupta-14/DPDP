@@ -99,7 +99,6 @@ export default function NoticeEditor() {
 
     const template = templates.find((t) => t.id === form?.templateId) || null;
     const archived = notice ? isArchived(notice.status) : false;
-    // "published" yahan ka matlab: locked/read-only (Published ya Archived). Naya version sirf Published se banta hai.
     const published = notice ? isPublished(notice.status) || archived : false;
     const merged = [...new Set([...(template?.purposes || []), ...(form?.purposes || [])])];
     const nameOf = (code) => purposes.find((p) => p.code === code)?.name || code;
@@ -122,7 +121,6 @@ export default function NoticeEditor() {
 
     const validate = () => {
         if (!form.templateId) return "Select a template to save the notice.";
-        // Backend abhi unknown/deleted template ko chup-chaap skip kar deta hai (bug #2), isliye frontend pehle hi rok deta hai.
         if (templates.length > 0 && !templates.some((t) => t.id === form.templateId)) return "The selected template is no longer available. Please choose another template.";
         const primary = form.translations.find((t) => t.language === form.defaultLanguage);
         if (!primary?.title.trim()) return `Enter the ${langLabel(form.defaultLanguage)} (primary) title.`;
@@ -133,8 +131,6 @@ export default function NoticeEditor() {
 
     const payload = () => ({ ...form, purposes: merged });
 
-    // Backend 400 (e.g. "Published notice cannot be edited directly") => notice ka latest status le aao
-    // taaki Save/Publish hat kar "Create new version" dikhe. Error message wahi rehta hai jo backend ne bheja.
     const failWith = async (res) => {
         setError(res.error);
         if (res.status !== 400) return;

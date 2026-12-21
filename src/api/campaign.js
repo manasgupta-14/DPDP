@@ -50,7 +50,6 @@ export async function linkAudience({ campaignId, selectedIds, isInternalUserMapp
     });
 }
 
-
 const GROUPS = "/api/campaign-audience-groups";
 const pickVal = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
