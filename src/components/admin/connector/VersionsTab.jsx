@@ -47,7 +47,6 @@ export default function VersionsTab({ sources, query }) {
 
     const pickSource = (id) => { setSourceId(id); setStatus({ loading: false, data: null, error: "" }); setList({ loading: false, rows: [], error: "" }); setFlash(""); if (id) loadAll(id); };
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
     useEffect(() => { if (sources.rows.length === 1 && !sourceId) pickSource(sources.rows[0].id); }, [sources.rows]);
 
     useEffect(() => {

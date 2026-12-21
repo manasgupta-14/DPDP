@@ -19,7 +19,6 @@ function readCookie(header, name) {
     return "";
 }
 
-// The sign-in token lives in the HttpOnly cookie; an Authorization header is accepted too (scripts, tests).
 export function bearer(req) {
     const auth = String(req.headers?.authorization || "");
     if (/^bearer\s+/i.test(auth)) return auth.replace(/^bearer\s+/i, "").trim();
@@ -33,7 +32,6 @@ const claim = (payload, ...names) => {
 
 const sameSecret = (a, b) => a.length === b.length && timingSafeEqual(a, b);
 
-// HS256 check done by hand (no extra package). Returns { id } for a valid, unexpired token, otherwise null.
 export function verifyJwt(token, jwt) {
     if (!token || !jwt?.secret) return null;
     const parts = String(token).split(".");
