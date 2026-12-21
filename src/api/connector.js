@@ -86,7 +86,7 @@ export const STEP_STATUSES = [
     { value: 3, key: "PartiallyCompleted", label: "Partially completed", tone: "warn" },
     { value: 4, key: "Failed", label: "Failed", tone: "bad" },
     { value: 5, key: "Blocked", label: "Blocked", tone: "bad" },
-    { value: 6, key: "WaitingForSource", label: "Source system ke jawab ka intezaar", tone: "info" },
+    { value: 6, key: "WaitingForSource", label: "Waiting for the source system to respond", tone: "info" },
 ];
 
 const toNum = (table, v, fallback = 0) => {
@@ -101,8 +101,8 @@ export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "
 export const explainConnectError = (text) => {
     const t = String(text ?? "");
     if (!/not permitted|could not be resolved/i.test(t)) return t;
-    if (/not permitted/i.test(t)) return `${t} Kavach server private ya VPN address (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) tak tabhi pahunchta hai jab server setting Connectors:AllowPrivateNetworkTargets = true ho. Ye setting backend config mein hoti hai, yahan se nahi badal sakte.`;
-    return `${t} Host ka naam Kavach server se resolve nahi hua. Spelling check kijiye, ya IP address use kijiye.`;
+    if (/not permitted/i.test(t)) return `${t} The Kavach server can reach private or VPN addresses (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) only when the server setting Connectors:AllowPrivateNetworkTargets = true. This setting lives in the backend config and cannot be changed from here.`;
+    return `${t} The Kavach server could not resolve the host name. Check the spelling or use the IP address.`;
 };
 const HEALTH_LABEL = { PendingCheck: "Pending check", WaitingForData: "Waiting for data" };
 export const healthLabel = (s) => HEALTH_LABEL[s] || s || "Unknown";

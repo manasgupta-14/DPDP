@@ -318,7 +318,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         </div>
                         {j.status === 7 && j.steps.some((s) => parseStepError(s.error).message) && (
                             <Alert tone="error">
-                                <b>Job blocked: ye theek karna hai</b>
+                                <b>Job blocked: this needs to be fixed</b>
                                 {j.steps.filter((s) => parseStepError(s.error).message).map((s, k) => <span key={s.id ?? k} className="mt-1 block text-sm break-words">{s.dataSourceName ? `${s.dataSourceName}: ` : ""}{parseStepError(s.error).message}</span>)}
                             </Alert>
                         )}
@@ -328,7 +328,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         {j.status === 4 && <Alert tone="warning">Partially completed: some sources finished and some did not. This job does <b>not</b> run again by itself. Fix the cause shown on the failed step, then use <b>Retry job</b>; only failed steps run again.</Alert>}
                         {j.status === 6 && <Alert>Failed (dead-letter). {permanentSteps ? "A step hit a permanent error (mapping, schema, permission or constraint), so retrying alone will not help." : `The job used up its ${RETRY_POLICY.maxAttempts} attempts.`} It does <b>not</b> run again by itself. Fix the cause shown on the step, then use <b>Retry job</b>.</Alert>}
                         {j.status === 8 && <Alert tone="info">Cancelled. Nothing more will run for this job.</Alert>}
-                        {waitingSteps > 0 && <Alert tone="info"><b>Source system ke jawab ka intezaar.</b> {waitingSteps} step{waitingSteps === 1 ? " is" : "s are"} waiting for the other system to answer. Kavach checks again every few minutes and stops waiting after 7 days.</Alert>}
+                        {waitingSteps > 0 && <Alert tone="info"><b>Waiting for the source system to respond.</b> {waitingSteps} step{waitingSteps === 1 ? " is" : "s are"} waiting for the other system to answer. Kavach checks again every few minutes and stops waiting after 7 days.</Alert>}
                         {partialMasks > 0 && <Alert tone="warning"><b>Partial, not full erasure.</b> {partialMasks} mapped column{partialMasks === 1 ? "" : "s"} in these sources use Partial mask, which keeps the last 4 characters of the value. Change the mapping to Row-unique token or Type-safe constant if the value must be fully erased.</Alert>}
                         {verifyGap && <Alert tone="warning"><b>Verification gap.</b> At least one step is Completed but was not verified (no identity key was found for this person in that source). Nothing was changed there and nothing was re-checked, so do not treat it as erased.</Alert>}
                         {j.approvedAt && <p className="text-xs text-ink-3">Approved {formatDate(j.approvedAt)}{j.approvedBy ? ` by ${shortId(j.approvedBy)}` : ""}.</p>}

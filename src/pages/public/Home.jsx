@@ -62,7 +62,7 @@ function hubLink(item) {
 
 const HUB_NAMES = [
     { text: "Kavach", lang: "en" },
-    { text: "कवच", lang: "hi" },
+    { text: "Shield", lang: "en" },
 ];
 
 function HubName() {

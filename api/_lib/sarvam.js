@@ -23,7 +23,6 @@ async function translateOne(cfg, text, target) {
             const j = await res.json();
             detail = j?.error?.message || j?.message || JSON.stringify(j).slice(0, 200);
         } catch {
-            // body was not JSON
         }
         throw Object.assign(new Error(detail || `Sarvam answered ${res.status}`), { status: res.status });
     }
@@ -33,7 +32,6 @@ async function translateOne(cfg, text, target) {
     return out;
 }
 
-// One call per text (Sarvam translates a single input). results[i] is "" when that text failed, so the page keeps English for it.
 export async function translateMany(cfg, texts, target) {
     const results = new Array(texts.length).fill("");
     const errors = [];

@@ -31,14 +31,14 @@ Needed on the server: run the migration, restart once so `Ingestion.View` / `Ing
 * ApiBridge Add/Edit form: "Endpoint address" (`apiBridgeEndpointUrl`), must start with https://.
 * "Signing secret banao" calls `POST /api/DataSources/{id}/api-bridge/secret`; the secret is shown once with Copy and a warning. The list shows "Secret set" or "Secret missing" from `hasApiBridgeSecret`.
 * Test Connection warnings (endpoint or secret missing) show in a yellow box.
-* Compliance step status 6 = WaitingForSource: blue badge "Source system ke jawab ka intezaar", with the step's `errorSanitized` message.
+* Compliance step status 6 = WaitingForSource: blue badge "Waiting for the source system to respond", with the step's `errorSanitized` message.
 * Dry run: ApiBridge sources show `linkedKeys` and the `note`; mapping version is not used there.
 
 ## Step 8: add many databases from one server
 
-* Add Data Source has a second path, "Server se databases chuno": engine, host, port, read login and certificate checkbox, then "Databases dhoondho" (`POST /api/DataSources/discover-databases`). Databases already added show "Already added: {alreadyAddedAs}" with the checkbox off. Each picked database can get its own source name and branch.
-* "Chune hue jodo" calls `POST /api/DataSources/bulk`. Each row shows its result, then Test Connection runs on every new source.
-* Data sources list: every Direct DB source has "Is server se aur jodo" (opens the same page with `?from={id}`; discover and bulk then send `fromDataSourceId`, so no password is asked again). "Group by server" groups the list by host and port.
+* Add Data Source has a second path, "Choose databases from a server": engine, host, port, read login and certificate checkbox, then "Find databases" (`POST /api/DataSources/discover-databases`). Databases already added show "Already added: {alreadyAddedAs}" with the checkbox off. Each picked database can get its own source name and branch.
+* "Add selected" calls `POST /api/DataSources/bulk`. Each row shows its result, then Test Connection runs on every new source.
+* Data sources list: every Direct DB source has "Add more from this server" (opens the same page with `?from={id}`; discover and bulk then send `fromDataSourceId`, so no password is asked again). "Group by server" groups the list by host and port.
 
 ## Step 9: UI brief
 

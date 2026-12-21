@@ -1,5 +1,3 @@
-// Vercel Serverless Function: POST /api/translate
-// Browser -> this proxy -> Sarvam. The Sarvam key lives ONLY in server env vars.
 import { bearer, verifyJwt } from "./_lib/auth.js";
 import { LIMITS, SOURCE_LANG, TARGET_LANGS, readConfig } from "./_lib/config.js";
 import { checkLimits } from "./_lib/limit.js";
@@ -14,7 +12,6 @@ function send(res, status, body, headers = {}) {
     res.end(JSON.stringify(body));
 }
 
-// Works with Vercel (req.body already parsed) and the Vite dev middleware (raw stream).
 async function readJson(req) {
     if (req.body !== undefined && req.body !== null) {
         if (typeof req.body === "object" && !Buffer.isBuffer(req.body)) return req.body;
@@ -32,7 +29,7 @@ async function readJson(req) {
 
 function originAllowed(req, cfg) {
     const origin = String(req.headers.origin || "").replace(/\/+$/, "");
-    if (!origin) return String(req.headers["sec-fetch-site"] || "") === "same-origin" ? true : null; // null = unknown
+    if (!origin) return String(req.headers["sec-fetch-site"] || "") === "same-origin" ? true : null;
     try {
         if (new URL(origin).host === req.headers.host) return true;
     } catch {
@@ -61,7 +58,6 @@ export default async function handler(req, res) {
     }
 
     const user = verifyJwt(bearer(req), cfg.jwt);
-    // Requests with no Origin/Sec-Fetch-Site (curl, scripts) must be signed in.
     if (!user && (!cfg.allowAnonymous || origin === null)) return send(res, 401, { error: "Please sign in to use translation." });
 
     const { target, texts } = body || {};
@@ -89,7 +85,6 @@ export default async function handler(req, res) {
         console.error("[translate] all upstream calls failed:", errors[0]?.status, errors[0]?.message);
         const badKey = errors.some((e) => e.status === 401 || e.status === 403);
         const base = badKey ? "Translation service is not configured correctly." : "Translation service is unavailable. Showing English.";
-        // Local dev only (not on Vercel): show the real reason so setup problems are easy to spot.
         const dev = process.env.VERCEL ? "" : ` [dev: ${errors[0]?.message}]`;
         return send(res, 502, { error: base + dev });
     }

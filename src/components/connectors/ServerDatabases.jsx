@@ -141,7 +141,7 @@ export default function ServerDatabases({ units = [], fromId = "", onBack }) {
     return (
         <section className={`${panel} p-5 sm:p-6`} aria-labelledby="sd-title">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="sd-title" className="text-base font-semibold text-ink">Server se databases chuno</h2>
+                <h2 id="sd-title" className="text-base font-semibold text-ink">Choose databases from a server</h2>
                 <button type="button" onClick={onBack} disabled={off} className="text-sm font-semibold text-brand-ink hover:underline disabled:opacity-50">Add a single database instead</button>
             </div>
 
@@ -196,7 +196,7 @@ export default function ServerDatabases({ units = [], fromId = "", onBack }) {
             {v.trust && !fromMode && <p className="mt-2 text-xs text-warn-ink">Certificate check is off. The data stays encrypted, but Kavach cannot verify it reached the right server. Do not use this in production.</p>}
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
-                <button type="button" onClick={discover} disabled={off || (fromMode && !origin)} className={primaryBtn}>{busy === "discover" ? "Searching..." : "Databases dhoondho"}</button>
+                <button type="button" onClick={discover} disabled={off || (fromMode && !origin)} className={primaryBtn}>{busy === "discover" ? "Searching..." : "Find databases"}</button>
                 <label className="flex items-center gap-2 text-sm text-ink-2">
                     <span className="text-muted">Default org unit</span>
                     <select className={`${field} !w-auto`} value={v.orgUnitId} onChange={(e) => setV((p) => ({ ...p, orgUnitId: e.target.value }))} disabled={off}>
@@ -250,7 +250,7 @@ export default function ServerDatabases({ units = [], fromId = "", onBack }) {
                         </table>
                     </div>
                     <div className="mt-4 flex justify-end">
-                        <button type="button" onClick={submit} disabled={off || picked.length === 0} className={primaryBtn}>{busy === "bulk" ? "Adding..." : `Chune hue jodo (${picked.length})`}</button>
+                        <button type="button" onClick={submit} disabled={off || picked.length === 0} className={primaryBtn}>{busy === "bulk" ? "Adding..." : `Add selected (${picked.length})`}</button>
                     </div>
                 </div>
             )}

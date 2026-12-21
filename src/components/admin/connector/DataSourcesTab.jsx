@@ -295,7 +295,7 @@ function SourceForm({ source, onClose, onSaved }) {
                                     <input type="checkbox" checked={form.trust} onChange={(e) => patch({ trust: e.target.checked })} disabled={busy} className={checkbox} />
                                     Trust server certificate (testing only)
                                 </label>
-                                {form.trust && <p className="mt-2 text-xs text-warn-ink">Certificate check band hai. Data encrypted rehta hai, par Kavach sahi server verify nahi kar sakta. Production mein mat use kijiye.</p>}
+                                {form.trust && <p className="mt-2 text-xs text-warn-ink">Certificate check is off. Data stays encrypted, but Kavach cannot verify that it is the correct server. Do not use this in production.</p>}
                             </section>
 
                             <section className={card} aria-labelledby="ds-read">
@@ -444,7 +444,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                                             {it.direct ? <span className="break-all font-mono text-xs">{it.sample.host}{it.sample.port ? `:${it.sample.port}` : ""}</span> : "Other sources"}
                                                             <span className="ml-2 text-xs font-normal text-muted">{it.direct ? `${labelOf(DB_TYPES, it.sample.dbType)} · ` : "Internal, API Bridge or no host saved · "}{it.list.length} source{it.list.length === 1 ? "" : "s"}</span>
                                                         </p>
-                                                        {manage && it.direct && <button type="button" onClick={() => navigate(`/dashboard/connectors/new?from=${encodeURIComponent(it.sample.id)}`)} className="text-sm font-semibold text-brand-ink hover:underline">Is server se aur jodo</button>}
+                                                        {manage && it.direct && <button type="button" onClick={() => navigate(`/dashboard/connectors/new?from=${encodeURIComponent(it.sample.id)}`)} className="text-sm font-semibold text-brand-ink hover:underline">Add more from this server</button>}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -468,7 +468,7 @@ export default function DataSourcesTab({ sources, query, onChanged }) {
                                                             <p className="text-xs text-muted">{s.databaseName || "-"}</p>
                                                             {s.trustCert && <span className="mt-0.5 block text-xs text-warn-ink">Certificate not verified</span>}
                                                             <span className="mt-0.5 block text-xs text-muted">{s.lastScanAt ? `Tables scanned ${formatDate(s.lastScanAt)}` : "Tables not scanned yet"}</span>
-                                                            {manage && <button type="button" onClick={() => navigate(`/dashboard/connectors/new?from=${encodeURIComponent(s.id)}`)} className="mt-1 block text-xs font-semibold text-brand-ink hover:underline">Is server se aur jodo</button>}
+                                                            {manage && <button type="button" onClick={() => navigate(`/dashboard/connectors/new?from=${encodeURIComponent(s.id)}`)} className="mt-1 block text-xs font-semibold text-brand-ink hover:underline">Add more from this server</button>}
                                                         </>
                                                     ) : <span className="text-xs font-medium text-warn-ink">Edit to add host details</span>}
                                             </td>
