@@ -1,5 +1,3 @@
-// Per-minute limits. With Upstash Redis configured they are shared by every serverless instance;
-// without it they are counted in this instance's memory (fine for local dev, weaker on Vercel).
 const memory = new Map();
 
 function sweep(now) {

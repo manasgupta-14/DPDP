@@ -5,7 +5,6 @@ export const TARGET_LANGS = new Set([
     "brx-IN", "doi-IN", "kok-IN", "ks-IN", "mai-IN", "mni-IN", "ne-IN", "sa-IN", "sat-IN", "sd-IN", "ur-IN",
 ]);
 
-// The browser sends at most 25 texts / 8000 characters per call and never a text over 1500 characters.
 export const LIMITS = {
     maxBodyBytes: 256 * 1024,
     maxTexts: 50,
@@ -20,7 +19,6 @@ const num = (v, fallback) => {
 
 const list = (v) => String(v || "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean);
 
-// Read on every call so a changed environment variable is picked up without restarting the dev server.
 export function readConfig(env = process.env) {
     return {
         apiKey: String(env.SARVAM_API_KEY || "").trim(),

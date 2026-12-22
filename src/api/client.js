@@ -58,7 +58,29 @@ export function retryAfterSeconds(headers, message) {
 
 export const tooManyMessage = (seconds) => `Too many requests. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`;
 
-export async function apiFetch(path, { method = "GET", body, auth = true, timeoutMs = TIMEOUT_MS } = {}) {
+const inFlight = new Map();
+
+// Identical GETs that overlap share one network call (O(1) lookup).
+// Any write clears the map, so a reload after saving never gets an older response.
+export function apiFetch(path, options = {}) {
+    const { method = "GET", auth = true, timeoutMs = TIMEOUT_MS } = options;
+    if (method !== "GET") {
+        inFlight.clear();
+        return request(path, options).finally(() => inFlight.clear());
+    }
+    const key = `${auth}:${timeoutMs}:${path}`;
+    let pending = inFlight.get(key);
+    if (!pending) {
+        pending = request(path, options).finally(() => {
+            if (inFlight.get(key) === pending) inFlight.delete(key);
+        });
+        inFlight.set(key, pending);
+    }
+    // Each caller gets its own copy, so one screen cannot mutate another's data.
+    return pending.then((result) => structuredClone(result));
+}
+
+async function request(path, { method = "GET", body, auth = true, timeoutMs = TIMEOUT_MS } = {}) {
     const headers = { Accept: "application/json" };
     const isForm = typeof FormData !== "undefined" && body instanceof FormData;
     if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";

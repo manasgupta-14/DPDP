@@ -94,7 +94,7 @@ export default function DataSourceNew() {
             </div>
             {!existing && (
                 <div className="inline-flex rounded-[12px] border border-line bg-soft p-1" role="tablist" aria-label="How to add">
-                    {[["single", "One database"], ["server", "Server se databases chuno"]].map(([k, label]) => (
+                    {[["single", "One database"], ["server", "Choose databases from a server"]].map(([k, label]) => (
                         <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} disabled={!!busy} className={`rounded-[9px] px-4 py-2 text-sm font-semibold transition-colors ${kind === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>{label}</button>
                     ))}
                 </div>

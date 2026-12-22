@@ -141,7 +141,7 @@ export default function RolesPermissions() {
                                     <tr key={r.id} className="border-b border-line align-top last:border-0">
                                         <td className="py-3 pr-3">
                                             <p className="font-medium">{r.name}</p>
-                                            {/^deputy[\s_-]*dpo$/i.test(String(r.name).trim()) && <span className="mt-1 block max-w-xs text-xs text-muted">DPO chhutti par ho to SuperAdmin kisi user ko ye role deta hai, aur DPO wapas aane par hata deta hai.</span>}
+                                            {/^deputy[\s_-]*dpo$/i.test(String(r.name).trim()) && <span className="mt-1 block max-w-xs text-xs text-muted">When the DPO is on leave, the SuperAdmin assigns this role to a user and removes it when the DPO returns.</span>}
                                             {isLockedRole(r.name, isSuper) && <span className="mt-1 inline-block rounded-full bg-line px-2 py-0.5 text-[11px] font-semibold text-ink-2">Read-only</span>}
                                         </td>
                                         <td className="py-3 pr-3">
