@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { bulkImportDataPrincipals } from "../../../api/dataPrincipal.js";
+import { bulkImportDataPrincipals } from "../../../api/dataPrincipals.js";
 import { downloadText } from "../../../utils/bulkImport.js";
 import Alert from "../../shared/Alert.jsx";
 import { panel, primaryBtn } from "../../shared/ui.js";

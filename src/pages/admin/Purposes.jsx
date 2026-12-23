@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { getCategories, getProcessors, getPurposes } from "../../api/consent.js";
 import { dkAlert, dkBtn, dkCard, dkPage, dkSuccess } from "../../components/admin/consent/styles.js";
-import { Shown } from "../../components/admin/purposes/NotInApi.jsx";
+import { Shown } from "../../components/shared/NotInApi.jsx";
 import PurposeFormModal from "../../components/admin/purposes/PurposeFormModal.jsx";
 import PurposeHistoryModal from "../../components/admin/purposes/PurposeHistoryModal.jsx";
 import PurposeTable from "../../components/admin/purposes/PurposeTable.jsx";

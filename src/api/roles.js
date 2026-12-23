@@ -31,7 +31,6 @@ async function loadMembers() {
     return res.ok ? res.data.filter((m) => isGuid(m.id)) : null;
 }
 
-// One pass over members: role name -> first holder and user count.
 function indexByRole(members) {
     const index = new Map();
     for (const m of members ?? []) {

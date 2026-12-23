@@ -20,7 +20,7 @@ export const FIELD_LABEL = {
 };
 
 export const scanTables = async (dataSourceId) => deny(await apiFetch(`/api/TableInventory/scan/${seg(dataSourceId)}`, { method: "POST", timeoutMs: 120000 }), "DataSource.Manage");
-export const getTableInventory = async (dataSourceId) => deny(await apiFetch(`/api/TableInventory${qs({ dataSourceId })}`), "DataSource.View");
+export const getTableInventory = async (dataSourceId, filters = {}) => deny(await apiFetch(`/api/TableInventory${qs({ dataSourceId, includeMissing: filters.includeMissing || undefined, onlyNeedsReReview: filters.onlyNeedsReReview || undefined })}`), "DataSource.View");
 export const decideTable = async (id, decision, exclusionReason) =>
     deny(await apiFetch(`/api/TableInventory/${seg(id)}/decision`, { method: "PUT", body: { decision, exclusionReason: exclusionReason?.trim() || null } }), "Mapping.Manage");
 export const acceptTableSuggestions = async (dataSourceId) => deny(await apiFetch(`/api/TableInventory/accept-suggestions/${seg(dataSourceId)}`, { method: "POST" }), "Mapping.Manage");

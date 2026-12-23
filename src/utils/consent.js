@@ -50,7 +50,6 @@ const rawKey = (obj, key) => {
 
 const QUESTIONS = {
     en: { name: "Can we use your name?", email: "Can we use your email address?", phone: "Can we use your phone number?" },
-    hi: { name: "क्या हम आपका नाम इस्तेमाल कर सकते हैं?", email: "क्या हम आपका ईमेल पता इस्तेमाल कर सकते हैं?", phone: "क्या हम आपका फ़ोन नंबर इस्तेमाल कर सकते हैं?" },
 };
 
 export function questionFor(purpose, lang = "en") {

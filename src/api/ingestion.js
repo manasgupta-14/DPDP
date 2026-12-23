@@ -130,18 +130,6 @@ export async function createProviderCredential({ dataSourceId, name, orgUnitId, 
     };
 }
 
-export async function rotateProviderCredential(id) {
-    const res = await apiFetch(`/api/ingestion/provider-credentials/${seg(id)}/rotate`, { method: "POST" });
-    if (!res.ok) return res;
-    return {
-        ...res,
-        data: {
-            ...normalizeCredential(res.data),
-            providerKey: str(res.data, "providerKey", "ProviderKey"),
-            signingSecret: str(res.data, "signingSecret", "SigningSecret"),
-        },
-    };
-}
 
 export function revokeProviderCredential(id) {
     return apiFetch(`/api/ingestion/provider-credentials/${seg(id)}`, { method: "DELETE" });

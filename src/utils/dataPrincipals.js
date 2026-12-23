@@ -62,10 +62,10 @@ export function validatePrincipal(f) {
         fullName: nameError(f.fullName, "full name", { required: false }),
     });
     if (f.dateOfBirth && (Number.isNaN(Date.parse(f.dateOfBirth)) || new Date(f.dateOfBirth) > new Date())) errors.dateOfBirth = "Enter a valid date of birth.";
-    if (!PRINCIPAL_CLASSES.some((c) => c.value === f.cls)) errors.cls = "Class must be adult, child, or person_with_disability.";
+    if (!PRINCIPAL_CLASSES.some((c) => c.value === f.class)) errors.class = "Class must be adult, child, or person_with_disability.";
     else if (!errors.dateOfBirth) {
-        const mismatch = classDobError(f.dateOfBirth, f.cls);
-        if (mismatch) errors.cls = mismatch;
+        const mismatch = classDobError(f.dateOfBirth, f.class);
+        if (mismatch) errors.class = mismatch;
     }
     if (!PRINCIPAL_LOCALES.some((l) => l.value === f.preferredLocale)) errors.preferredLocale = "Locale must be mr-IN, en-IN, or hi-IN.";
     return errors;

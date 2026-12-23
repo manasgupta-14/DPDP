@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { activateOrgUnit, getOrgHierarchy } from "../../api/orgUnit.js";
-import { getDataPrincipalCount } from "../../api/dataPrincipal.js";
+import { getDataPrincipalCount } from "../../api/dataPrincipals.js";
 import DeactivateDialog from "../../components/admin/orgunit/DeactivateDialog.jsx";
 import DeleteOrgUnitDialog from "../../components/admin/orgunit/DeleteOrgUnitDialog.jsx";
 import EditOrgUnitForm from "../../components/admin/orgunit/EditOrgUnitForm.jsx";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getDataPrincipal360 } from "../../../api/dataPrincipals.js";
+import { get360View } from "../../../api/dataPrincipals.js";
 import { setLegalHold } from "../../../api/retentionPolicy.js";
 import { canNow } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
@@ -7,7 +7,7 @@ import { formatWhen } from "../../../utils/bulkImport.js";
 import { PRINCIPAL_CLASSES } from "../../../utils/dataPrincipals.js";
 import Modal from "../../shared/Modal.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../shared/ui.js";
-import { NotInApi } from "../purposes/NotInApi.jsx";
+import { NotInApi } from "../../shared/NotInApi.jsx";
 import NewTag from "../../shared/NewTag.jsx";
 import StatusBadge from "../../shared/StatusBadge.jsx";
 import { useNewItems } from "../../../utils/newItems.js";
@@ -72,7 +72,7 @@ export default function DataPrincipal360Modal({ id, onClose, onChanged }) {
 
     useEffect(() => {
         let active = true;
-        getDataPrincipal360(id).then((res) => {
+        get360View(id).then((res) => {
             if (!active) return;
             setState({ loading: false, error: res.ok ? "" : res.error, data: res.ok ? res.data : null });
         });
@@ -102,10 +102,10 @@ export default function DataPrincipal360Modal({ id, onClose, onChanged }) {
                                 {[
                                     ["Reference", data.record.referenceId || "-"],
                                     ["Name (masked)", data.record.name || "-"],
-                                    ["Class", classLabel(data.record.cls)],
+                                    ["Class", classLabel(data.record.class)],
                                     ["Status", data.record.status || "-"],
-                                    ["Preferred language", data.record.preferredLanguage || "-"],
-                                    ["Registered", day(data.record.registeredDate)],
+                                    ["Preferred language", data.record.language || "-"],
+                                    ["Registered", day(data.record.registered)],
                                 ].map(([k, v]) => (
                                     <div key={k}><dt className="text-muted">{k}</dt><dd className="font-medium text-ink">{v}</dd></div>
                                 ))}
@@ -119,7 +119,7 @@ export default function DataPrincipal360Modal({ id, onClose, onChanged }) {
                                         <thead><tr>{["Kind", "Value (masked)", "Primary", "Verified"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                                         <tbody className="divide-y divide-line">
                                             {data.identifiers.map((i, n) => (
-                                                <tr key={n}><td className="px-3 py-2">{i.kind}</td><td className="px-3 py-2 font-mono">{i.value || "-"}</td><td className="px-3 py-2">{i.isPrimary ? "Yes" : "No"}</td><td className="px-3 py-2">{i.isVerified ? "Yes" : "No"}</td></tr>
+                                                <tr key={n}><td className="px-3 py-2">{i.kind}</td><td className="px-3 py-2 font-mono">{i.value || "-"}</td><td className="px-3 py-2">{i.primary ? "Yes" : "No"}</td><td className="px-3 py-2">{i.verified ? "Yes" : "No"}</td></tr>
                                             ))}
                                         </tbody>
                                     </table>
@@ -128,12 +128,12 @@ export default function DataPrincipal360Modal({ id, onClose, onChanged }) {
                         </Block>
 
                         <Block title="Rights requests">
-                            {data.rightsRequests.length === 0 ? <Empty>No rights requests raised.</Empty> : (
+                            {data.requests.length === 0 ? <Empty>No rights requests raised.</Empty> : (
                                 <div className="overflow-x-auto">
                                     <table className="w-full min-w-[520px] text-xs text-ink-2">
                                         <thead><tr>{["Reference", "Right", "Status", "Raised", "Deadline"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                                         <tbody className="divide-y divide-line">
-                                            {data.rightsRequests.map((q) => (
+                                            {data.requests.map((q) => (
                                                 <tr key={q.id}><td className="px-3 py-2 font-mono">{q.reference}</td><td className="px-3 py-2">{q.right}</td><td className="px-3 py-2">{q.status === "Submitted" && isUnseen("rights", q.id) ? <NewTag show /> : q.status ? <StatusBadge status={q.status} /> : "-"}</td><td className="px-3 py-2">{day(q.raisedOn)}</td><td className="px-3 py-2">{day(q.deadline)}</td></tr>
                                             ))}
                                         </tbody>
@@ -149,7 +149,7 @@ export default function DataPrincipal360Modal({ id, onClose, onChanged }) {
                                         <thead><tr>{["Purpose", "Granted on", "Status"].map((h) => <th key={h} className={th}>{h}</th>)}</tr></thead>
                                         <tbody className="divide-y divide-line">
                                             {data.consents.map((c, n) => (
-                                                <tr key={n}><td className="px-3 py-2">{c.purposeName === "Mapped Purpose" ? <NotInApi /> : c.purposeName || "-"}</td><td className="px-3 py-2">{day(c.grantedOn)}</td><td className="px-3 py-2">{c.status || "-"}</td></tr>
+                                                <tr key={n}><td className="px-3 py-2">{c.purpose === "Mapped Purpose" ? <NotInApi /> : c.purpose || "-"}</td><td className="px-3 py-2">{day(c.grantedOn)}</td><td className="px-3 py-2">{c.status || "-"}</td></tr>
                                             ))}
                                         </tbody>
                                     </table>

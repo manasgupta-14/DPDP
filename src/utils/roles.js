@@ -1,6 +1,7 @@
 import { asArray } from "./breach.js";
 import { toSystemName } from "../auth/permissionNames.js";
-import { APPROVER_PERMS } from "../api/permissionMap.js";
+
+const APPROVER_PERMS = ["Mapping.Approve", "ComplianceJob.Approve"];
 
 const pick = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];

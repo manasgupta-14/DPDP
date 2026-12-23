@@ -1,18 +1,11 @@
 import { apiFetch as rawFetch, BASE_URL } from "./client.js";
 import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
-import { APPROVER_ONLY_MESSAGE, APPROVER_PERMS, requiredPermission } from "./permissionMap.js";
+import { asDenied, DENIED_MESSAGE } from "./denied.js";
 import { asArray } from "../utils/breach.js";
 
-export const DENIED_PREFIX = "Access denied.";
-export const isDenied = (error) => typeof error === "string" && error.startsWith(DENIED_PREFIX);
-export const deniedMessage = (perm) => `${DENIED_PREFIX} ${perm ? `Your role does not have the "${perm}" permission.` : "Your role does not have permission for this."} Ask an administrator to add it in Roles & permissions.`;
+export { DENIED_PREFIX, isDenied } from "./denied.js";
 
-async function apiFetch(path, opts = {}) {
-    const res = await rawFetch(path, opts);
-    if (res.ok || res.status !== 403) return res;
-    const perm = requiredPermission(opts.method || "GET", path);
-    return { ...res, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
-}
+const apiFetch = async (path, opts) => asDenied(await rawFetch(path, opts));
 
 export const DB_TYPES = [
     { value: 0, key: "Internal", label: "Internal (Kavach)", port: null },
@@ -607,8 +600,7 @@ export async function downloadJobFile(jobId, kind) {
             return { ok: false, error: "Your session has expired. Please sign in again." };
         }
         if (res.status === 403) {
-            const perm = requiredPermission("GET", path);
-            return { ok: false, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
+            return { ok: false, denied: true, error: DENIED_MESSAGE };
         }
         let message = res.status === 404 ? "This job was not found." : "The file could not be downloaded.";
         try {

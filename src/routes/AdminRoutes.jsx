@@ -1,9 +1,7 @@
 import { Navigate, Route } from "react-router-dom";
 import ProtectedRoute from "../auth/ProtectedRoute.jsx";
 import RouteGuard from "../auth/RouteGuard.jsx";
-import { AddUsers, AdminLayout, AdminProfile, AdminTasks, BulkImport, DataIngestion, Campaigns, ConnectorInventory, Dashboard, DataConnectors, MappingApprovals, DataSourceNew, DataPrincipals, DpiaDetail, DpiaForm, DpiaList, GrievanceDetail, GrievanceList, ModulePage, NoticeEditor, Notices, OrgUnits, PrivacyRequestDetail, Purposes, Reports, Retention, RoleEditor, RolesPermissions, Staff } from "./lazyPages.js";
-
-const MODULE_SLUGS = ["timeline", "consent", "notice", "rights-requests", "inventory", "breach", "checklist", "rules", "audit"];
+import { AddUsers, AdminLayout, AdminProfile, AdminTasks, BulkImport, DataIngestion, Campaigns, ConnectorInventory, Dashboard, DataConnectors, MappingApprovals, DataSourceNew, DataPrincipals, DpiaDetail, DpiaForm, DpiaList, GrievanceDetail, GrievanceList, AuditTrail, BreachManagement, ConsentManagement, DataInventory, NoticeBuilder, PrivacyRequests, ComplianceChecklist, RulesActs, NoticeEditor, Notices, OrgUnits, PrivacyRequestDetail, Purposes, Reports, Retention, RoleEditor, RolesPermissions, Staff } from "./lazyPages.js";
 
 export default function adminRoutes() {
     return (
@@ -46,9 +44,14 @@ export default function adminRoutes() {
             <Route path="dpia/new" element={<DpiaForm />} />
             <Route path="dpia/:id" element={<DpiaDetail />} />
             <Route path="rights-requests/:id" element={<PrivacyRequestDetail />} />
-            {MODULE_SLUGS.map((slug) => (
-                <Route key={slug} path={slug} element={<ModulePage />} />
-            ))}
+            <Route path="audit" element={<AuditTrail />} />
+            <Route path="breach" element={<BreachManagement />} />
+            <Route path="consent" element={<ConsentManagement />} />
+            <Route path="inventory" element={<DataInventory />} />
+            <Route path="notice" element={<NoticeBuilder />} />
+            <Route path="rights-requests" element={<PrivacyRequests />} />
+            <Route path="checklist" element={<ComplianceChecklist />} />
+            <Route path="rules" element={<RulesActs />} />
             <Route path="dsar" element={<Navigate to="/dashboard/rights-requests" replace />} />
             <Route path="rights" element={<Navigate to="/dashboard/rights-requests" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

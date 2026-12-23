@@ -1,13 +1,13 @@
 import { DEFAULT_COLOR } from "./noticeTemplate.js";
-import { toDate } from "./audit.js";
+import { toDate, toTime } from "./audit.js";
 
 export const NOTICE_STATUS = { draft: "Draft", published: "Published", archived: "Archived" };
 export const REVIEW = { none: "Not required", pending: "Pending review", approved: "Approved" };
 
 export const LANGS = [
     { code: "en", label: "English", native: "English" },
-    { code: "hi", label: "Hindi", native: "हिन्दी" },
-    { code: "mr", label: "Marathi", native: "मराठी" },
+    { code: "hi", label: "Hindi", native: "Hindi" },
+    { code: "mr", label: "Marathi", native: "Marathi" },
 ];
 
 export const LAYOUTS = ["Standard", "Compact", "Card"];
@@ -186,4 +186,94 @@ export function contentHash(form, version) {
             translations: Object.fromEntries(LANGS.map((l) => [l.code, { title: form.translations?.[l.code]?.title ?? "", summary: form.translations?.[l.code]?.summary ?? "" }])),
         }),
     );
+}
+
+const field = (o, k) => o?.[k] ?? o?.[k.charAt(0).toUpperCase() + k.slice(1)];
+
+export const LANGUAGES = [
+    { code: "en", label: "English" },
+    { code: "hi", label: "Hindi" },
+    { code: "mr", label: "Marathi" },
+    { code: "gu", label: "Gujarati" },
+    { code: "ta", label: "Tamil" },
+    { code: "te", label: "Telugu" },
+    { code: "bn", label: "Bengali" },
+    { code: "kn", label: "Kannada" },
+];
+export const langLabel = (code) => LANGUAGES.find((l) => l.code === code)?.label || String(code || "").toUpperCase();
+
+export const isPublished = (status) => String(status || "").toLowerCase() === "published";
+export const isArchived = (status) => String(status || "").toLowerCase() === "archived";
+
+export const formatDate = (value) => {
+    const d = toDate(value);
+    return d ? d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
+};
+
+export function parsePurposes(json) {
+    if (Array.isArray(json)) return json.map(String);
+    try {
+        const arr = JSON.parse(json || "[]");
+        return Array.isArray(arr) ? arr.map(String) : [];
+    } catch {
+        return [];
+    }
+}
+
+export const NOTICE_LANGUAGES = LANGUAGES.slice(0, 3);
+
+export function normalizeNoticeDetail(raw, hint = {}) {
+    const translations = (Array.isArray(field(raw, "translations")) ? field(raw, "translations") : []).map((t) => ({
+        language: String(field(t, "languageCode") ?? ""),
+        title: String(field(t, "title") ?? ""),
+        summary: String(field(t, "summary") ?? ""),
+        isTranslated: !!field(t, "isTranslated"),
+    }));
+
+    const has = (code) => translations.some((t) => t.language === code);
+    const defaultLanguage = has(hint.defaultLanguage) ? hint.defaultLanguage : has("en") ? "en" : translations[0]?.language || hint.defaultLanguage || "en";
+
+    const ordered = [...translations].sort((a, b) => (a.language === defaultLanguage ? -1 : b.language === defaultLanguage ? 1 : 0));
+    const primary = ordered[0] ?? { title: "", summary: "" };
+
+    return {
+        id: String(field(raw, "id") ?? ""),
+        code: String(field(raw, "code") ?? ""),
+        status: String(field(raw, "status") ?? "Draft"),
+        version: Number(field(raw, "version") ?? 1),
+        hash: String(field(raw, "sha256Hash") ?? ""),
+        layout: String(field(raw, "layout") ?? ""),
+        primaryColor: String(field(raw, "primaryColor") ?? ""),
+        logoUrl: String(field(raw, "logoUrl") ?? ""),
+        purposes: parsePurposes(field(raw, "purposesJson")),
+        templateId: hint.templateId || "",
+        defaultLanguage,
+        title: primary.title,
+        summary: primary.summary,
+        translations: ordered,
+    };
+}
+
+export function pickNoticeForConsent(notices, record) {
+    if (!Array.isArray(notices) || notices.length === 0) return null;
+    const given = toTime(record?.submittedAt);
+    let match = null;
+    let matchTime = 0;
+    let earliest = null;
+    let earliestTime = 0;
+    for (const n of notices) {
+        const t = toTime(n.createdAt);
+        if (!earliest || t < earliestTime) [earliest, earliestTime] = [n, t];
+        if ((!given || t <= given) && (!match || t >= matchTime)) [match, matchTime] = [n, t];
+    }
+    return match ?? earliest;
+}
+
+export const noticeLangOf = (language) => String(language || "en").toLowerCase().split("-")[0] || "en";
+
+export function noticeTextFor(detail, language) {
+    const list = detail?.translations || [];
+    const lang = noticeLangOf(language);
+    const t = list.find((x) => x.language.toLowerCase() === lang && x.title) || list.find((x) => x.title) || null;
+    return { title: t?.title || "", summary: t?.summary || "", languageCode: t?.language || "", matchedLanguage: !!t && t.language.toLowerCase() === lang };
 }

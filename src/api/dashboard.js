@@ -1,5 +1,5 @@
 import { apiFetch } from "./client.js";
-import { getDataPrincipalCount } from "./dataPrincipal.js";
+import { getDataPrincipalCount } from "./dataPrincipals.js";
 import { normalizeSummary } from "../utils/dashboard.js";
 
 export async function getDashboardSummary() {

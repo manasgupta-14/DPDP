@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMyConsent, getPurposes, recordConsent } from "../../api/consent.js";
-import { getMyNotices } from "../../api/userNotices.js";
+import { getMyNotices } from "../../api/myNotices.js";
 import { getProfile } from "../../auth/authStore.js";
 import Alert from "../shared/Alert.jsx";
 import Modal from "../shared/Modal.jsx";
 import { ghostBtn, panel, primaryBtn } from "../shared/ui.js";
-import { NOTICE_LOCALE, NOTICE_TEXT } from "../../config/consentNotice.js";
+import { NOTICE_LANGUAGES, NOTICE_LOCALE, NOTICE_TEXT } from "../../config/consentNotice.js";
 import { CONSENT_STATUS, questionFor } from "../../utils/consent.js";
 
 function Choice({ active, tone, onClick, children }) {
@@ -37,12 +37,13 @@ export default function ConsentGate() {
     const [previous, setPrevious] = useState(null);
     const [open, setOpen] = useState(false);
     const [lang, setLang] = useState("en");
+    const [versions, setVersions] = useState({});
     const [choices, setChoices] = useState({});
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const saving = useRef(false);
-    const [notice, setNotice] = useState(null);
-    const t = NOTICE_TEXT[lang];
+    const t = NOTICE_TEXT.en;
+    const notice = versions[lang] ?? versions.en ?? null;
 
     useEffect(() => {
         if (!userId) return undefined;
@@ -69,15 +70,22 @@ export default function ConsentGate() {
     useEffect(() => {
         if (!open) return undefined;
         let active = true;
-        getMyNotices(lang).then((res) => {
+        const newest = (res) => (res.ok && res.data.length ? [...res.data].sort((x, y) => y.version - x.version)[0] : null);
+        const codes = Object.keys(NOTICE_LANGUAGES);
+        Promise.all(codes.map((code) => getMyNotices(code))).then((results) => {
             if (!active) return;
-            const list = res.ok ? res.data : [];
-            setNotice(list.length ? [...list].sort((a, b) => b.version - a.version)[0] : null);
+            const english = newest(results[0]);
+            const found = english ? { en: english } : {};
+            codes.slice(1).forEach((code, i) => {
+                const n = newest(results[i + 1]);
+                if (n && (!english || n.title !== english.title || n.summary !== english.summary)) found[code] = n;
+            });
+            setVersions(found);
         });
         return () => {
             active = false;
         };
-    }, [open, lang]);
+    }, [open]);
 
     if (!open || purposes.length === 0) return null;
 
@@ -124,19 +132,21 @@ export default function ConsentGate() {
                         <h2 className="text-xl font-semibold">{t.title}</h2>
                         {notice && <p className="mt-0.5 text-xs text-muted">{t.version(notice.version)}</p>}
                     </div>
-                    <div className="flex gap-1.5" role="group" aria-label="Language">
-                        {Object.entries(NOTICE_TEXT).map(([code, v]) => (
-                            <button
-                                key={code}
-                                type="button"
-                                aria-pressed={lang === code}
-                                onClick={() => setLang(code)}
-                                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${lang === code ? "bg-brand-soft text-brand-ink" : "text-ink-3 hover:bg-subtle"}`}
-                            >
-                                {v.label}
-                            </button>
-                        ))}
-                    </div>
+                    {Object.keys(versions).length > 1 && (
+                        <div className="flex gap-1.5" role="group" aria-label="Notice language">
+                            {Object.keys(versions).map((code) => (
+                                <button
+                                    key={code}
+                                    type="button"
+                                    aria-pressed={lang === code}
+                                    onClick={() => setLang(code)}
+                                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-focus ${lang === code ? "bg-brand-soft text-brand-ink" : "text-ink-3 hover:bg-subtle"}`}
+                                >
+                                    {NOTICE_LANGUAGES[code]}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
 
                 {notice && (notice.title || notice.summary) && (
@@ -153,7 +163,7 @@ export default function ConsentGate() {
                     <ul className="mt-2 space-y-3">
                         {pending.map((item) => (
                             <li key={item.id} className="rounded-xl border border-line bg-soft p-4">
-                                <p className="font-semibold text-ink">{questionFor(item, lang)}</p>
+                                <p className="font-semibold text-ink">{questionFor(item)}</p>
                                 {item.description && <p className="mt-1 text-xs leading-5 text-ink-3">{item.description}</p>}
                                 {(item.categories.length > 0 || item.processors.length > 0 || item.retention) && (
                                     <dl className="mt-2 space-y-0.5 text-xs text-ink-3">

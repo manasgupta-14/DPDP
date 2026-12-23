@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { NOTICE_LANGUAGES, getPublishedNotice, getPublishedNotices, getPurposeOptions } from "../../api/notice.js";
+import { getMyNotice, getMyNotices } from "../../api/myNotices.js";
+import { getPurposeCheckboxes } from "../../api/noticeTemplates.js";
+import { NOTICE_LANGUAGES } from "../../utils/notices.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Modal from "../../components/shared/Modal.jsx";
 import { field, ghostBtn, panel } from "../../components/shared/ui.js";
@@ -9,7 +11,7 @@ function NoticeReader({ code, lang, purposeNames, onClose }) {
 
     useEffect(() => {
         let active = true;
-        getPublishedNotice(code, lang).then((res) => {
+        getMyNotice(code, lang).then((res) => {
             if (active) setState({ loading: false, data: res.ok ? res.data : null, error: res.ok ? "" : res.error });
         });
         return () => {
@@ -18,7 +20,7 @@ function NoticeReader({ code, lang, purposeNames, onClose }) {
     }, [code, lang]);
 
     const n = state.data;
-    const color = n?.primaryColor || "#2B59C3";
+    const color = n?.color || "#2B59C3";
 
     return (
         <Modal title="Privacy notice" onClose={onClose}>
@@ -38,11 +40,11 @@ function NoticeReader({ code, lang, purposeNames, onClose }) {
                         </div>
                         <div className="space-y-5 p-6">
                             <p className="whitespace-pre-line text-sm leading-relaxed text-ink-2">{n.summary}</p>
-                            {n.purposes.length > 0 && (
+                            {n.purposeCodes.length > 0 && (
                                 <div>
                                     <p className="text-sm font-semibold">We use your data for</p>
                                     <ul className="mt-2 space-y-1.5">
-                                        {n.purposes.map((c, ki) => (
+                                        {n.purposeCodes.map((c, ki) => (
                                             <li key={`${c}-${ki}`} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm">
                                                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} />
                                                 {purposeNames.get(c) ?? c}
@@ -69,7 +71,7 @@ export default function PrivacyNotices() {
 
     useEffect(() => {
         let active = true;
-        getPublishedNotices(lang).then((res) => {
+        getMyNotices(lang).then((res) => {
             if (active) setState(res.ok ? { loading: false, rows: res.data, error: "" } : { loading: false, rows: [], error: res.error });
         });
         return () => {
@@ -79,7 +81,7 @@ export default function PrivacyNotices() {
 
     useEffect(() => {
         let active = true;
-        getPurposeOptions().then((res) => {
+        getPurposeCheckboxes().then((res) => {
             if (active && res.ok) setPurposeNames(new Map(res.data.map((p) => [p.code, p.name])));
         });
         return () => {
@@ -112,7 +114,7 @@ export default function PrivacyNotices() {
                 <div className="grid gap-4 md:grid-cols-2">
                     {state.rows.map((n, ki) => (
                         <article key={`${n.code}-${ki}`} className={`${panel} flex flex-col overflow-hidden`}>
-                            <div className="h-1.5" style={{ background: n.primaryColor || "#2B59C3" }} />
+                            <div className="h-1.5" style={{ background: n.color }} />
                             <div className="flex flex-1 flex-col p-5">
                                 <div className="flex items-start justify-between gap-3">
                                     <h2 className="font-semibold">{n.title}</h2>
