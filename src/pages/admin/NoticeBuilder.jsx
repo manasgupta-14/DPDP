@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { createTemplate, deleteTemplate, getPurposeCheckboxes, getTemplates, updateTemplate } from "../../api/noticeTemplate.js";
+import { createTemplate, deleteTemplate, getPurposeCheckboxes, getTemplates, updateTemplate } from "../../api/noticeTemplates.js";
 import { dkBtn, dkCard, dkInput } from "../../components/admin/consent/styles.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";

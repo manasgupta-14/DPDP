@@ -69,7 +69,7 @@ src/
     user/       Overview, tasks, consents, notices, privacy settings, security reports.
   components/
     charts/     kit.jsx: animated SVG charts (no chart library).
-    shared/     Alert, Brand, Icon, Modal, ThemeToggle, WelcomeHero, MeshBackground and more.
+    shared/     Alert, Brand, Icon, Modal, ThemeToggle, WelcomeHero, TechBackdrop and more.
     admin/      Admin-only parts.
     user/       Staff and customer parts.
     public/     Navbar, sign-in screens and home page content (home/data.js).
@@ -162,7 +162,7 @@ Categories sent: `DPDP_Act`, `DPDP_Rules`, `Internal_Policy`, `Sector_Regulation
 
 ## Permissions
 
-The backend checks every request. `src/api/permissionMap.js` mirrors the backend's `[HasPermission]` rules, so when a request is refused (403), the message names the permission that is needed. Update this file whenever the backend permissions change.
+The backend checks every request. When a request is refused (403), the screen shows the backend's message or a general permission message. Screens check permissions by name only.
 
 ## Design system
 

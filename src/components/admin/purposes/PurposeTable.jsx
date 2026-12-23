@@ -1,7 +1,7 @@
 import RowDetail, { RowLink } from "../../shared/RowDetail.jsx";
 import { useRowDetail } from "../../shared/useRowDetail.js";
 import { dkCard, dkTh } from "../consent/styles.js";
-import { Shown } from "./NotInApi.jsx";
+import { Shown } from "../../shared/NotInApi.jsx";
 
 const chip = "inline-flex max-w-[200px] items-center truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1";
 const NEUTRAL = "bg-subtle text-ink-2 ring-line-strong";

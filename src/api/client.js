@@ -1,5 +1,4 @@
 import { clearSession, hasSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
-import { permissionMessage } from "./permissionMap.js";
 
 const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
 const IS_DEV_TUNNEL = /\.devtunnels\.ms/i.test(RAW_BASE_URL);
@@ -19,11 +18,11 @@ export function readEnvelope(body) {
     return { success: get("success"), message: typeof get("message") === "string" ? get("message") : "", data: get("data") ?? null, errors: lower.includes("errors") ? get("errors") : undefined };
 }
 
-function extractError(data, status, method, path) {
+function extractError(data, status) {
     const text = (v) => (typeof v === "string" ? v.trim() : "");
     const backendMessage =
         data && typeof data === "object" && !Array.isArray(data) ? text(data.message) || text(data.Message) || text(data.error) || text(data.Error) : "";
-    if (status === 403) return backendMessage || permissionMessage(method, path);
+    if (status === 403) return backendMessage || "You do not have permission to do this.";
     if (backendMessage && (status === 400 || status === 404 || status === 409)) return backendMessage;
     if (data && typeof data === "object") {
         const root = data.rootError || data.RootError || data.innerError || data.InnerError;
@@ -60,8 +59,6 @@ export const tooManyMessage = (seconds) => `Too many requests. Try again in ${se
 
 const inFlight = new Map();
 
-// Identical GETs that overlap share one network call (O(1) lookup).
-// Any write clears the map, so a reload after saving never gets an older response.
 export function apiFetch(path, options = {}) {
     const { method = "GET", auth = true, timeoutMs = TIMEOUT_MS } = options;
     if (method !== "GET") {
@@ -76,7 +73,6 @@ export function apiFetch(path, options = {}) {
         });
         inFlight.set(key, pending);
     }
-    // Each caller gets its own copy, so one screen cannot mutate another's data.
     return pending.then((result) => structuredClone(result));
 }
 
@@ -108,7 +104,7 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = TI
 
         const env = readEnvelope(data);
         if (env) {
-            if (res.ok && !env.success) return { ok: false, status: res.status, data: env.data, message: env.message, error: env.message || extractError(env.errors ? { errors: env.errors } : null, res.status, method, path) };
+            if (res.ok && !env.success) return { ok: false, status: res.status, data: env.data, message: env.message, error: env.message || extractError(env.errors ? { errors: env.errors } : null, res.status) };
             if (res.ok) return { ok: true, status: res.status, data: env.data, message: env.message, error: null };
         }
 
@@ -129,7 +125,7 @@ async function request(path, { method = "GET", body, auth = true, timeoutMs = TI
                 window.location.assign("/login?expired=1");
             }
         }
-        return { ok: false, status: res.status, data, error: extractError(data, res.status, method, path) };
+        return { ok: false, status: res.status, data, error: extractError(data, res.status) };
     } catch (err) {
         const error =
             err.name === "AbortError"

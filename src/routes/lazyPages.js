@@ -9,7 +9,6 @@ export const Campaigns = lazy(() => import("../pages/admin/Campaigns.jsx"));
 export const Dashboard = lazy(() => import("../pages/admin/Dashboard.jsx"));
 export const RolesPermissions = lazy(() => import("../pages/admin/RolesPermissions.jsx"));
 export const RoleEditor = lazy(() => import("../pages/admin/RoleEditor.jsx"));
-export const ModulePage = lazy(() => import("../pages/admin/ModulePage.jsx"));
 export const DataPrincipals = lazy(() => import("../pages/admin/DataPrincipals.jsx"));
 export const Notices = lazy(() => import("../pages/admin/Notices.jsx"));
 export const NoticeEditor = lazy(() => import("../pages/admin/NoticeEditor.jsx"));
@@ -46,3 +45,10 @@ export const DataSourceNew = lazy(() => import("../pages/admin/DataSourceNew.jsx
 export const ConnectorInventory = lazy(() => import("../pages/admin/ConnectorInventory.jsx"));
 export const MappingApprovals = lazy(() => import("../pages/admin/MappingApprovals.jsx"));
 export const DataConnectors = lazy(() => import("../pages/admin/DataConnectors.jsx"));
+export const AuditTrail = lazy(() => import("../pages/admin/AuditTrail.jsx"));
+export const BreachManagement = lazy(() => import("../pages/admin/BreachManagement.jsx"));
+export const ConsentManagement = lazy(() => import("../pages/admin/ConsentManagement.jsx"));
+export const DataInventory = lazy(() => import("../pages/admin/DataInventory.jsx"));
+export const NoticeBuilder = lazy(() => import("../pages/admin/NoticeBuilder.jsx"));
+export const PrivacyRequests = lazy(() => import("../pages/admin/PrivacyRequests.jsx"));
+export const ComplianceChecklist = lazy(() => import("../pages/admin/ComplianceChecklist.jsx"));

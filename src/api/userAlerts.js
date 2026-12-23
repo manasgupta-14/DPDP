@@ -1,7 +1,7 @@
 import { getMyPendingCampaigns } from "./campaign.js";
 import { getMyGrievances } from "./grievance.js";
 import { getMyPrivacyRequests } from "./privacyRequest.js";
-import { getMyNotices } from "./userNotices.js";
+import { getMyNotices } from "./myNotices.js";
 import { getMyReports } from "./breach.js";
 import { getProfile, isDataPrincipal } from "../auth/authStore.js";
 import { formatDate, isFinished, timeOf } from "../utils/breach.js";
