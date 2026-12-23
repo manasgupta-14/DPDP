@@ -1,7 +1,7 @@
-import { pickNoticeForConsent } from "../../../api/consentNotice.js";
+import { pickNoticeForConsent } from "../../../utils/notices.js";
 import { languageLabel } from "../../../config/consentNotice.js";
 import { expiryText, formatClock, formatDay, shortId } from "../../../utils/consent.js";
-import { NotInApi } from "../purposes/NotInApi.jsx";
+import { NotInApi } from "../../shared/NotInApi.jsx";
 import ConsentStatusBadge from "./StatusBadge.jsx";
 import { dkCard, dkTh } from "./styles.js";
 

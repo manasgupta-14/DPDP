@@ -1,9 +1,9 @@
 import StatTile from "../../components/shared/StatTile.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import {
-    NOTICE_LANGUAGES, createNotice, createNoticeVersion, getNotice, getNoticeTemplatesLite, getNotices, getPurposeOptions, publishNotice, updateNotice,
-} from "../../api/notice.js";
+import { createNotice, createNoticeVersion, getNotice, getNotices, publishNotice, updateNotice } from "../../api/notices.js";
+import { getPurposeCheckboxes, getTemplates } from "../../api/noticeTemplates.js";
+import { NOTICE_LANGUAGES } from "../../utils/notices.js";
 import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
@@ -94,14 +94,14 @@ function EditorModal({ id, onClose, onChanged }) {
 
     useEffect(() => {
         let active = true;
-        Promise.all([getNotice(id), getNoticeTemplatesLite(), getPurposeOptions()]).then(([n, t, p]) => {
+        Promise.all([getNotice(id), getTemplates(), getPurposeCheckboxes()]).then(([n, t, p]) => {
             if (!active) return;
             if (!n.ok) return setState((s) => ({ ...s, loading: false, error: n.error }));
             const notice = n.data;
             setState({ loading: false, error: "", notice, templates: t.ok ? t.data : [], templatesError: t.ok ? "" : t.error, purposes: p.ok ? p.data : [] });
             setPicked(notice.purposes);
-            setTranslations(NOTICE_LANGUAGES.map((l) => notice.translations.find((x) => x.languageCode === l.code) ?? { languageCode: l.code, title: "", summary: "" }));
-            setLang(notice.translations[0]?.languageCode || "en");
+            setTranslations(NOTICE_LANGUAGES.map((l) => notice.translations.find((x) => x.language === l.code) ?? { language: l.code, title: "", summary: "" }));
+            setLang(notice.translations[0]?.language || "en");
         });
         return () => {
             active = false;
@@ -114,9 +114,9 @@ function EditorModal({ id, onClose, onChanged }) {
     const template = state.templates.find((t) => t.id === templateId);
     const nameOf = (code) => state.purposes.find((p) => p.code === code)?.name ?? code;
     const options = useMemo(() => [...state.purposes, ...picked.filter((c) => !state.purposes.some((p) => p.code === c)).map((c) => ({ code: c, name: c }))], [state.purposes, picked]);
-    const current = translations.find((t) => t.languageCode === lang) ?? { title: "", summary: "" };
+    const current = translations.find((t) => t.language === lang) ?? { title: "", summary: "" };
 
-    const setText = (k) => (e) => setTranslations((list) => list.map((t) => (t.languageCode === lang ? { ...t, [k]: e.target.value } : t)));
+    const setText = (k) => (e) => setTranslations((list) => list.map((t) => (t.language === lang ? { ...t, [k]: e.target.value } : t)));
     const toggle = (code) => setPicked((l) => (l.includes(code) ? l.filter((c) => c !== code) : [...l, code]));
 
     const save = async () => {
@@ -131,7 +131,7 @@ function EditorModal({ id, onClose, onChanged }) {
             return false;
         }
         setBusy("save");
-        const res = await updateNotice(id, { templateId, purposes: picked, translations });
+        const res = await updateNotice(id, { templateId, purposes: picked, translations: translations.filter((t) => t.title.trim() || t.summary.trim()).map((t) => ({ ...t, isTranslated: true })) });
         setBusy("");
         if (!res.ok) {
             setError(res.error);
@@ -206,7 +206,7 @@ function EditorModal({ id, onClose, onChanged }) {
                                 <p className="text-sm font-medium text-ink-2">Text and translations</p>
                                 <div className="inline-flex rounded-xl border border-line p-0.5" role="tablist" aria-label="Language">
                                     {NOTICE_LANGUAGES.map((l) => {
-                                        const filled = translations.find((t) => t.languageCode === l.code)?.title.trim();
+                                        const filled = translations.find((t) => t.language === l.code)?.title.trim();
                                         return (
                                             <button key={l.code} type="button" role="tab" aria-selected={lang === l.code} onClick={() => setLang(l.code)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${lang === l.code ? "bg-brand-soft text-brand-ink" : "text-ink-3 hover:bg-subtle"}`}>
                                                 {l.label}{filled ? " ✓" : ""}

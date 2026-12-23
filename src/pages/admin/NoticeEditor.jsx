@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { createNoticeVersion, getNotice, getPurposeDetails, getTemplateOptions, publishNotice, updateNotice } from "../../api/notices.js";
+import { createNoticeVersion, getNotice, publishNotice, updateNotice } from "../../api/notices.js";
+import { getPurposeCheckboxes, getTemplates } from "../../api/noticeTemplates.js";
 import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
-import { LANGUAGES, isArchived, isPublished, langLabel } from "../../utils/noticeApi.js";
+import { LANGUAGES, isArchived, isPublished, langLabel } from "../../utils/notices.js";
 import { StatusPill } from "../../components/admin/notices/NoticeBadges.jsx";
 import { only } from "../../utils/validate.js";
 
@@ -82,7 +83,7 @@ export default function NoticeEditor() {
 
     useEffect(() => {
         let active = true;
-        Promise.all([getNotice(id), getTemplateOptions(), getPurposeDetails()]).then(([n, t, p]) => {
+        Promise.all([getNotice(id), getTemplates(), getPurposeCheckboxes()]).then(([n, t, p]) => {
             if (!active) return;
             if (t.ok) setTemplates(t.data);
             if (p.ok) setPurposes(p.data);

@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/api/:path((?!translate$).*)",
+      "source": "/api/:path*",
       "destination": "https://bprmnnz1-7139.inc1.devtunnels.ms/api/:path"
     },
     {
@@ -9,11 +9,6 @@
       "destination": "/index.html"
     }
   ],
-  "functions": {
-    "api/translate.js": {
-      "maxDuration": 30
-    }
-  },
   "headers": [
     {
       "source": "/assets/(.*)",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getProviderCredentials, revokeProviderCredential, rotateProviderCredential } from "../../../api/ingestion.js";
+import { getProviderCredentials, revokeProviderCredential } from "../../../api/ingestion.js";
 import { canNow } from "../../../auth/access.js";
 import { formatWhen } from "../../../utils/bulkImport.js";
 import { credentialState } from "../../../utils/ingestion.js";
@@ -19,9 +19,6 @@ export default function CredentialsCard({ sources = [] }) {
     const [creating, setCreating] = useState(false);
     const [created, setCreated] = useState(null);
     const [revoking, setRevoking] = useState(null);
-    const [rotating, setRotating] = useState(null);
-    const [rotated, setRotated] = useState(null);
-    const [rotateError, setRotateError] = useState("");
     const [busy, setBusy] = useState(false);
 
     const apply = useCallback((res) => {
@@ -57,16 +54,6 @@ export default function CredentialsCard({ sources = [] }) {
         load();
     };
 
-    const rotate = async () => {
-        setBusy(true);
-        setRotateError("");
-        const res = await rotateProviderCredential(rotating.id);
-        setBusy(false);
-        if (!res.ok) return setRotateError(res.error || "Could not rotate this key.");
-        setRotating(null);
-        setRotated(res.data);
-        load();
-    };
 
     return (
         <section className={`${panel} p-6`}>
@@ -119,7 +106,7 @@ export default function CredentialsCard({ sources = [] }) {
                                         <td className="py-3 pr-3 text-ink-3">{c.lastUsedAt ? formatWhen(c.lastUsedAt) : "Not used yet"}</td>
                                         <td className="py-3 pr-3"><CredentialBadge state={state} /></td>
                                         <td className="py-3 text-right">
-                                            {canManage && c.isActive && <button type="button" onClick={() => { setRotateError(""); setRotating(c); }} className="mr-4 text-sm font-semibold text-brand-ink hover:underline">Rotate</button>}
+                                            
                                             {canManage && c.isActive && <button type="button" onClick={() => setRevoking(c)} className="text-sm font-semibold text-bad-ink hover:underline">Revoke</button>}
                                         </td>
                                     </tr>
@@ -132,23 +119,6 @@ export default function CredentialsCard({ sources = [] }) {
 
             {creating && <NewCredentialModal sources={sources} branches={branches} onClose={() => setCreating(false)} onCreated={(c) => { setCreating(false); setCreated(c); load(); }} />}
             {created && <SecretModal credential={created} onClose={() => setCreated(null)} />}
-
-            {rotated && <SecretModal credential={rotated} rotated onClose={() => setRotated(null)} />}
-
-            {rotating && (
-                <Modal title="Rotate key" onClose={() => !busy && setRotating(null)}>
-                    <div className="mx-auto w-full max-w-md space-y-4 rounded-2xl border border-line bg-surface p-6">
-                        <h2 className="pr-8 text-lg font-semibold">Rotate the secret for {rotating.name}?</h2>
-                        <Alert tone="warning">The old secret stops working immediately. Give the new secret to the team that runs the other system before you close the next screen.</Alert>
-                        <p className="text-sm text-ink-3">The provider key stays the same. The new signing secret is shown only one time.</p>
-                        {rotateError && <Alert>{rotateError}</Alert>}
-                        <div className="flex gap-2.5">
-                            <button type="button" onClick={() => setRotating(null)} disabled={busy} className={`${ghostBtn} flex-1`}>Cancel</button>
-                            <button type="button" onClick={rotate} disabled={busy} className={`${dangerBtn} flex-[2]`}>{busy ? "Rotating..." : "Yes, rotate secret"}</button>
-                        </div>
-                    </div>
-                </Modal>
-            )}
 
             {revoking && (
                 <Modal title="Revoke key" onClose={() => !busy && setRevoking(null)}>

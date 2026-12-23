@@ -9,7 +9,7 @@ import { field, ghostBtn, primaryBtn } from "../../shared/ui.js";
 import { only } from "../../../utils/validate.js";
 
 const label = "block text-sm font-medium text-ink-2";
-const EMPTY = { mobile: "", email: "", consumerNo: "", fullName: "", displayName: "", dateOfBirth: "", cls: "adult", preferredLocale: "en-IN", orgUnitId: "", password: "", confirm: "" };
+const EMPTY = { mobile: "", email: "", consumerNo: "", fullName: "", displayName: "", dateOfBirth: "", class: "adult", preferredLocale: "en-IN", orgUnitId: "", password: "", confirm: "" };
 
 function validateLogin(form) {
     const e = {};
@@ -56,8 +56,8 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
     };
     const setDob = (e) => {
         const dateOfBirth = e.target.value;
-        setForm((f) => ({ ...f, dateOfBirth, cls: classForDob(dateOfBirth, f.cls) }));
-        setErrors((er) => ({ ...er, dateOfBirth: undefined, cls: undefined }));
+        setForm((f) => ({ ...f, dateOfBirth, class: classForDob(dateOfBirth, f.class) }));
+        setErrors((er) => ({ ...er, dateOfBirth: undefined, class: undefined }));
     };
     const classOptions = PRINCIPAL_CLASSES.filter((c) => allowedClassValues(form.dateOfBirth).includes(c.value));
 
@@ -74,7 +74,7 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
             consumerNo: form.consumerNo.trim(),
             fullName: form.fullName.trim(),
             dateOfBirth: form.dateOfBirth,
-            cls: form.cls,
+            class: form.class,
             preferredLocale: form.preferredLocale,
             password: form.password || undefined,
             orgUnitId: form.orgUnitId || undefined,
@@ -114,8 +114,8 @@ export default function AddDataPrincipalModal({ onClose, onAdded }) {
                     <Row title="Consumer no."><input value={form.consumerNo} onChange={only("reference", set("consumerNo"))} maxLength={50} placeholder="CN-10021" disabled={busy} className={field} /></Row>
                     <Row title="Full name"><input value={form.fullName} onChange={only("name", set("fullName"))} maxLength={150} placeholder="Jayesh Suresh Mane" disabled={busy} className={field} /></Row>
                     <Row title="Date of birth" error={errors.dateOfBirth}><input type="date" value={form.dateOfBirth} onChange={setDob} max={new Date().toISOString().slice(0, 10)} disabled={busy} className={field} /></Row>
-                    <Row title="Class" error={errors.cls} hint={GUARDIAN_CLASSES.includes(form.cls) ? `${classDobHint(form.dateOfBirth)} Guardian consent will be required (DPDP rule).` : classDobHint(form.dateOfBirth)}>
-                        <select value={form.cls} onChange={set("cls")} disabled={busy} className={field}>{classOptions.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+                    <Row title="Class" error={errors.class} hint={GUARDIAN_CLASSES.includes(form.class) ? `${classDobHint(form.dateOfBirth)} Guardian consent will be required (DPDP rule).` : classDobHint(form.dateOfBirth)}>
+                        <select value={form.class} onChange={set("class")} disabled={busy} className={field}>{classOptions.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
                     </Row>
                     <Row title="Preferred locale" error={errors.preferredLocale}>
                         <select value={form.preferredLocale} onChange={set("preferredLocale")} disabled={busy} className={field}>{PRINCIPAL_LOCALES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</select>

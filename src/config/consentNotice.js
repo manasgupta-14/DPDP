@@ -1,4 +1,6 @@
-export const NOTICE_LOCALE = { en: "en-IN", hi: "hi-IN" };
+export const NOTICE_LOCALE = { en: "en-IN", hi: "hi-IN", mr: "mr-IN" };
+
+export const NOTICE_LANGUAGES = { en: "English", hi: "Hindi", mr: "Marathi" };
 
 export const NOTICE_TEXT = {
     en: {
@@ -22,28 +24,6 @@ export const NOTICE_TEXT = {
         keptFor: "Kept for",
         sharedWith: "Shared with",
         version: (v) => `Privacy notice v${v}`,
-    },
-    hi: {
-        label: "हिन्दी",
-        title: "आपकी गोपनीयता के विकल्प",
-        intro: "आपका संगठन आपके व्यक्तिगत विवरण, जैसे नाम, फ़ोन नंबर और ईमेल पते का उपयोग करने के लिए आपकी अनुमति चाहता है। नीचे हर चीज़ अलग है। \"अनुमति नहीं\" चुनने पर वह जानकारी इस्तेमाल या साझा नहीं की जाएगी। इससे आपका इस डैशबोर्ड का उपयोग बंद नहीं होगा।",
-        required: "ज़रूरी",
-        requiredNote: "आपका खाता चलाने के लिए ज़रूरी है, इसलिए यह हमेशा चालू रहता है।",
-        purposes: "उद्देश्य",
-        allow: "अनुमति दें",
-        deny: "अनुमति नहीं",
-        retention: (days) => `${days} दिन तक रखा जाएगा`,
-        how: "जिस उद्देश्य की आप अनुमति नहीं देंगे, उसके लिए आपका डेटा इस्तेमाल नहीं किया जाएगा। आप कभी भी My Consents पेज से अपना फ़ैसला बदल सकते हैं, और सहमति वापस लेना उतना ही आसान है जितना सहमति देना।",
-        rights: "आप Privacy settings पेज से अपने डेटा तक पहुँचने, उसे सही कराने या मिटाने का अनुरोध कर सकते हैं, या शिकायत दर्ज कर सकते हैं। संतुष्ट न होने पर आप भारत के डेटा संरक्षण बोर्ड (Data Protection Board of India) में शिकायत कर सकते हैं।",
-        links: { consents: "My Consents खोलें", privacy: "Privacy settings खोलें" },
-        save: "मेरे विकल्प सहेजें",
-        saving: "सहेजा जा रहा है...",
-        later: "बाद में तय करूँगा",
-        pickOne: "हर चीज़ के लिए \"अनुमति दें\" या \"अनुमति नहीं\" चुनें।",
-        dataUsed: "उपयोग होने वाला डेटा",
-        keptFor: "कितने समय तक रखा जाएगा",
-        sharedWith: "किसके साथ साझा होगा",
-        version: (v) => `गोपनीयता सूचना v${v}`,
     },
 };
 

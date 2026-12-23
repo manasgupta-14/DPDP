@@ -1,10 +1,10 @@
 import { useState } from "react";
 import Icon from "../../shared/Icon.jsx";
 import Modal from "../../shared/Modal.jsx";
-import { noticeTextFor, pickNoticeForConsent } from "../../../api/consentNotice.js";
+import { noticeTextFor, pickNoticeForConsent } from "../../../utils/notices.js";
 import { languageLabel } from "../../../config/consentNotice.js";
 import { allowedPurposes, artifactHistory, expiryText, formatStamp, MISSING, notAllowedPurposes } from "../../../utils/consent.js";
-import { NotInApi } from "../purposes/NotInApi.jsx";
+import { NotInApi } from "../../shared/NotInApi.jsx";
 import ConsentStatusBadge from "./StatusBadge.jsx";
 import { dkModal, dkTh } from "./styles.js";
 

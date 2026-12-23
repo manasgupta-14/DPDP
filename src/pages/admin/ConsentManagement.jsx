@@ -2,7 +2,7 @@ import StatTile from "../../components/shared/StatTile.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { getConsentRecord, getConsentRecords, getPurposes } from "../../api/consent.js";
-import { getConsentNotices } from "../../api/consentNotice.js";
+import { getConsentNotices } from "../../api/notices.js";
 import ConsentDetailModal from "../../components/admin/consent/ConsentDetailModal.jsx";
 import ConsentTable from "../../components/admin/consent/ConsentTable.jsx";
 import { dkAlert, dkBtn, dkCard, dkInput, dkPage } from "../../components/admin/consent/styles.js";

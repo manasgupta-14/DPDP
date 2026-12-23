@@ -3,7 +3,7 @@ import { isDenied } from "../../../api/connector.js";
 import Alert from "../../shared/Alert.jsx";
 import Icon from "../../shared/Icon.jsx";
 import { shortId } from "./helpers.js";
-import { listDataPrincipals } from "../../../api/dataPrincipals.js";
+import { getDataPrincipals } from "../../../api/dataPrincipals.js";
 import { field } from "../../shared/ui.js";
 
 export const th = "px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted";
@@ -74,7 +74,7 @@ export function PrincipalPicker({ value, onChange, disabled }) {
         let active = true;
         timer.current = setTimeout(async () => {
             setBusy(true);
-            const res = await listDataPrincipals({ search: q.trim(), page: 1, pageSize: 8 });
+            const res = await getDataPrincipals({ search: q.trim(), page: 1, pageSize: 8 });
             if (!active) return;
             setBusy(false);
             if (!res.ok) { setErr(res.error); setRows([]); } else { setErr(""); setRows(res.data.rows); }

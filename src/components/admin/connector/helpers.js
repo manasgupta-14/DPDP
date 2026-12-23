@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getDataSources } from "../../../api/connector.js";
-import { getDataPrincipal360 } from "../../../api/dataPrincipals.js";
+import { get360View } from "../../../api/dataPrincipals.js";
 import { canNow } from "../../../auth/access.js";
 
 export const shortId = (id) => (id ? `${String(id).slice(0, 8)}…` : "-");
@@ -18,7 +18,7 @@ export function usePrincipalNames(ids) {
         const missing = key.split(",").filter((id) => !PRINCIPALS.has(id));
         if (!missing.length) return undefined;
         Promise.all(missing.map(async (id) => {
-            const res = await getDataPrincipal360(id);
+            const res = await get360View(id);
             PRINCIPALS.set(id, res.ok ? { name: res.data.record.name, ref: res.data.record.referenceId } : { name: "", ref: "" });
         })).then(() => { if (active) bump((n) => n + 1); });
         return () => { active = false; };

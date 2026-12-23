@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getMyNotice, getMyNotices, getPurposeLookup } from "../../api/userNotices.js";
+import { getMyNotice, getMyNotices, getPurposeLookup } from "../../api/myNotices.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
 import Modal from "../../components/shared/Modal.jsx";
 import { ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
-import { formatDate, LANGUAGES } from "../../utils/noticeApi.js";
+import { formatDate, LANGUAGES } from "../../utils/notices.js";
 
 function LangSelect({ value, onChange, label = "Language" }) {
     return (

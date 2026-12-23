@@ -1,16 +1,10 @@
 import { apiFetch as rawFetch } from "./client.js";
-import { requiredPermission } from "./permissionMap.js";
+import { asDenied } from "./denied.js";
 import { asArray } from "../utils/breach.js";
 
-export const DENIED_PREFIX = "Access denied.";
-export const isDenied = (error) => typeof error === "string" && error.startsWith(DENIED_PREFIX);
+export { DENIED_PREFIX, isDenied } from "./denied.js";
 
-async function apiFetch(path, opts = {}) {
-    const res = await rawFetch(path, opts);
-    if (res.ok || res.status !== 403) return res;
-    const perm = requiredPermission(opts.method || "GET", path);
-    return { ...res, denied: true, error: `${DENIED_PREFIX} ${perm ? `Your role does not have the "${perm}" permission.` : "Your role does not have permission for this."} Ask an administrator to add it in Roles & permissions.` };
-}
+const apiFetch = async (path, opts) => asDenied(await rawFetch(path, opts));
 
 const seg = (id) => encodeURIComponent(id);
 const pick = (o, ...keys) => {

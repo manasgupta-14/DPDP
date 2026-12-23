@@ -33,7 +33,6 @@ export async function getConsentNotices() {
 export function pickNoticeForConsent(notices, record) {
     if (!Array.isArray(notices) || notices.length === 0) return null;
     const given = toTime(record?.submittedAt);
-    // Single pass, O(n): latest notice up to the consent date, else the earliest.
     let match = null;
     let matchTime = 0;
     let earliest = null;

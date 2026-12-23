@@ -4,7 +4,7 @@ import { getDataSources } from "../../api/connector.js";
 import { acceptTableSuggestions, decideTable, getTableInventory, scanTables } from "../../api/tableInventory.js";
 import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
-import TableInventory from "../../components/connectors/TableInventory.jsx";
+import TableInventory from "../../components/admin/connector/TableInventory.jsx";
 import { field, ghostBtn } from "../../components/shared/ui.js";
 
 const empty = { summary: null, items: [] };
@@ -31,22 +31,24 @@ export default function ConnectorInventory() {
         return () => { on = false; };
     }, []);
 
+    const [filters, setFilters] = useState({ includeMissing: false, onlyNeedsReReview: false });
+
     const reload = useCallback(async () => {
-        const r = await getTableInventory(sourceId);
+        const r = await getTableInventory(sourceId, filters);
         if (r.ok) setData({ summary: r.data.summary, items: r.data.items || [] });
         else setMsg({ tone: "error", text: r.error || "Could not load the table inventory." });
-    }, [sourceId]);
+    }, [sourceId, filters]);
 
     useEffect(() => {
         let on = true;
         if (!sourceId) return undefined;
-        getTableInventory(sourceId).then((r) => {
+        getTableInventory(sourceId, filters).then((r) => {
             if (!on) return;
             if (r.ok) setData({ summary: r.data.summary, items: r.data.items || [] });
             else setMsg({ tone: "error", text: r.error || "Could not load the table inventory." });
         });
         return () => { on = false; };
-    }, [sourceId]);
+    }, [sourceId, filters]);
 
     const pick = (e) => { setMsg(null); setData(empty); setParams(e.target.value ? { source: e.target.value } : {}); };
 
@@ -98,6 +100,15 @@ export default function ConnectorInventory() {
             </div>
 
             {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+
+            <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
+                {[["includeMissing", "Show tables missing from the latest scan"], ["onlyNeedsReReview", "Only tables that need review again"]].map(([key, label]) => (
+                    <label key={key} className="flex items-center gap-2">
+                        <input type="checkbox" checked={filters[key]} onChange={(e) => setFilters((f) => ({ ...f, [key]: e.target.checked }))} />
+                        {label}
+                    </label>
+                ))}
+            </div>
 
             <TableInventory summary={data.summary} items={data.items} orgName={current?.name || ""} scannedAt={lastScan} canDecide={canDecide} busy={!!busy} onDecide={decide} onAcceptAll={acceptAll} onContinue={() => navigate(`/dashboard/connectors/new?source=${sourceId}`)} />
         </div>

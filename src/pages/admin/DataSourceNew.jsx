@@ -4,9 +4,9 @@ import { createDataSource, endpointProblem, explainConnectError, healthLabel, is
 import { getOrgHierarchy } from "../../api/orgUnit.js";
 import Alert from "../../components/shared/Alert.jsx";
 import ApiBridgeSecretModal from "../../components/admin/connector/ApiBridgeSecret.jsx";
-import AddDataSource from "../../components/connectors/AddDataSource.jsx";
-import ServerDatabases from "../../components/connectors/ServerDatabases.jsx";
-import MappingReview from "../../components/connectors/MappingReview.jsx";
+import AddDataSource from "../../components/admin/connector/AddDataSource.jsx";
+import ServerDatabases from "../../components/admin/connector/ServerDatabases.jsx";
+import MappingReview from "../../components/admin/connector/MappingReview.jsx";
 import { Pill } from "../../components/admin/connector/bits.jsx";
 import { flatten } from "../../utils/orgUnit.js";
 
