@@ -1,11 +1,18 @@
 import { apiFetch as rawFetch, BASE_URL } from "./client.js";
 import { clearSession, markSessionExpired, rememberReturnTo } from "../auth/tokenStorage.js";
-import { asDenied, DENIED_MESSAGE } from "./denied.js";
+import { APPROVER_ONLY_MESSAGE, APPROVER_PERMS, requiredPermission } from "./permissionMap.js";
 import { asArray } from "../utils/breach.js";
 
-export { DENIED_PREFIX, isDenied } from "./denied.js";
+export const DENIED_PREFIX = "Access denied.";
+export const isDenied = (error) => typeof error === "string" && error.startsWith(DENIED_PREFIX);
+export const deniedMessage = (perm) => `${DENIED_PREFIX} ${perm ? `Your role does not have the "${perm}" permission.` : "Your role does not have permission for this."} Ask an administrator to add it in Roles & permissions.`;
 
-const apiFetch = async (path, opts) => asDenied(await rawFetch(path, opts));
+async function apiFetch(path, opts = {}) {
+    const res = await rawFetch(path, opts);
+    if (res.ok || res.status !== 403) return res;
+    const perm = requiredPermission(opts.method || "GET", path);
+    return { ...res, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
+}
 
 export const DB_TYPES = [
     { value: 0, key: "Internal", label: "Internal (Kavach)", port: null },
@@ -79,7 +86,7 @@ export const STEP_STATUSES = [
     { value: 3, key: "PartiallyCompleted", label: "Partially completed", tone: "warn" },
     { value: 4, key: "Failed", label: "Failed", tone: "bad" },
     { value: 5, key: "Blocked", label: "Blocked", tone: "bad" },
-    { value: 6, key: "WaitingForSource", label: "Waiting for the source system to respond", tone: "info" },
+    { value: 6, key: "WaitingForSource", label: "Source system ke jawab ka intezaar", tone: "info" },
 ];
 
 const toNum = (table, v, fallback = 0) => {
@@ -94,8 +101,8 @@ export const HEALTH_TONE = { healthy: "ok", pendingcheck: "warn", unreachable: "
 export const explainConnectError = (text) => {
     const t = String(text ?? "");
     if (!/not permitted|could not be resolved/i.test(t)) return t;
-    if (/not permitted/i.test(t)) return `${t} The Kavach server can reach private or VPN addresses (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) only when the server setting Connectors:AllowPrivateNetworkTargets = true. This setting lives in the backend config and cannot be changed from here.`;
-    return `${t} The Kavach server could not resolve the host name. Check the spelling or use the IP address.`;
+    if (/not permitted/i.test(t)) return `${t} Kavach server private ya VPN address (10.x, 172.16-31.x, 192.168.x, Tailscale 100.64-127.x, localhost) tak tabhi pahunchta hai jab server setting Connectors:AllowPrivateNetworkTargets = true ho. Ye setting backend config mein hoti hai, yahan se nahi badal sakte.`;
+    return `${t} Host ka naam Kavach server se resolve nahi hua. Spelling check kijiye, ya IP address use kijiye.`;
 };
 const HEALTH_LABEL = { PendingCheck: "Pending check", WaitingForData: "Waiting for data" };
 export const healthLabel = (s) => HEALTH_LABEL[s] || s || "Unknown";
@@ -533,6 +540,17 @@ export async function getComplianceJobs(status) {
     return res.ok ? { ...res, data: asArray(res.data).map(normJob) } : res;
 }
 
+// One page of jobs, newest first. search: a job or person id, or the person's reference / name.
+export async function getComplianceJobsPage(status, { page = 1, pageSize = 20, search = "" } = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (!(status === undefined || status === "" || status === null)) params.set("status", String(Number(status)));
+    if (search && search.trim()) params.set("search", search.trim());
+    const res = await apiFetch(`/api/ComplianceJobs?${params}`);
+    if (!res.ok) return res;
+    const d = res.data || {};
+    return { ...res, data: { rows: asArray(d.items).map(normJob), total: Number(d.totalCount) || 0 } };
+}
+
 export async function getComplianceJob(id) {
     const res = await apiFetch(`/api/ComplianceJobs/${seg(id)}`);
     return res.ok ? { ...res, data: normJob(res.data) } : notFound(res, "This job was not found.");
@@ -600,7 +618,8 @@ export async function downloadJobFile(jobId, kind) {
             return { ok: false, error: "Your session has expired. Please sign in again." };
         }
         if (res.status === 403) {
-            return { ok: false, denied: true, error: DENIED_MESSAGE };
+            const perm = requiredPermission("GET", path);
+            return { ok: false, denied: true, error: APPROVER_PERMS.includes(perm) ? APPROVER_ONLY_MESSAGE : deniedMessage(perm) };
         }
         let message = res.status === 404 ? "This job was not found." : "The file could not be downloaded.";
         try {
