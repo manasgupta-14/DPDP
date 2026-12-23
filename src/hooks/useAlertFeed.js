@@ -27,9 +27,12 @@ export default function useAlertFeed(fetcher, { interval = 30000, events = [] } 
 
     useEffect(() => {
         refresh();
-        const timer = setInterval(refresh, interval);
-        const onVisible = () => {
+        const timer = setInterval(() => {
             if (document.visibilityState === "visible") refresh();
+        }, interval);
+        // Coming back to the tab refreshes, but not more than once every 15 seconds.
+        const onVisible = () => {
+            if (document.visibilityState === "visible" && Date.now() - stamp.current > 15000) refresh();
         };
         const names = [ALERTS_CHANGED, ...(extra ? extra.split("|") : [])];
         names.forEach((n) => window.addEventListener(n, refresh));

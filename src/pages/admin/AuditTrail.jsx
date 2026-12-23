@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { getAuditLogs } from "../../api/audit.js";
+import { getAuditPage, getAuditSummary } from "../../api/audit.js";
 import AuditDetailModal from "../../components/admin/audit/AuditDetailModal.jsx";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
 import { field, ghostBtn, panel } from "../../components/shared/ui.js";
-import { ACTION_DOT, ACTION_TONE, OUTCOME_TONE, actionKind, actionVerb, auditToCsv, countByKind, humanizeAction, humanizeEntity, isSuccess, shortHash } from "../../utils/audit.js";
+import { ACTION_DOT, ACTION_TONE, OUTCOME_TONE, actionKind, actionVerb, auditToCsv, humanizeAction, humanizeEntity, isSuccess, shortHash } from "../../utils/audit.js";
 import StatTile from "../../components/shared/StatTile.jsx";
 
 const PAGE_SIZE = 20;
@@ -37,11 +37,18 @@ function Skeleton() {
     );
 }
 
+const EXPORT_PAGE = 500;
+const EXPORT_MAX_PAGES = 20;
+const EMPTY_SUMMARY = { counts: { total: 0, create: 0, update: 0, delete: 0, failed: 0 }, tables: [], actions: [], outcomes: [] };
+
 export default function AuditTrail() {
     const { query } = useOutletContext() || { query: "" };
-    const [logs, setLogs] = useState([]);
+    const [rows, setRows] = useState([]);
+    const [total, setTotal] = useState(0);
+    const [summary, setSummary] = useState(EMPTY_SUMMARY);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [exporting, setExporting] = useState(false);
     const [error, setError] = useState("");
     const [action, setAction] = useState("");
     const [table, setTable] = useState("");
@@ -50,56 +57,59 @@ export default function AuditTrail() {
     const [to, setTo] = useState("");
     const [page, setPage] = useState(1);
     const [open, setOpen] = useState(null);
+    const [search, setSearch] = useState("");
+    const [reloadKey, setReloadKey] = useState(0);
 
-    const load = useCallback(async () => {
-        setRefreshing(true);
-        setError("");
-        const res = await getAuditLogs();
-        if (res.ok) setLogs(res.data);
-        else setError(res.error);
-        setRefreshing(false);
-        setLoading(false);
-    }, []);
+    // The top search box: wait until typing stops before asking the server.
+    useEffect(() => {
+        const q = (query || "").trim();
+        const timer = setTimeout(() => {
+            setSearch(q);
+            setPage(1);
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [query]);
+
+    const filters = useMemo(() => ({ search, action, table, outcome, from, to }), [search, action, table, outcome, from, to]);
+
+    // Only the current page comes from the server.
+    useEffect(() => {
+        let active = true;
+        getAuditPage({ ...filters, page, pageSize: PAGE_SIZE }).then((res) => {
+            if (!active) return;
+            if (res.ok) {
+                setRows(res.data.rows);
+                setTotal(res.data.total);
+                setError("");
+            } else setError(res.error);
+            setLoading(false);
+            setRefreshing(false);
+        });
+        return () => { active = false; };
+    }, [filters, page, reloadKey]);
 
     useEffect(() => {
         let active = true;
-        getAuditLogs().then((res) => {
-            if (!active) return;
-            if (res.ok) setLogs(res.data);
-            else setError(res.error);
-            setLoading(false);
+        getAuditSummary().then((res) => {
+            if (active && res.ok) setSummary(res.data);
         });
         return () => { active = false; };
+    }, [reloadKey]);
+
+    const load = useCallback(() => {
+        setRefreshing(true);
+        setReloadKey((k) => k + 1);
     }, []);
 
-    const tables = useMemo(() => [...new Set(logs.map((l) => l.table).filter(Boolean))].map((v) => ({ value: v, label: humanizeEntity(v) })).sort(byLabel), [logs]);
-    const actions = useMemo(() => [...new Set(logs.map((l) => l.action).filter(Boolean))].map((v) => ({ value: v, label: humanizeAction(v) })).sort(byLabel), [logs]);
-    const outcomes = useMemo(() => [...new Set(logs.map((l) => l.outcome).filter(Boolean))].sort(), [logs]);
-    const counts = useMemo(() => countByKind(logs), [logs]);
+    const tables = useMemo(() => summary.tables.map((v) => ({ value: v, label: humanizeEntity(v) })).sort(byLabel), [summary]);
+    const actions = useMemo(() => summary.actions.map((v) => ({ value: v, label: humanizeAction(v) })).sort(byLabel), [summary]);
+    const outcomes = summary.outcomes;
+    const counts = summary.counts;
 
-    const filtered = useMemo(() => {
-        const q = (query || "").trim().toLowerCase();
-        const start = from ? new Date(`${from}T00:00:00`).getTime() : null;
-        const end = to ? new Date(`${to}T23:59:59.999`).getTime() : null;
-        return logs
-            .filter((l) => {
-                if (action && l.action !== action) return false;
-                if (table && l.table !== table) return false;
-                if (outcome && l.outcome !== outcome) return false;
-                const t = l.time ? l.time.getTime() : null;
-                if (start !== null && (t === null || t < start)) return false;
-                if (end !== null && (t === null || t > end)) return false;
-                if (!q) return true;
-                return [l.entity, l.action, l.actorEmail, l.actorRole, l.outcome, l.ip, l.hash, l.seq]
-                    .some((v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q));
-            })
-            .sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0));
-    }, [logs, query, action, table, outcome, from, to]);
-
-    const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const current = Math.min(page, pages);
-    const slice = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-    const filtering = !!(action || table || outcome || from || to || (query || "").trim());
+    const slice = rows;
+    const filtering = !!(action || table || outcome || from || to || search);
 
     const reset = (setter) => (e) => {
         setter(e.target.value);
@@ -117,8 +127,22 @@ export default function AuditTrail() {
         setOpen(null);
     };
 
-    const exportCsv = () => {
-        const blob = new Blob([auditToCsv(filtered)], { type: "text/csv;charset=utf-8" });
+    // Export what the filters match, page by page (at most 10,000 rows).
+    const exportCsv = async () => {
+        setExporting(true);
+        const all = [];
+        for (let p = 1; p <= EXPORT_MAX_PAGES; p++) {
+            const res = await getAuditPage({ ...filters, page: p, pageSize: EXPORT_PAGE });
+            if (!res.ok) {
+                setError(res.error);
+                break;
+            }
+            all.push(...res.data.rows);
+            if (all.length >= res.data.total || res.data.rows.length < EXPORT_PAGE) break;
+        }
+        setExporting(false);
+        if (all.length === 0) return;
+        const blob = new Blob([auditToCsv(all)], { type: "text/csv;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -127,7 +151,7 @@ export default function AuditTrail() {
         URL.revokeObjectURL(url);
     };
 
-    const opened = open === null ? null : logs.find((l) => l.id === open) || null;
+    const opened = open === null ? null : rows.find((l) => l.id === open) || null;
 
     const statCount = 3 + (counts.delete > 0 ? 1 : 0) + (counts.failed > 0 ? 1 : 0);
 
@@ -143,8 +167,8 @@ export default function AuditTrail() {
                         <Icon name="refresh" className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
                         {refreshing ? "Refreshing..." : "Refresh"}
                     </button>
-                    <button type="button" onClick={exportCsv} disabled={filtered.length === 0} className="inline-flex items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-inverse focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50">
-                        Export CSV
+                    <button type="button" onClick={exportCsv} disabled={total === 0 || exporting} className="inline-flex items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-inverse focus:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:cursor-not-allowed disabled:opacity-50">
+                        {exporting ? "Exporting..." : "Export CSV"}
                     </button>
                 </div>
             </div>
@@ -189,7 +213,7 @@ export default function AuditTrail() {
                         <input type="date" value={to} min={from || undefined} onChange={reset(setTo)} className={`${field} mt-1 py-2`} />
                     </label>
                     {filtering && <button type="button" onClick={clear} className="pb-2.5 text-sm font-semibold text-brand-ink hover:underline">Clear filters</button>}
-                    <p className="pb-2.5 text-xs text-muted sm:ml-auto">Showing {filtered.length.toLocaleString()} of {logs.length.toLocaleString()}</p>
+                    <p className="pb-2.5 text-xs text-muted sm:ml-auto">Showing {total.toLocaleString()} of {counts.total.toLocaleString()}</p>
                 </div>
 
                 {error && (
@@ -200,11 +224,11 @@ export default function AuditTrail() {
 
                 {loading ? (
                     <Skeleton />
-                ) : filtered.length === 0 && !error ? (
+                ) : total === 0 && !error ? (
                     <div className="px-5 py-12 text-center">
                         <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-brand-soft text-brand-ink"><Icon name="audit" className="h-6 w-6" /></span>
-                        <p className="mt-3 font-semibold text-ink">{logs.length === 0 ? "No audit events yet" : "No events match these filters"}</p>
-                        <p className="mt-1 text-sm text-ink-3">{logs.length === 0 ? "Changes to your organisation's data will be recorded here." : "Try a different action, record type or date range."}</p>
+                        <p className="mt-3 font-semibold text-ink">{!filtering ? "No audit events yet" : "No events match these filters"}</p>
+                        <p className="mt-1 text-sm text-ink-3">{!filtering ? "Changes to your organisation's data will be recorded here." : "Try a different action, record type or date range."}</p>
                     </div>
                 ) : (
                     <>
@@ -269,7 +293,7 @@ export default function AuditTrail() {
                     </>
                 )}
 
-                {!loading && filtered.length > PAGE_SIZE && (
+                {!loading && total > PAGE_SIZE && (
                     <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
                         <p className="text-xs text-muted">Page {current} of {pages}</p>
                         <div className="flex gap-2">

@@ -9,6 +9,30 @@ export async function getAllGrievances() {
     return res.ok ? { ...res, data: asArray(res.data).map(normalizeGrievance) } : res;
 }
 
+// One page of grievances, filtered and sorted (newest first) by the server.
+export async function getGrievancesPage({ page = 1, pageSize = 10, search, status, severity } = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    const set = (k, v) => {
+        if (v !== undefined && v !== null && String(v).trim() !== "") params.set(k, String(v).trim());
+    };
+    set("search", search);
+    set("status", status);
+    set("severity", severity);
+    const res = await apiFetch(`/api/Grievance/all?${params}`);
+    if (!res.ok) return res;
+    const d = res.data || {};
+    return { ...res, data: { rows: asArray(d.items).map(normalizeGrievance), total: Number(d.totalCount) || 0 } };
+}
+
+// Totals counted by the server: { total, open, inProgress, resolved, escalated }.
+export async function getGrievanceStats() {
+    const res = await apiFetch("/api/Grievance/stats");
+    if (!res.ok) return res;
+    const d = res.data || {};
+    const n = (v) => Number(v) || 0;
+    return { ...res, data: { total: n(d.total), open: n(d.open), inProgress: n(d.inProgress), resolved: n(d.resolved), escalated: n(d.escalated) } };
+}
+
 export async function getMyGrievances() {
     const res = await apiFetch("/api/Grievance/my-grievances");
     return res.ok ? { ...res, data: asArray(res.data).map(normalizeGrievance) } : res;

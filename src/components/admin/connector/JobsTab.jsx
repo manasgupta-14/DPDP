@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { approveJob, isApiBridge, cancelJob, downloadJobFile, dryRunJob, getComplianceJob, getComplianceJobs, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPE_DSAR, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
+import { approveJob, isApiBridge, cancelJob, downloadJobFile, dryRunJob, getComplianceJob, getComplianceJobsPage, getMappingsByDataSource, isJobTypeSupported, JOB_STATUSES, JOB_TYPE_DSAR, JOB_TYPES, labelOf, newIdempotencyKey, parseDryRun, parseStepError, retryJob, RETRY_POLICY, runDueJobs, STEP_STATUSES, toneOf } from "../../../api/connector.js";
 import { formatDate } from "../../../utils/breach.js";
 import { canNow, currentUserId } from "../../../auth/access.js";
 import Alert from "../../shared/Alert.jsx";
@@ -14,6 +14,7 @@ const APPROVABLE = 1;
 const CANCELLABLE = new Set([0, 1, 2, 3, 7]);
 const RETRYABLE = new Set([4, 6]);
 const ACTIVE = new Set([2, 3]);
+const JOBS_PAGE_SIZE = 20;
 
 const pk = (o, ...keys) => {
     for (const k of keys) if (o?.[k] !== undefined && o?.[k] !== null) return o[k];
@@ -318,7 +319,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         </div>
                         {j.status === 7 && j.steps.some((s) => parseStepError(s.error).message) && (
                             <Alert tone="error">
-                                <b>Job blocked: this needs to be fixed</b>
+                                <b>Job blocked: ye theek karna hai</b>
                                 {j.steps.filter((s) => parseStepError(s.error).message).map((s, k) => <span key={s.id ?? k} className="mt-1 block text-sm break-words">{s.dataSourceName ? `${s.dataSourceName}: ` : ""}{parseStepError(s.error).message}</span>)}
                             </Alert>
                         )}
@@ -328,7 +329,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         {j.status === 4 && <Alert tone="warning">Partially completed: some sources finished and some did not. This job does <b>not</b> run again by itself. Fix the cause shown on the failed step, then use <b>Retry job</b>; only failed steps run again.</Alert>}
                         {j.status === 6 && <Alert>Failed (dead-letter). {permanentSteps ? "A step hit a permanent error (mapping, schema, permission or constraint), so retrying alone will not help." : `The job used up its ${RETRY_POLICY.maxAttempts} attempts.`} It does <b>not</b> run again by itself. Fix the cause shown on the step, then use <b>Retry job</b>.</Alert>}
                         {j.status === 8 && <Alert tone="info">Cancelled. Nothing more will run for this job.</Alert>}
-                        {waitingSteps > 0 && <Alert tone="info"><b>Waiting for the source system to respond.</b> {waitingSteps} step{waitingSteps === 1 ? " is" : "s are"} waiting for the other system to answer. Kavach checks again every few minutes and stops waiting after 7 days.</Alert>}
+                        {waitingSteps > 0 && <Alert tone="info"><b>Source system ke jawab ka intezaar.</b> {waitingSteps} step{waitingSteps === 1 ? " is" : "s are"} waiting for the other system to answer. Kavach checks again every few minutes and stops waiting after 7 days.</Alert>}
                         {partialMasks > 0 && <Alert tone="warning"><b>Partial, not full erasure.</b> {partialMasks} mapped column{partialMasks === 1 ? "" : "s"} in these sources use Partial mask, which keeps the last 4 characters of the value. Change the mapping to Row-unique token or Type-safe constant if the value must be fully erased.</Alert>}
                         {verifyGap && <Alert tone="warning"><b>Verification gap.</b> At least one step is Completed but was not verified (no identity key was found for this person in that source). Nothing was changed there and nothing was re-checked, so do not treat it as erased.</Alert>}
                         {j.approvedAt && <p className="text-xs text-ink-3">Approved {formatDate(j.approvedAt)}{j.approvedBy ? ` by ${shortId(j.approvedBy)}` : ""}.</p>}
@@ -363,40 +364,55 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
 export default function JobsTab({ sources, query }) {
     const canRun = canNow(["ComplianceJob.Run"]);
     const [status, setStatus] = useState("");
-    const [state, setState] = useState({ loading: true, rows: [], error: "" });
+    const [state, setState] = useState({ loading: true, rows: [], total: 0, error: "" });
     const [modal, setModal] = useState(null);
     const [flash, setFlash] = useState("");
     const [running, setRunning] = useState(false);
+    const [page, setPage] = useState(1);
+    const [search, setSearch] = useState("");
+
+    // The top search box: wait until typing stops before asking the server.
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setSearch((query || "").trim());
+            setPage(1);
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [query]);
+
+    // Only the current page comes from the server.
+    const fetchPage = useCallback(() => getComplianceJobsPage(status, { page, pageSize: JOBS_PAGE_SIZE, search }), [status, page, search]);
+    const applyPage = (res) => setState(res.ok ? { loading: false, rows: res.data.rows, total: res.data.total, error: "" } : { loading: false, rows: [], total: 0, error: res.error });
 
     const load = useCallback(async () => {
         setState((s) => ({ ...s, loading: true }));
-        const res = await getComplianceJobs(status);
-        setState(res.ok ? { loading: false, rows: res.data, error: "" } : { loading: false, rows: [], error: res.error });
-    }, [status]);
+        applyPage(await fetchPage());
+    }, [fetchPage]);
 
     useEffect(() => {
         let active = true;
-        getComplianceJobs(status).then((res) => { if (active) setState(res.ok ? { loading: false, rows: res.data, error: "" } : { loading: false, rows: [], error: res.error }); });
+        fetchPage().then((res) => { if (active) applyPage(res); });
         return () => { active = false; };
-    }, [status]);
+    }, [fetchPage]);
 
     const principalIds = useMemo(() => state.rows.map((j) => j.dataPrincipalId), [state.rows]);
     const principal = usePrincipalNames(principalIds);
-    const rows = useMemo(() => {
-        const q = (query || "").trim().toLowerCase();
-        return state.rows.filter((j) => !q || [j.id, j.dataPrincipalId, principal(j.dataPrincipalId).label, principal(j.dataPrincipalId).ref, labelOf(JOB_TYPES, j.type), labelOf(JOB_STATUSES, j.status)].some((v) => String(v ?? "").toLowerCase().includes(q)));
-    }, [state.rows, query, principal]);
+    const rows = state.rows;
+    const pages = Math.max(1, Math.ceil(state.total / JOBS_PAGE_SIZE));
+    const current = Math.min(page, pages);
 
+    // While a job on this page is running, refresh this page only (not every job).
     const anyActive = state.rows.some((j) => ACTIVE.has(j.status));
     useEffect(() => {
         if (!anyActive) return undefined;
         let active = true;
         const t = setInterval(async () => {
-            const res = await getComplianceJobs(status);
-            if (active && res.ok) setState({ loading: false, rows: res.data, error: "" });
+            if (document.hidden) return;
+            const res = await fetchPage();
+            if (active && res.ok) applyPage(res);
         }, 6000);
         return () => { active = false; clearInterval(t); };
-    }, [anyActive, status]);
+    }, [anyActive, fetchPage]);
 
     const runDue = async () => {
         setRunning(true);
@@ -413,7 +429,7 @@ export default function JobsTab({ sources, query }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="max-w-3xl text-sm text-ink-3">Every erasure, retention sweep or DSAR export starts with a dry run. Review what would change per data source, then approve to queue it. A background worker picks queued jobs up automatically. You only see and run your own organisation's jobs.</p>
                 <div className="flex flex-wrap items-center gap-2">
-                    <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status" className={`${field} !mt-0 w-48`}>
+                    <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} aria-label="Filter by status" className={`${field} !mt-0 w-48`}>
                         <option value="">All statuses</option>
                         {JOB_STATUSES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
@@ -426,7 +442,7 @@ export default function JobsTab({ sources, query }) {
             <ErrorState error={state.error} onRetry={load} />
             <div className={`${panel} overflow-hidden`}>
                 {state.loading ? <Shimmer rows={4} /> : rows.length === 0 ? (
-                    <Empty title={state.rows.length ? "No jobs match this search" : state.error ? "Jobs could not be loaded" : "No compliance jobs"}>{state.rows.length || state.error ? "Try another search or status." : 'Use "New job" to run the first dry run.'}</Empty>
+                    <Empty title={search || status !== "" ? "No jobs match this search" : state.error ? "Jobs could not be loaded" : "No compliance jobs"}>{search || status !== "" || state.error ? "Try another search or status." : 'Use "New job" to run the first dry run.'}</Empty>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[820px]">
@@ -447,6 +463,15 @@ export default function JobsTab({ sources, query }) {
                                 })}
                             </tbody>
                         </table>
+                    </div>
+                )}
+                {!state.loading && state.total > JOBS_PAGE_SIZE && (
+                    <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-ink-3">
+                        <span>Page {current} of {pages} · {state.total} jobs</span>
+                        <div className="flex gap-2">
+                            <button type="button" className={ghostBtn} disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button>
+                            <button type="button" className={ghostBtn} disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button>
+                        </div>
                     </div>
                 )}
             </div>
