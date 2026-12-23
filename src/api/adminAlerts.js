@@ -1,20 +1,14 @@
-import { getAllIncidents } from "./breach.js";
-import { getAllDpia } from "./dpia.js";
-import { getErasureQueue } from "./retentionPolicy.js";
-import { getBatches } from "./imports.js";
+import { apiFetch } from "./client.js";
 import { getMyPendingCampaigns } from "./campaign.js";
 import { formatDay, typeLabel } from "../utils/campaign.js";
-import { getAllGrievances } from "./grievance.js";
 import { getPrivacyRequestList } from "./privacyRequest.js";
-import { formatDate, isFinished, sameText } from "../utils/breach.js";
+import { formatDate } from "../utils/breach.js";
 import { toTime } from "../utils/audit.js";
 import { getPendingVersions } from "./mappingVersions.js";
 import { getNotifications, getUnreadCount } from "./notifications.js";
 import { canNow } from "../auth/access.js";
 
 const DONE_REQUEST = /^(fulfilled|rejected|withdrawn|expired)$/i;
-const DONE_ERASURE = /complete|done|erased|executed|cancel|fail/i;
-const OPEN_GRIEVANCE = (s) => sameText(s, "open") || sameText(s, "in progress");
 const time = (d) => toTime(d);
 const day = (d) => (d ? formatDate(d) : "");
 
@@ -23,15 +17,21 @@ async function getUnreadNotifications() {
     return count.ok && count.data === 0 ? { ok: true, data: [] } : getNotifications();
 }
 
+// One server call for the heavy sections: the server sends only open items (and at most `take` of each),
+// instead of the browser loading every grievance, incident, DPIA, erasure and import every 30 seconds.
+async function getOpenItems() {
+    const res = await apiFetch("/api/Alerts/admin?take=20");
+    if (!res.ok) return { grievances: null, breaches: null, dpias: null, erasures: null, imports: null };
+    const d = res.data || {};
+    const list = (s) => (s && Array.isArray(s.items) ? s.items : null);
+    return { grievances: list(d.grievances), breaches: list(d.breaches), dpias: list(d.dpias), erasures: list(d.erasures), imports: list(d.imports) };
+}
+
 export async function getAdminAlerts() {
     const skip = { ok: false, denied: true, error: "" };
-    const [grievances, incidents, requests, dpias, erasures, batches, tasks] = await Promise.all([
-        canNow(["Grievances.View"]) ? getAllGrievances() : skip,
-        canNow(["Breaches.View"]) ? getAllIncidents() : skip,
+    const [open, requests, tasks] = await Promise.all([
+        getOpenItems(),
         canNow(["PrivacyRequest.View"]) ? getPrivacyRequestList({ page: 1, pageSize: 25 }) : skip,
-        canNow(["DPIA.View"]) ? getAllDpia() : skip,
-        canNow(["RetentionPolicy.View"]) ? getErasureQueue() : skip,
-        canNow(["Import.View"]) ? getBatches({ status: "Staged" }) : skip,
         getMyPendingCampaigns(),
     ]);
     const items = [];
@@ -48,16 +48,12 @@ export async function getAdminAlerts() {
             }),
         );
     }
-    if (grievances.ok) {
-        grievances.data.filter((g) => g.id && OPEN_GRIEVANCE(g.status)).forEach((g) =>
-            items.push({ kind: "grievance", key: `g-${g.id}`, title: g.subject, meta: ["Grievance", g.status, day(g.createdAt)].filter(Boolean).join(" · "), to: `/dashboard/grievances/${encodeURIComponent(g.id)}`, at: time(g.createdAt) }),
-        );
-    }
-    if (incidents.ok) {
-        incidents.data.filter((i) => i.id && !isFinished(i.status)).forEach((i) =>
-            items.push({ kind: "breach", key: `b-${i.id}`, title: i.title, meta: ["Breach", i.status, day(i.reportedAt)].filter(Boolean).join(" · "), to: `/dashboard/breach?incident=${encodeURIComponent(i.id)}`, at: time(i.reportedAt) }),
-        );
-    }
+    (open.grievances || []).forEach((g) =>
+        items.push({ kind: "grievance", key: `g-${g.id}`, title: g.title || "Untitled grievance", meta: ["Grievance", g.status, day(g.at)].filter(Boolean).join(" · "), to: `/dashboard/grievances/${encodeURIComponent(g.id)}`, at: time(g.at) }),
+    );
+    (open.breaches || []).forEach((i) =>
+        items.push({ kind: "breach", key: `b-${i.id}`, title: i.title, meta: ["Breach", i.status, day(i.at)].filter(Boolean).join(" · "), to: `/dashboard/breach?incident=${encodeURIComponent(i.id)}`, at: time(i.at) }),
+    );
     if (requests.ok) {
         requests.data.rows.filter((r) => r.id && !DONE_REQUEST.test(r.status)).forEach((r) =>
             items.push({
@@ -70,30 +66,23 @@ export async function getAdminAlerts() {
             }),
         );
     }
-    if (dpias.ok) {
-        dpias.data.filter((d) => d.id && /pending|review|submitted/i.test(d.status) && !/approved|rejected|changes/i.test(d.status)).forEach((d) =>
-            items.push({ kind: "dpia", key: `d-${d.id}`, title: d.title, meta: ["DPIA", d.status, day(d.createdAt)].filter(Boolean).join(" · "), to: `/dashboard/dpia/${encodeURIComponent(d.id)}`, at: time(d.createdAt) }),
-        );
-    }
-
-    if (erasures.ok) {
-        erasures.data.filter((e) => e.id && !DONE_ERASURE.test(e.status)).forEach((e) => {
-            const late = /overdue/i.test(e.status);
-            items.push({
-                kind: "erasure",
-                key: `e-${e.id}`,
-                title: `${e.action || "Erasure"} ${e.reference || "record"}`.trim(),
-                meta: ["Retention & erasure", late ? "Overdue" : e.status, e.policy, e.dueDate ? `due ${day(e.dueDate)}` : ""].filter(Boolean).join(" · "),
-                to: "/dashboard/retention",
-                at: late ? Number.MAX_SAFE_INTEGER - 1 : time(e.dueDate),
-            });
+    (open.dpias || []).forEach((d) =>
+        items.push({ kind: "dpia", key: `d-${d.id}`, title: d.title || "Untitled DPIA", meta: ["DPIA", d.status, day(d.at)].filter(Boolean).join(" · "), to: `/dashboard/dpia/${encodeURIComponent(d.id)}`, at: time(d.at) }),
+    );
+    (open.erasures || []).forEach((e) => {
+        const late = /overdue/i.test(e.status);
+        items.push({
+            kind: "erasure",
+            key: `e-${e.id}`,
+            title: `${e.action || "Erasure"} ${e.reference || "record"}`.trim(),
+            meta: ["Retention & erasure", late ? "Overdue" : e.status, e.policy, e.at ? `due ${day(e.at)}` : ""].filter(Boolean).join(" · "),
+            to: "/dashboard/retention",
+            at: late ? Number.MAX_SAFE_INTEGER - 1 : time(e.at),
         });
-    }
-    if (batches.ok) {
-        batches.data.filter((b) => b.id && /staged/i.test(b.status)).forEach((b) =>
-            items.push({ kind: "import", key: `i-${b.id}`, title: b.fileName || "Bulk import", meta: ["Bulk import", "Ready to import", day(b.createdAt)].filter(Boolean).join(" · "), to: "/dashboard/imports", at: time(b.createdAt) }),
-        );
-    }
+    });
+    (open.imports || []).forEach((b) =>
+        items.push({ kind: "import", key: `i-${b.id}`, title: b.title || "Bulk import", meta: ["Bulk import", "Ready to import", day(b.at)].filter(Boolean).join(" · "), to: "/dashboard/imports", at: time(b.at) }),
+    );
 
     const [pending, notes] = await Promise.all([
         canNow(["Mapping.Approve"]) ? getPendingVersions() : skip,

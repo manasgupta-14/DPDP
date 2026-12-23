@@ -84,8 +84,6 @@ function monthBuckets(n = 6, now = new Date()) {
     return out;
 }
 
-const ACTIVE_CONSENT = /active|granted|given|valid|partially/i;
-
 export function buildExecutive(data, now = new Date()) {
     const nowMs = now.getTime();
     const summaryRes = data.summary;
@@ -125,38 +123,25 @@ export function buildExecutive(data, now = new Date()) {
 
     let consent = null;
     if (consents) {
-        const active = consents.filter((c) => ACTIVE_CONSENT.test(String(c.status)) && !/withdraw|expire|declin|denied|reject/i.test(String(c.status)));
-        const purposes = {};
-        consents.forEach((c) =>
-            c.purposes.forEach((p) => {
-                const k = p.name || "Purpose";
-                purposes[k] = purposes[k] || { label: k, allowed: 0, total: 0 };
-                purposes[k].total += 1;
-                if (p.allowed) purposes[k].allowed += 1;
+        // consents is the server summary from /api/Consent/stats.
+        const months = monthBuckets(6, now);
+        const byKey = new Map(
+            consents.months.map((m) => {
+                const d = new Date(m.monthStart);
+                return [`${d.getUTCFullYear()}-${d.getUTCMonth()}`, m];
             }),
         );
-        const months = monthBuckets(6, now);
-        const recorded = months.map(() => 0);
-        const stillActive = months.map(() => 0);
-        consents.forEach((c) => {
-            const t = toTime(c.submittedAt);
-            if (t === null) return;
-            for (let i = months.length - 1; i >= 0; i--) {
-                if (t >= months[i].start) {
-                    recorded[i] += 1;
-                    if (active.includes(c)) stillActive[i] += 1;
-                    break;
-                }
-            }
-        });
+        const recorded = months.map((m) => byKey.get(m.key)?.recorded ?? 0);
+        const stillActive = months.map((m) => byKey.get(m.key)?.stillActive ?? 0);
         consent = {
-            total: consents.length,
-            active: active.length,
-            rate: pct(active.length, consents.length),
-            purposes: Object.values(purposes)
+            total: consents.total,
+            active: consents.active,
+            rate: pct(consents.active, consents.total),
+            purposes: consents.purposes
+                .slice()
                 .sort((a, b) => b.total - a.total)
                 .slice(0, 6)
-                .map((p) => ({ ...p, rate: pct(p.allowed, p.total) })),
+                .map((p) => ({ label: p.name, allowed: p.allowed, total: p.total, rate: pct(p.allowed, p.total) })),
             trend: { labels: months.map((m) => m.label), recorded, stillActive },
         };
     }
@@ -203,8 +188,9 @@ export function buildExecutive(data, now = new Date()) {
         sec.rights = reqStats.total === 0 ? { score: null, detail: "No requests yet" } : reqStats.open === 0 ? { score: 100, detail: "No open requests" } : { score: clampScore(pct(reqStats.onTrack, reqStats.open)), detail: `${reqStats.onTrack}/${reqStats.open} on time`, gap: reqStats.overdue ? `${plural(reqStats.overdue, "rights request")} ${reqStats.overdue === 1 ? "is" : "are"} past the 30-day deadline.` : null };
     }
     if (grievances) {
-        const resolved = grievances.filter((g) => /resolved|closed/i.test(g.status)).length;
-        sec.grievance = grievances.length === 0 ? { score: null, detail: "No grievances yet" } : { score: clampScore(pct(resolved, grievances.length)), detail: `${resolved}/${grievances.length} resolved`, gap: resolved < grievances.length ? `${plural(grievances.length - resolved, "grievance")} still open.` : null };
+        // grievances is the server summary from /api/Grievance/stats.
+        const resolved = grievances.resolved;
+        sec.grievance = grievances.total === 0 ? { score: null, detail: "No grievances yet" } : { score: clampScore(pct(resolved, grievances.total)), detail: `${resolved}/${grievances.total} resolved`, gap: resolved < grievances.total ? `${plural(grievances.total - resolved, "grievance")} still open.` : null };
     }
     if (dpias) {
         const approved = dpias.filter((d) => displayStatus(d.status) === DPIA_STATUS.APPROVED).length;
@@ -293,11 +279,11 @@ export function buildExecutive(data, now = new Date()) {
     const requestTypes = reqStats ? Object.entries(reqStats.byType).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value) : [];
     const grievanceMix = grievances
         ? {
-              total: grievances.length,
-              open: grievances.filter((g) => /^open$/i.test(g.status)).length,
-              progress: grievances.filter((g) => /progress/i.test(g.status)).length,
-              resolved: grievances.filter((g) => /resolved|closed/i.test(g.status)).length,
-              escalated: grievances.filter((g) => /escalat/i.test(g.status)).length,
+              total: grievances.total,
+              open: grievances.open,
+              progress: grievances.inProgress,
+              resolved: grievances.resolved,
+              escalated: grievances.escalated,
           }
         : null;
     const dpiaMix = dpias

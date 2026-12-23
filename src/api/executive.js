@@ -1,12 +1,12 @@
 import { getAllIncidents } from "./breach.js";
 import { getComplianceChecklist } from "./checklist.js";
-import { getConsentRecords } from "./consent.js";
+import { getConsentStats } from "./consent.js";
 import { getDashboardSummary } from "./dashboard.js";
 import { getDataInventory } from "./dataInventory.js";
-import { getDataPrincipalCount } from "./dataPrincipals.js";
+import { getDataPrincipalCount } from "./dataPrincipal.js";
 import { getAllDpia } from "./dpia.js";
-import { getAllGrievances } from "./grievance.js";
-import { getNotices } from "./notices.js";
+import { getGrievanceStats } from "./grievance.js";
+import { getNotices } from "./notice.js";
 import { getPrivacyRequestList } from "./privacyRequest.js";
 import { getRetentionMetrics } from "./retentionPolicy.js";
 import { canNow } from "../auth/access.js";
@@ -18,10 +18,11 @@ export async function loadExecutiveData() {
         summary: getDashboardSummary(),
         incidents: guard(["Breaches.View"], getAllIncidents),
         requests: guard(["PrivacyRequest.View"], () => getPrivacyRequestList({ page: 1, pageSize: 200 })),
-        consents: guard(["Consent.View"], getConsentRecords),
+        // Counts only: the server adds them up instead of sending every consent record.
+        consents: guard(["Consent.View"], () => getConsentStats(6)),
         inventory: guard(["DataInventory.View"], getDataInventory),
         dpia: guard(["DPIA.View"], getAllDpia),
-        grievances: guard(["Grievances.View"], getAllGrievances),
+        grievances: guard(["Grievances.View"], getGrievanceStats),
         notices: guard(["Notices.View"], getNotices),
         retention: guard(["RetentionPolicy.View"], getRetentionMetrics),
         principals: guard(["DataPrincipal.View"], getDataPrincipalCount),

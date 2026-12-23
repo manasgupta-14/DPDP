@@ -1,13 +1,13 @@
 import StatTile from "../../components/shared/StatTile.jsx";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAllGrievances } from "../../api/grievance.js";
+import { getGrievanceStats, getGrievancesPage } from "../../api/grievance.js";
 import { canNow } from "../../auth/access.js";
 import Alert from "../../components/shared/Alert.jsx";
 import NewTag from "../../components/shared/NewTag.jsx";
 import { useNewItems } from "../../utils/newItems.js";
 import { field, ghostBtn, panel } from "../../components/shared/ui.js";
-import { formatDate, severityTone, timeOf } from "../../utils/breach.js";
+import { formatDate, severityTone } from "../../utils/breach.js";
 import { SEVERITIES, STATUSES, grievanceStatusToneLight } from "../../utils/grievance.js";
 
 const PAGE_SIZE = 10;
@@ -16,46 +16,54 @@ const pill = "inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-
 export default function GrievanceList() {
     const { isNew } = useNewItems();
     const [rows, setRows] = useState([]);
+    const [total, setTotal] = useState(0);
+    const [stats, setStats] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
+    const [query, setQuery] = useState("");
     const [status, setStatus] = useState("");
     const [severity, setSeverity] = useState("");
     const [page, setPage] = useState(1);
+    const [reloadKey, setReloadKey] = useState(0);
 
-    const apply = (res) => {
-        if (res.ok) {
-            setRows([...res.data].sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt)));
-            setError("");
-        } else setError(res.error);
-        setLoading(false);
-    };
+    // Wait until typing stops before asking the server.
+    useEffect(() => {
+        const timer = setTimeout(() => setQuery(search.trim()), 350);
+        return () => clearTimeout(timer);
+    }, [search]);
 
-    const load = useCallback(async () => {
-        setLoading(true);
-        apply(await getAllGrievances());
-    }, []);
+    // Only the current page comes from the server.
+    useEffect(() => {
+        let active = true;
+        getGrievancesPage({ page, pageSize: PAGE_SIZE, search: query, status, severity }).then((res) => {
+            if (!active) return;
+            if (res.ok) {
+                setRows(res.data.rows);
+                setTotal(res.data.total);
+                setError("");
+            } else setError(res.error);
+            setLoading(false);
+        });
+        return () => { active = false; };
+    }, [page, query, status, severity, reloadKey]);
 
     useEffect(() => {
         let active = true;
-        getAllGrievances().then((res) => active && apply(res));
+        getGrievanceStats().then((res) => active && res.ok && setStats(res.data));
         return () => { active = false; };
+    }, [reloadKey]);
+
+    const load = useCallback(() => {
+        setLoading(true);
+        setReloadKey((k) => k + 1);
     }, []);
 
-    const openCount = useMemo(() => rows.filter((r) => r.status === "Open").length, [rows]);
-
-    const shown = useMemo(() => {
-        const q = search.trim().toLowerCase();
-        return rows.filter((r) => {
-            if (status && r.status !== status) return false;
-            if (severity && r.severity !== severity) return false;
-            return !q || `${r.referenceId} ${r.subject}`.toLowerCase().includes(q);
-        });
-    }, [rows, search, status, severity]);
-
-    const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+    const all = stats?.total ?? 0;
+    const openCount = stats?.open ?? 0;
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const current = Math.min(page, pages);
-    const visible = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+    const visible = rows;
     const filtered = search || status || severity;
 
     return (
@@ -67,12 +75,12 @@ export default function GrievanceList() {
 
             <Alert action={<button type="button" onClick={load} className="shrink-0 font-semibold text-brand-ink hover:underline">Retry</button>}>{error}</Alert>
 
-            {!loading && rows.length > 0 && (
+            {!loading && all > 0 && (
                 <section aria-label="Summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <StatTile label="All grievances" value={rows.length} total={rows.length} icon="chat" tone="info" hint="Raised by Data Principals" />
-                    <StatTile label="Open" value={openCount} total={rows.length} icon="alert" tone={openCount ? "warn" : "ok"} colorValue hint="Not picked up yet" onClick={() => { setStatus(status === "Open" ? "" : "Open"); setPage(1); }} pressed={status === "Open"} />
-                    <StatTile label="In progress" value={rows.filter((r) => /in progress/i.test(r.status)).length} total={rows.length} icon="refresh" tone="violet" hint="Being worked on" />
-                    <StatTile label="Resolved" value={rows.filter((r) => /resolved|closed/i.test(r.status)).length} total={rows.length} icon="check" tone="ok" colorValue hint="Closed with a reply" />
+                    <StatTile label="All grievances" value={all} total={all} icon="chat" tone="info" hint="Raised by Data Principals" />
+                    <StatTile label="Open" value={openCount} total={all} icon="alert" tone={openCount ? "warn" : "ok"} colorValue hint="Not picked up yet" onClick={() => { setStatus(status === "Open" ? "" : "Open"); setPage(1); }} pressed={status === "Open"} />
+                    <StatTile label="In progress" value={stats.inProgress} total={all} icon="refresh" tone="violet" hint="Being worked on" />
+                    <StatTile label="Resolved" value={stats.resolved} total={all} icon="check" tone="ok" colorValue hint="Closed with a reply" />
                 </section>
             )}
 
@@ -109,7 +117,7 @@ export default function GrievanceList() {
                 {loading ? (
                     <p className="px-5 py-8 text-sm text-ink-3">Loading grievances...</p>
                 ) : visible.length === 0 ? (
-                    <p className="px-5 py-10 text-center text-sm text-ink-3">{rows.length === 0 ? "No grievance has been raised yet." : "No grievance matches these filters."}</p>
+                    <p className="px-5 py-10 text-center text-sm text-ink-3">{!filtered ? "No grievance has been raised yet." : "No grievance matches these filters."}</p>
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[820px] text-left text-sm">
@@ -146,7 +154,7 @@ export default function GrievanceList() {
 
                 {pages > 1 && (
                     <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-ink-3">
-                        <span>Page {current} of {pages} · {shown.length} grievances</span>
+                        <span>Page {current} of {pages} · {total} grievances</span>
                         <div className="flex gap-2">
                             <button type="button" className={ghostBtn} disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button>
                             <button type="button" className={ghostBtn} disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button>
