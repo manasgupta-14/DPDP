@@ -1,8 +1,8 @@
 import StatTile from "../../components/shared/StatTile.jsx";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { getConsentRecord, getConsentRecords, getPurposes } from "../../api/consent.js";
-import { getConsentNotices } from "../../api/notices.js";
+import { getConsentRecord, getConsentRecordsPage, getConsentStats, getPurposes } from "../../api/consent.js";
+import { getConsentNotices } from "../../api/consentNotice.js";
 import ConsentDetailModal from "../../components/admin/consent/ConsentDetailModal.jsx";
 import ConsentTable from "../../components/admin/consent/ConsentTable.jsx";
 import { dkAlert, dkBtn, dkCard, dkInput, dkPage } from "../../components/admin/consent/styles.js";
@@ -22,6 +22,11 @@ function Filter({ label, children }) {
 export default function ConsentManagement() {
     const { query } = useOutletContext() || { query: "" };
     const [records, setRecords] = useState([]);
+    const [total, setTotal] = useState(0);
+    const [stats, setStats] = useState(null);
+    const [search, setSearch] = useState("");
+    const [exporting, setExporting] = useState(false);
+    const [history, setHistory] = useState({ id: null, versions: null });
     const [purposes, setPurposes] = useState([]);
     const [notices, setNotices] = useState({ loading: true, list: [] });
     const [loading, setLoading] = useState(true);
@@ -39,12 +44,24 @@ export default function ConsentManagement() {
         return () => clearTimeout(timer);
     }, [draft, filters.reference]);
 
+    // The top search box: wait until typing stops before asking the server.
+    useEffect(() => {
+        const q = (query || "").trim();
+        const timer = setTimeout(() => {
+            setSearch(q);
+            setPage(1);
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [query]);
+
+    // Only the current page comes from the server.
     useEffect(() => {
         let active = true;
-        getConsentRecords(filters).then((res) => {
+        getConsentRecordsPage(filters, { page, pageSize: PAGE_SIZE, search }).then((res) => {
             if (!active) return;
             if (res.ok) {
-                setRecords(withVersions(res.data));
+                setRecords(withVersions(res.data.rows));
+                setTotal(res.data.total);
                 setError("");
             } else {
                 setError(res.error);
@@ -55,7 +72,33 @@ export default function ConsentManagement() {
         return () => {
             active = false;
         };
-    }, [filters, reloadKey]);
+    }, [filters, page, search, reloadKey]);
+
+    useEffect(() => {
+        let active = true;
+        getConsentStats(1).then((res) => {
+            if (active && res.ok) setStats(res.data);
+        });
+        return () => {
+            active = false;
+        };
+    }, [reloadKey]);
+
+    // Older versions of the opened record can be on other pages, so they are fetched by its reference.
+    useEffect(() => {
+        const row = records.find((r) => r.id === openId);
+        if (!row?.reference) return undefined;
+        let active = true;
+        getConsentRecordsPage({ reference: row.reference }, { page: 1, pageSize: 50 }).then((res) => {
+            if (!active || !res.ok) return;
+            const same = res.data.rows.filter((r) => r.reference === row.reference);
+            const versions = withVersions(same).find((r) => r.id === row.id)?.versions;
+            if (versions) setHistory({ id: row.id, versions });
+        });
+        return () => {
+            active = false;
+        };
+    }, [openId, records]);
 
     useEffect(() => {
         let active = true;
@@ -94,16 +137,11 @@ export default function ConsentManagement() {
         setReloadKey((k) => k + 1);
     }, []);
 
-    const filtered = useMemo(() => {
-        const q = (query || "").trim().toLowerCase();
-        if (!q) return records;
-        return records.filter((r) => [r.reference, r.receiptId, r.principalId, r.status, r.channel, ...r.purposes.map((p) => p.name)].some((v) => v && String(v).toLowerCase().includes(q)));
-    }, [records, query]);
-
-    const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const current = Math.min(page, pages);
-    const slice = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-    const listed = records.find((r) => r.id === openId) || null;
+    const slice = records;
+    const found = records.find((r) => r.id === openId) || null;
+    const listed = found && history.id === found.id ? { ...found, versions: history.versions } : found;
     const fetched = detail.id === openId ? detail : null;
     const selected = listed && fetched?.record
         ? { ...listed, ...Object.fromEntries(Object.entries(fetched.record).filter(([, v]) => v !== null && v !== undefined && v !== "")), id: listed.id, versions: listed.versions, purposes: usablePurposes(fetched.record.purposes) ? fetched.record.purposes : listed.purposes }
@@ -121,7 +159,22 @@ export default function ConsentManagement() {
         setPage(1);
     };
 
-    const exportCsv = () => downloadCsv(consentsToCsv(filtered), `consent-register-${new Date().toISOString().slice(0, 10)}.csv`);
+    // Export what the filters match, page by page (at most 10,000 records).
+    const exportCsv = async () => {
+        setExporting(true);
+        const all = [];
+        for (let p = 1; p <= 20; p++) {
+            const res = await getConsentRecordsPage(filters, { page: p, pageSize: 500, search });
+            if (!res.ok) {
+                setError(res.error);
+                break;
+            }
+            all.push(...res.data.rows);
+            if (all.length >= res.data.total || res.data.rows.length < 500) break;
+        }
+        setExporting(false);
+        if (all.length > 0) downloadCsv(consentsToCsv(withVersions(all)), `consent-register-${new Date().toISOString().slice(0, 10)}.csv`);
+    };
 
     return (
         <div className={`${dkPage} space-y-5`} style={{ animation: "pg-rise .6s ease-out both" }}>
@@ -134,9 +187,9 @@ export default function ConsentManagement() {
                     <button type="button" onClick={reload} disabled={loading || refreshing} aria-label="Refresh" className={`${dkBtn} w-9 px-0`}>
                         <Icon name="refresh" className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
                     </button>
-                    <button type="button" onClick={exportCsv} disabled={loading || filtered.length === 0} className={dkBtn}>
+                    <button type="button" onClick={exportCsv} disabled={loading || exporting || total === 0} className={dkBtn}>
                         <Icon name="download" className="h-4 w-4" />
-                        Export register (CSV)
+                        {exporting ? "Exporting..." : "Export register (CSV)"}
                     </button>
                 </div>
             </div>
@@ -148,12 +201,12 @@ export default function ConsentManagement() {
                 </div>
             )}
 
-            {!loading && records.length > 0 && (
+            {!loading && stats && stats.total > 0 && (
                 <section aria-label="Summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <StatTile label="Consent records" value={records.length} total={records.length} icon="consent" tone="info" hint="All channels" />
-                    <StatTile label="Active" value={records.filter((r) => /active|granted|partial/i.test(String(r.status))).length} total={records.length} icon="check" tone="ok" colorValue hint="Consent still in force" />
-                    <StatTile label="Withdrawn" value={records.filter((r) => /withdraw/i.test(String(r.status))).length} total={records.length} icon="refresh" tone="warn" colorValue hint="Taken back by the person" />
-                    <StatTile label="Expired or declined" value={records.filter((r) => /expire|declin|denied|reject/i.test(String(r.status))).length} total={records.length} icon="x" tone="bad" colorValue hint="No longer valid" />
+                    <StatTile label="Consent records" value={stats.total} total={stats.total} icon="consent" tone="info" hint="All channels" />
+                    <StatTile label="Active" value={stats.active} total={stats.total} icon="check" tone="ok" colorValue hint="Consent still in force" />
+                    <StatTile label="Withdrawn" value={stats.withdrawn} total={stats.total} icon="refresh" tone="warn" colorValue hint="Taken back by the person" />
+                    <StatTile label="Expired or declined" value={stats.expiredOrDeclined} total={stats.total} icon="x" tone="bad" colorValue hint="No longer valid" />
                 </section>
             )}
 
@@ -192,7 +245,7 @@ export default function ConsentManagement() {
 
             {loading ? (
                 <div className={`${dkCard} space-y-2 p-4`} aria-busy="true">{[0, 1, 2, 3].map((i) => <div key={i} className="h-12 pg-shimmer rounded-lg" />)}</div>
-            ) : filtered.length === 0 ? (
+            ) : total === 0 ? (
                 <div className={`${dkCard} px-5 py-12 text-center`}>
                     <p className="text-sm font-semibold text-ink">{hasFilters || query ? "No records match these filters" : "No consent records yet"}</p>
                     <p className="mt-1 text-xs text-ink-3">{hasFilters || query ? "Try changing or clearing the filters." : "Consent records appear here once users answer the consent popup or their My Consents page."}</p>
@@ -201,9 +254,9 @@ export default function ConsentManagement() {
                 <ConsentTable rows={slice} notices={notices.list} noticesLoading={notices.loading} onOpen={(r) => setOpenId(r.id)} />
             )}
 
-            {!loading && filtered.length > 0 && (
+            {!loading && total > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-3">
-                    <p>Showing {slice.length} of {filtered.length}{filtered.length !== records.length ? ` (${records.length} loaded)` : ""} · Page {current} of {pages}</p>
+                    <p>Showing {slice.length} of {total.toLocaleString()} · Page {current} of {pages}</p>
                     {pages > 1 && (
                         <div className="flex gap-2">
                             <button type="button" onClick={() => setPage(current - 1)} disabled={current === 1} className={dkBtn}>Previous</button>

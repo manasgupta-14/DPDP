@@ -80,6 +80,45 @@ export async function getMyConsent(dataPrincipalId, knownPurposes) {
 
 export const getConsentHistory = (dataPrincipalId, knownPurposes) => fetchHistory(dataPrincipalId, knownPurposes, { withRecordId: true });
 
+// Dashboard numbers counted by the server: { total, active, withdrawn, expiredOrDeclined, purposes[], months[] }.
+export async function getConsentStats(months = 6) {
+    const res = await apiFetch(`/api/Consent/stats?months=${encodeURIComponent(months)}`);
+    if (!res.ok) return res;
+    const d = res.data || {};
+    return {
+        ...res,
+        data: {
+            total: Number(d.total) || 0,
+            active: Number(d.active) || 0,
+            withdrawn: Number(d.withdrawn) || 0,
+            expiredOrDeclined: Number(d.expiredOrDeclined) || 0,
+            purposes: asArray(d.purposes).map((p) => ({ name: p.name || "Purpose", total: Number(p.total) || 0, allowed: Number(p.allowed) || 0 })),
+            months: asArray(d.months).map((m) => ({ monthStart: m.monthStart, recorded: Number(m.recorded) || 0, stillActive: Number(m.stillActive) || 0 })),
+        },
+    };
+}
+
+// One page of the consent register, filtered by the server. search matches reference, receipt,
+// the person's id or a purpose name.
+export async function getConsentRecordsPage(filters = {}, { page = 1, pageSize = 10, search = "" } = {}) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    const set = (key, value) => {
+        if (value !== undefined && value !== null && String(value).trim() !== "") params.set(key, String(value).trim());
+    };
+    set("reference", filters.reference);
+    set("status", filters.status);
+    set("purpose", filters.purpose);
+    set("channel", filters.channel);
+    set("fromDate", filters.from);
+    set("toDate", filters.to);
+    set("search", search);
+    const [res, list] = await Promise.all([apiFetch(`/api/Consent/records?${params}`), getPurposes({ includeInactive: true })]);
+    const known = list.ok ? list.data : [];
+    if (!res.ok) return res;
+    const d = res.data || {};
+    return { ...res, data: { rows: asArray(d.items).map((r, i) => normalizeConsentRecord(r, i, known)), total: Number(d.totalCount) || 0 } };
+}
+
 export async function getConsentRecords(filters = {}) {
     const params = new URLSearchParams();
     const set = (key, value) => {
