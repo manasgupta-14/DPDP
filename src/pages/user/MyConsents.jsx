@@ -234,6 +234,8 @@ export default function MyConsents() {
                                             <p className="font-semibold text-ink">{questionFor(p)}</p>
                                             <Pill label={label} />
                                         </div>
+                                        {p.description?.trim() && <p className="mt-2 max-w-3xl break-words text-sm text-ink-3">{p.description}</p>}
+                                        {!!p.categories?.length && <p className="mt-1 break-words text-sm text-ink-2"><span className="font-semibold">Data used:</span> {p.categories.map((c) => c.name).join(", ")}</p>}
                                         {p.mandatory && <p className="mt-1 text-xs text-muted">Needed to run your account, so this is always on.</p>}
                                     </div>
                                     {!p.mandatory && (
