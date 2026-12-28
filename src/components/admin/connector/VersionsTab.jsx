@@ -24,11 +24,16 @@ async function fetchWaiting(sources, canApprove) {
 export default function VersionsTab({ sources, query }) {
     const canManage = canNow(["Mapping.Manage"]);
     const canApprove = canNow(["Mapping.Approve"]);
-    const [sourceId, setSourceId] = useState("");
-    const [status, setStatus] = useState({ loading: false, data: null, error: "" });
-    const [list, setList] = useState({ loading: false, rows: [], error: "" });
+    const [chosenId, setSourceId] = useState("");
+    const sourceId = chosenId || (sources.rows.length === 1 ? sources.rows[0].id : "");
+    const [fetchedStatus, setStatus] = useState({ loading: false, data: null, error: "" });
+    const [fetchedList, setList] = useState({ loading: false, rows: [], error: "" });
     const [modal, setModal] = useState(null);
     const [flash, setFlash] = useState("");
+
+    const pending = !!sourceId && !fetchedStatus.data && !fetchedStatus.error;
+    const status = pending ? { ...fetchedStatus, loading: true } : fetchedStatus;
+    const list = useMemo(() => (pending ? { ...fetchedList, loading: true } : fetchedList), [pending, fetchedList]);
 
     const [waiting, setWaiting] = useState([]);
 
@@ -45,9 +50,18 @@ export default function VersionsTab({ sources, query }) {
         setList(s2.ok ? { loading: false, rows: s2.data, error: "" } : { loading: false, rows: [], error: s2.error });
     }, []);
 
-    const pickSource = (id) => { setSourceId(id); setStatus({ loading: false, data: null, error: "" }); setList({ loading: false, rows: [], error: "" }); setFlash(""); if (id) loadAll(id); };
+    const pickSource = (id) => { if (id === sourceId) return; setSourceId(id); setStatus({ loading: false, data: null, error: "" }); setList({ loading: false, rows: [], error: "" }); setFlash(""); };
 
-    useEffect(() => { if (sources.rows.length === 1 && !sourceId) pickSource(sources.rows[0].id); }, [sources.rows]);
+    useEffect(() => {
+        if (!sourceId) return undefined;
+        let active = true;
+        Promise.all([getVersionStatus(sourceId), getVersions(sourceId)]).then(([s1, s2]) => {
+            if (!active) return;
+            setStatus(s1.ok ? { loading: false, data: s1.data, error: "" } : { loading: false, data: null, error: s1.error });
+            setList(s2.ok ? { loading: false, rows: s2.data, error: "" } : { loading: false, rows: [], error: s2.error });
+        });
+        return () => { active = false; };
+    }, [sourceId]);
 
     useEffect(() => {
         let active = true;

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import Alert from "../../components/shared/Alert.jsx";
 import { canNow } from "../../auth/access.js";
@@ -10,6 +9,7 @@ import LegalHoldsTab from "../../components/admin/connector/LegalHoldsTab.jsx";
 import MappingsTab from "../../components/admin/connector/MappingsTab.jsx";
 import VersionsTab from "../../components/admin/connector/VersionsTab.jsx";
 import SyncTab from "../../components/admin/connector/SyncTab.jsx";
+import ErasureTasksTab from "../../components/admin/connector/ErasureTasksTab.jsx";
 import { useDataSources } from "../../components/admin/connector/helpers.js";
 
 const TABS = [
@@ -20,13 +20,14 @@ const TABS = [
     ["identity", "Identity links", ["IdentityMap.Manage"]],
     ["holds", "Legal holds", ["ComplianceJob.View"]],
     ["jobs", "Compliance jobs", ["ComplianceJob.View"]],
+    ["tasks", "Erasure tasks", ["ComplianceJob.View"]],
 ];
 
 export default function DataConnectors() {
     const { query = "" } = useOutletContext() || {};
-    const [params] = useSearchParams();
+    const [params, setParams] = useSearchParams();
     const visible = TABS.filter(([, , perm]) => canNow(perm));
-    const [picked, setTab] = useState(() => (TABS.some(([key]) => key === params.get("tab")) ? params.get("tab") : "sources"));
+    const picked = TABS.some(([key]) => key === params.get("tab")) ? params.get("tab") : "sources";
     const tab = visible.some(([key]) => key === picked) ? picked : visible[0]?.[0];
     const sources = useDataSources();
     const canSeeSources = canNow(["DataSource.View"]);
@@ -40,7 +41,7 @@ export default function DataConnectors() {
 
             <div className="flex gap-1 overflow-x-auto border-b border-line" role="tablist" aria-label="Sections">
                 {visible.map(([key, label]) => (
-                    <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition ${tab === key ? "border-brand text-brand-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
+                    <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setParams({ tab: key }, { replace: true })} className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold transition ${tab === key ? "border-brand text-brand-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
                         {label}
                     </button>
                 ))}
@@ -56,6 +57,7 @@ export default function DataConnectors() {
             {tab === "versions" && <VersionsTab sources={sources} query={query} />}
             {tab === "sync" && <SyncTab sources={sources} />}
             {tab === "identity" && <IdentityTab sources={sources} />}
+            {tab === "tasks" && <ErasureTasksTab />}
             {tab === "holds" && <LegalHoldsTab sources={sources} query={query} />}
         </div>
     );

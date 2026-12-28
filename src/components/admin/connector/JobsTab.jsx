@@ -11,7 +11,7 @@ import { shortId, usePrincipalNames } from "./helpers.js";
 import { only } from "../../../utils/validate.js";
 
 const APPROVABLE = 1;
-const CANCELLABLE = new Set([0, 1, 2, 3, 7]);
+const CANCELLABLE = new Set([0, 1, 2, 3, 7, 9]);
 const RETRYABLE = new Set([4, 6]);
 const ACTIVE = new Set([2, 3]);
 const JOBS_PAGE_SIZE = 20;
@@ -328,6 +328,7 @@ function JobDetail({ jobId, sources, onClose, onChanged }) {
                         {j.status === 3 && <Alert tone="info">Running. If you cancel it now, the worker notices at its next check and stops without changing the job any further.</Alert>}
                         {j.status === 4 && <Alert tone="warning">Partially completed: some sources finished and some did not. This job does <b>not</b> run again by itself. Fix the cause shown on the failed step, then use <b>Retry job</b>; only failed steps run again.</Alert>}
                         {j.status === 6 && <Alert>Failed (dead-letter). {permanentSteps ? "A step hit a permanent error (mapping, schema, permission or constraint), so retrying alone will not help." : `The job used up its ${RETRY_POLICY.maxAttempts} attempts.`} It does <b>not</b> run again by itself. Fix the cause shown on the step, then use <b>Retry job</b>.</Alert>}
+                        {j.status === 9 && <Alert tone="warning">Waiting for a system owner to erase the data. Open the Erasure tasks tab to see what to do and mark it done.</Alert>}
                         {j.status === 8 && <Alert tone="info">Cancelled. Nothing more will run for this job.</Alert>}
                         {waitingSteps > 0 && <Alert tone="info"><b>Source system ke jawab ka intezaar.</b> {waitingSteps} step{waitingSteps === 1 ? " is" : "s are"} waiting for the other system to answer. Kavach checks again every few minutes and stops waiting after 7 days.</Alert>}
                         {partialMasks > 0 && <Alert tone="warning"><b>Partial, not full erasure.</b> {partialMasks} mapped column{partialMasks === 1 ? "" : "s"} in these sources use Partial mask, which keeps the last 4 characters of the value. Change the mapping to Row-unique token or Type-safe constant if the value must be fully erased.</Alert>}

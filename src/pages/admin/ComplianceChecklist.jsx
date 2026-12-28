@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getComplianceChecklist } from "../../api/checklist.js";
-import { C, CountUp, Ring } from "../../components/charts/kit.jsx";
+import { CountUp, Ring } from "../../components/charts/kit.jsx";
+import { C } from "../../components/charts/core.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
 

@@ -78,6 +78,7 @@ export const JOB_STATUSES = [
     { value: 6, key: "Failed", label: "Failed", tone: "bad" },
     { value: 7, key: "Blocked", label: "Blocked", tone: "bad" },
     { value: 8, key: "Cancelled", label: "Cancelled", tone: "muted" },
+    { value: 9, key: "AwaitingAction", label: "Awaiting action", tone: "warn" },
 ];
 export const STEP_STATUSES = [
     { value: 0, key: "Pending", label: "Pending", tone: "muted" },
@@ -87,6 +88,7 @@ export const STEP_STATUSES = [
     { value: 4, key: "Failed", label: "Failed", tone: "bad" },
     { value: 5, key: "Blocked", label: "Blocked", tone: "bad" },
     { value: 6, key: "WaitingForSource", label: "Source system ke jawab ka intezaar", tone: "info" },
+    { value: 7, key: "AwaitingAction", label: "Awaiting action", tone: "warn" },
 ];
 
 const toNum = (table, v, fallback = 0) => {

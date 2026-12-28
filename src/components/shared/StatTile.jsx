@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
-import { CountUp, fmtNum, useFloatTip, useInView } from "../charts/kit.jsx";
+import { CountUp } from "../charts/kit.jsx";
+import { fmtNum, useInView } from "../charts/core.js";
+import { useFloatTip } from "../charts/floatTip.js";
 import Icon from "./Icon.jsx";
 
 const TONES = {

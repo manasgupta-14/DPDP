@@ -1,4 +1,5 @@
-import { AreaChart, ChartTable, ColumnChart, SERIES } from "../../charts/kit.jsx";
+import { AreaChart, ChartTable, ColumnChart } from "../../charts/kit.jsx";
+import { SERIES } from "../../charts/core.js";
 
 export { ChartTable };
 

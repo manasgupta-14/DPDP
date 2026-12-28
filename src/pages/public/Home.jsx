@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ADMIN_REGISTER_ENABLED, getSession, homePath, isAdmin, roleInfo } from "../../auth/authStore.js";
-import { CountUp, useInView } from "../../components/charts/kit.jsx";
+import { CountUp } from "../../components/charts/kit.jsx";
+import { useInView } from "../../components/charts/core.js";
 import { Logo } from "../../components/shared/Brand.jsx";
 import { CAPABILITIES, CLOCKS, COMPARE_PAIRS, ECOSYSTEM, FAQ, FEATURES, ICONS, MILESTONES, ROTATING_WORDS, STATS, STEPS } from "../../components/public/home/data.js";
 

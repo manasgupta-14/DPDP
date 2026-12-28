@@ -1,68 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-
-export const C = {
-    brand: "var(--kc-1)",
-    teal: "var(--kc-2)",
-    amber: "var(--kc-3)",
-    red: "var(--kc-4)",
-    violet: "var(--kc-5)",
-    sky: "var(--kc-6)",
-    pink: "var(--kc-7)",
-    lime: "var(--kc-8)",
-    indigo: "var(--kc-9)",
-    orange: "var(--kc-10)",
-    ok: "var(--kc-ok)",
-    warn: "var(--kc-warn)",
-    bad: "var(--kc-bad)",
-    track: "var(--k-track)",
-    muted: "var(--k-faint)",
-};
-export const SERIES = [C.brand, C.teal, C.amber, C.red, C.violet, C.sky];
-
-const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, Number(v) || 0));
-export const fmtNum = (v) => Number(v || 0).toLocaleString("en-IN", { maximumFractionDigits: 1 });
-
-export function useInView({ replay = true, threshold = 0.25 } = {}) {
-    const ref = useRef(null);
-    const noObserver = typeof IntersectionObserver === "undefined";
-    const [inView, setInView] = useState(noObserver);
-    useEffect(() => {
-        const el = ref.current;
-        if (!el || noObserver) return undefined;
-        const io = new IntersectionObserver(
-            ([e]) => {
-                if (e.isIntersecting) setInView(true);
-                else if (replay && e.intersectionRatio === 0) setInView(false);
-            },
-            { threshold: [0, threshold] },
-        );
-        io.observe(el);
-        return () => io.disconnect();
-    }, [replay, threshold, noObserver]);
-    return [ref, inView];
-}
-
-export function useCountUp(value, active, duration = 1100) {
-    const target = Number(value) || 0;
-    const [shown, setShown] = useState(0);
-    const skip = typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 1023px), (pointer: coarse), (prefers-reduced-motion: reduce)").matches;
-    useEffect(() => {
-        if (!active || skip) return undefined;
-        let raf = 0;
-        const start = performance.now();
-        const tick = (now) => {
-            const t = Math.max(0, Math.min(1, (now - start) / duration));
-            const eased = 1 - Math.pow(1 - t, 3);
-            setShown(target * eased);
-            if (t < 1) raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(raf);
-    }, [target, active, duration, skip]);
-    if (skip) return active ? target : 0;
-    return active ? shown : 0;
-}
+import { C, SERIES, clamp, fmtNum, useInView, useCountUp } from "./core.js";
+import { useAutoClear, useFloatTip } from "./floatTip.js";
 
 export function CountUp({ value, decimals = 0, prefix = "", suffix = "", className = "" }) {
     const [ref, inView] = useInView();
@@ -118,84 +56,6 @@ function curve(pts) {
         d += `C${pts[i].x + h},${pts[i].y + t[i] * h} ${pts[i + 1].x - h},${pts[i + 1].y - t[i + 1] * h} ${pts[i + 1].x},${pts[i + 1].y}`;
     }
     return d;
-}
-
-function TipBody({ title, rows }) {
-    return (
-        <>
-            {title && <p className="font-semibold text-ink">{title}</p>}
-            {rows.map((r, ki) => (
-                <p key={`${r.name}-${ki}`} className="mt-1 flex items-center justify-between gap-3 text-ink-3">
-                    <span className="inline-flex items-center gap-1.5">
-                        <i className="h-2 w-2 rounded-full" style={{ background: r.color }} />
-                        {r.name}
-                    </span>
-                    <b className="tabular-nums text-ink">{r.display ?? fmtNum(r.value)}</b>
-                </p>
-            ))}
-        </>
-    );
-}
-
-const isTouchDevice = () => typeof window !== "undefined" && !!window.matchMedia?.("(hover: none), (pointer: coarse)").matches;
-
-function useAutoClear(active, clear, holderRef, delay = 2600) {
-    useEffect(() => {
-        if (!active || !isTouchDevice()) return undefined;
-        const timer = setTimeout(clear, delay);
-        const onOutside = (e) => {
-            const holder = holderRef?.current;
-            if (!holder || !holder.contains(e.target)) clear();
-        };
-        const onScroll = () => clear();
-        document.addEventListener("touchstart", onOutside, { passive: true });
-        document.addEventListener("mousedown", onOutside);
-        window.addEventListener("scroll", onScroll, { passive: true, capture: true });
-        return () => {
-            clearTimeout(timer);
-            document.removeEventListener("touchstart", onOutside);
-            document.removeEventListener("mousedown", onOutside);
-            window.removeEventListener("scroll", onScroll, { capture: true });
-        };
-    }, [active, clear, holderRef, delay]);
-}
-
-export function useFloatTip() {
-    const [pos, setPos] = useState(null);
-    const holder = useRef(null);
-    const clear = useCallback(() => setPos(null), []);
-    useAutoClear(pos, clear, holder);
-    const at = (e, x, y) => {
-        holder.current = e.currentTarget;
-        setPos({ x, y });
-    };
-    const bind = {
-        onMouseMove: (e) => at(e, e.clientX, e.clientY),
-        onMouseLeave: clear,
-        onTouchStart: (e) => {
-            const t = e.touches?.[0];
-            if (t) at(e, t.clientX, t.clientY);
-        },
-        onTouchMove: (e) => {
-            const t = e.touches?.[0];
-            if (t) at(e, t.clientX, t.clientY);
-        },
-        onTouchCancel: clear,
-    };
-    const render = (content) => {
-        if (!pos || !content || typeof document === "undefined") return null;
-        const vw = window.innerWidth;
-        const width = Math.min(220, vw - 16);
-        const left = Math.max(8, Math.min(pos.x + 14 + width > vw ? pos.x - width - 14 : pos.x + 14, vw - width - 8));
-        const top = Math.max(8, pos.y - 12);
-        return createPortal(
-            <div className="kc-tip kc-tip-float" style={{ position: "fixed", left, top, maxWidth: width, pointerEvents: "none", transform: "translateY(-100%)" }} role="tooltip">
-                <TipBody {...content} />
-            </div>,
-            document.body
-        );
-    };
-    return [bind, render, pos];
 }
 
 export function Ring({ value, size = 132, stroke = 12, color = C.brand, children, label, name, tip, unit = "" }) {
@@ -416,8 +276,6 @@ export function AreaChart({ labels, series, height = 220, area = true, yFormat =
         </div>
     );
 }
-
-export const BAR3D = [C.brand, C.violet, C.teal, C.amber, C.pink, C.lime, C.orange, C.sky];
 
 export function ColumnChart({ labels, series, height = 230, stacked = false, ariaLabel, barColors, percent }) {
     const [wrapRef, width] = useWidth();
