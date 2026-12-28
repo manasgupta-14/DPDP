@@ -1,7 +1,7 @@
 import { Navigate, Route } from "react-router-dom";
 import ProtectedRoute from "../auth/ProtectedRoute.jsx";
 import RouteGuard from "../auth/RouteGuard.jsx";
-import { AddUsers, AdminLayout, AdminProfile, AdminTasks, BulkImport, DataIngestion, Campaigns, ConnectorInventory, Dashboard, DataConnectors, MappingApprovals, DataSourceNew, DataPrincipals, DpiaDetail, DpiaForm, DpiaList, GrievanceDetail, GrievanceList, AuditTrail, BreachManagement, ConsentManagement, DataInventory, NoticeBuilder, PrivacyRequests, ComplianceChecklist, RulesActs, NoticeEditor, Notices, OrgUnits, PrivacyRequestDetail, Purposes, Reports, Retention, RoleEditor, RolesPermissions, Staff } from "./lazyPages.js";
+import { AddUsers, AdminLayout, AdminProfile, AdminTasks, BulkImport, DataIngestion, Campaigns, ConnectorInventory, Dashboard, DataConnectors, MappingApprovals, DataSourceNew, DataPrincipals, DpiaDetail, DpiaForm, DpiaList, GrievanceDetail, GrievanceList, AuditTrail, BreachManagement, ConsentManagement, DataInventory, NoticeBuilder, PrivacyRequests, ComplianceChecklist, RulesActs, NoticeEditor, Notices, OrgUnits, PrivacyRequestDetail, Purposes, Reports, Retention, RoleEditor, RolesPermissions, Staff, WithdrawalTracking } from "./lazyPages.js";
 
 export default function adminRoutes() {
     return (
@@ -24,6 +24,7 @@ export default function adminRoutes() {
             <Route path="roles/new" element={<RoleEditor mode="new" />} />
             <Route path="roles/:id" element={<RoleEditor mode="view" />} />
             <Route path="roles/:id/edit" element={<RoleEditor mode="edit" />} />
+            <Route path="withdrawals" element={<WithdrawalTracking />} />
             <Route path="data-principals" element={<DataPrincipals />} />
             <Route path="principals" element={<DataPrincipals />} />
             <Route path="purposes" element={<Purposes />} />

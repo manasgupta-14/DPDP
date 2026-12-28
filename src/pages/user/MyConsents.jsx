@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getConsentHistory, getPurposes, recordConsent, withdrawConsent } from "../../api/consent.js";
+import { getConsentHistory, getPurposes, recordConsent } from "../../api/consent.js";
 import { getProfile, isDataPrincipal } from "../../auth/authStore.js";
 import Alert from "../../components/shared/Alert.jsx";
 import Icon from "../../components/shared/Icon.jsx";
+import WithdrawModal from "../../components/shared/WithdrawModal.jsx";
 import RowDetail, { RowLink } from "../../components/shared/RowDetail.jsx";
 import { useRowDetail } from "../../components/shared/useRowDetail.js";
 import { field, ghostBtn, panel, primaryBtn } from "../../components/shared/ui.js";
@@ -163,21 +164,6 @@ export default function MyConsents() {
         load();
     };
 
-    const withdrawAll = async () => {
-        setBusyId("all");
-        setNotice("");
-        setError("");
-        const res = await withdrawConsent(latest.id);
-        setBusyId("");
-        setConfirmWithdraw(false);
-        if (!res.ok) {
-            setError(res.error);
-            return;
-        }
-        setNotice("You withdrew all your consent. None of your details will be used.");
-        load();
-    };
-
     if (!principalId) {
         return <Alert>We could not identify your account. Please sign out and sign in again.</Alert>;
     }
@@ -253,15 +239,7 @@ export default function MyConsents() {
 
                 {!loading && latest && !withdrawn && (
                     <div className="flex flex-wrap items-center gap-3 pt-1">
-                        {confirmWithdraw ? (
-                            <>
-                                <span className="text-sm text-ink-2">Withdraw all your consent?</span>
-                                <button type="button" onClick={withdrawAll} disabled={!!busyId} className="text-sm font-semibold text-bad-ink hover:underline disabled:opacity-60">{busyId === "all" ? "Withdrawing..." : "Yes, withdraw all"}</button>
-                                <button type="button" onClick={() => setConfirmWithdraw(false)} disabled={!!busyId} className="text-sm font-semibold text-ink-3 hover:underline">Cancel</button>
-                            </>
-                        ) : (
-                            <button type="button" onClick={() => setConfirmWithdraw(true)} className={`${ghostBtn} text-bad-ink`}>Withdraw all consent</button>
-                        )}
+                        <button type="button" onClick={() => setConfirmWithdraw(true)} disabled={!!busyId} className={`${ghostBtn} text-bad-ink`}>Withdraw consent</button>
                     </div>
                 )}
             </section>
@@ -350,6 +328,9 @@ export default function MyConsents() {
                         </div>
                     )}
                 </section>
+            )}
+            {confirmWithdraw && latest && (
+                <WithdrawModal recordId={latest.id} purposes={allowedPurposes(latest)} onClose={() => setConfirmWithdraw(false)} onDone={(msg) => { setNotice(msg); load(); }} />
             )}
             <RowDetail row={detail} onClose={closeDetail} />
         </div>
