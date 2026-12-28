@@ -13,6 +13,7 @@ const ALL_ADMIN_SECTIONS = [
         label: "Consent",
         items: [
             { to: "/dashboard/consent", label: "Consent records", icon: "consent", tone: "blue", perm: ["Consent.View"] },
+            { to: "/dashboard/withdrawals", label: "Withdrawal tracking", icon: "share", tone: "teal", perm: ["Audit.View"] },
             { to: "/dashboard/data-principals", label: "Data principals", icon: "userCheck", tone: "violet", perm: ["DataPrincipal.View"] },
             { to: "/dashboard/purposes", label: "Purposes", icon: "target", tone: "teal", perm: ["Consent.View"] },
             { to: "/dashboard/notices", label: "Notices", icon: "notice", tone: "orange", perm: ["Notices.View"] },

@@ -23,8 +23,8 @@ export async function updateCategory(id, { code, name, description, sensitivity 
     return res.ok ? { ...res, data: { message: "Data category updated." } } : res;
 }
 
-export async function updateProcessor(id, { code, legalName, relationship, country, dataLeavesIndia }) {
-    const body = { code: code.trim(), legalName: legalName.trim(), relationship, country: country.trim().toUpperCase(), dataLeavesIndia: !!dataLeavesIndia };
+export async function updateProcessor(id, { code, legalName, relationship, country, dataLeavesIndia, webhookUrl = "", webhookSecret = "", isWebhookActive = false, timeoutSeconds = 10 }) {
+    const body = { code: code.trim(), legalName: legalName.trim(), relationship, country: country.trim().toUpperCase(), dataLeavesIndia: !!dataLeavesIndia, webhookUrl: webhookUrl.trim(), webhookSecret: webhookSecret.trim(), isWebhookActive: !!isWebhookActive, timeoutSeconds: Number(timeoutSeconds) || 10 };
     const res = await apiFetch(`/api/Consent/processors/${encodeURIComponent(id)}`, { method: "PUT", body });
     if (!res.ok && res.status === 404) return { ...res, error: "Data processor not found." };
     return res.ok ? { ...res, data: { message: "Data processor updated." } } : res;

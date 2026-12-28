@@ -13,6 +13,7 @@ export const DataPrincipals = lazy(() => import("../pages/admin/DataPrincipals.j
 export const Notices = lazy(() => import("../pages/admin/Notices.jsx"));
 export const NoticeEditor = lazy(() => import("../pages/admin/NoticeEditor.jsx"));
 export const Purposes = lazy(() => import("../pages/admin/Purposes.jsx"));
+export const WithdrawalTracking = lazy(() => import("../pages/admin/WithdrawalTracking.jsx"));
 export const PrivacyNotices = lazy(() => import("../pages/user/PrivacyNotices.jsx"));
 export const OrgUnits = lazy(() => import("../pages/admin/OrgUnits.jsx"));
 export const Staff = lazy(() => import("../pages/admin/Staff.jsx"));

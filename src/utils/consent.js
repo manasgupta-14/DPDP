@@ -152,7 +152,7 @@ export function normalizeConsentArtifact(record, index = 0, purposes = [], princ
         const purposeId = String(rawId ?? known?.id ?? `${name}-${i}`);
         const gk = rawId ? `id:${rawId}` : `name:${key(name)}`;
         const decision = String(pick(d, ["decision"]) ?? "No").toLowerCase() === "yes" ? "Yes" : "No";
-        const item = { name, known, purposeId, decision, status: pick(d, ["status"]), expiresAt: pick(d, ["expiryDate", "expiresAt"]), code: pick(d, ["code"]), mandatory: pick(d, ["isMandatory"]) };
+        const item = { rawId, name, known, purposeId, decision, status: pick(d, ["status"]), expiresAt: pick(d, ["expiryDate", "expiresAt"]), code: pick(d, ["code"]), mandatory: pick(d, ["isMandatory"]) };
         const prev = groups.get(gk);
         if (!prev) {
             groups.set(gk, { ...item, yes: decision === "Yes" ? 1 : 0, count: 1 });
@@ -181,6 +181,7 @@ export function normalizeConsentArtifact(record, index = 0, purposes = [], princ
     const mapped = [...groups.values()].map((g) => {
         const state = purposeState(g.decision, g.status, g.expiresAt, recordStatus);
         return {
+            realId: !!g.rawId,
             id: `${id}:${g.purposeId}`,
             purposeId: g.purposeId,
             code: String(g.code ?? g.known?.code ?? ""),
@@ -228,6 +229,9 @@ export function normalizeProcessor(p) {
         id: String(pick(p, ["dataProcessorId", "id"]) ?? ""),
         name: String(pick(p, ["legalName", "processor", "name"]) ?? "Processor"),
         code: String(pick(p, ["code"]) ?? ""),
+        webhookUrl: String(pick(p, ["webhookUrl"]) ?? ""),
+        webhookActive: !!rawKey(p, "isWebhookActive"),
+        timeoutSeconds: Number(pick(p, ["timeoutSeconds"]) ?? 10),
         relationship: optionalText(rawKey(p, "relationship")),
         country: optionalText(rawKey(p, "country") ?? rawKey(p, "location")),
         leavesIndia: rawKey(p, "dataLeavesIndia") === undefined ? undefined : !!rawKey(p, "dataLeavesIndia"),
@@ -247,6 +251,7 @@ export function normalizeConsentRecord(record, index = 0, knownPurposes = []) {
         const detailStatus = pick(d, ["status"]);
         const state = purposeState(decision, detailStatus, expiresAt, status);
         return {
+            realId: !!pick(d, ["consentPurposeId"]),
             id: `${id}:${purposeId}`,
             detailStatus,
             purposeId,

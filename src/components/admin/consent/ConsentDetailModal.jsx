@@ -44,7 +44,7 @@ function Row({ label, children, mono }) {
 
 const stateTone = (allowed) => (allowed ? "bg-ok/10 text-ok-ink ring-ok/25" : "bg-line text-ink-2 ring-line-strong");
 
-export default function ConsentDetailModal({ record, notices = [], noticesLoading = false, loading = false, error = "", onClose }) {
+export default function ConsentDetailModal({ record, notices = [], noticesLoading = false, loading = false, error = "", onClose, onWithdraw, onEvidence }) {
     const [fullNotice, setFullNotice] = useState(false);
     const history = artifactHistory(record);
     const yes = allowedPurposes(record);
@@ -69,6 +69,14 @@ export default function ConsentDetailModal({ record, notices = [], noticesLoadin
                             <span className="rounded-md bg-subtle px-2 py-0.5 text-[11px] font-semibold text-ink-2 ring-1 ring-line-strong">v{record.version}</span>
                             <ConsentStatusBadge status={record.status} />
                         </span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-3 text-xs font-semibold">
+                        {onWithdraw && !loading && yes.length > 0 && (record.versions?.[0]?.id ?? record.id) === record.id && (
+                            <button type="button" onClick={onWithdraw} className="text-bad-ink underline">Withdraw consent</button>
+                        )}
+                        {onEvidence && (record.status === "Withdrawn" || (record.status === "PartiallyGranted" && record.version > 1)) && (
+                            <button type="button" onClick={onEvidence} className="text-brand-ink underline">View audit evidence</button>
+                        )}
                     </div>
                     {loading && <p className="mt-2 text-[11px] text-muted" aria-live="polite">Loading latest details...</p>}
                     {error && <p role="alert" className="mt-2 text-[11px] text-bad-ink">{error} Showing the data from the records list instead.</p>}

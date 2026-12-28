@@ -6,6 +6,9 @@ import { getConsentNotices } from "../../api/consentNotice.js";
 import ConsentDetailModal from "../../components/admin/consent/ConsentDetailModal.jsx";
 import ConsentTable from "../../components/admin/consent/ConsentTable.jsx";
 import { dkAlert, dkBtn, dkCard, dkInput, dkPage } from "../../components/admin/consent/styles.js";
+import EvidenceModal from "../../components/admin/consent/EvidenceModal.jsx";
+import WithdrawModal from "../../components/shared/WithdrawModal.jsx";
+import { useAccess } from "../../auth/access.js";
 import Icon from "../../components/shared/Icon.jsx";
 import { CHANNEL_OPTIONS, consentsToCsv, downloadCsv, RECORD_STATUS_OPTIONS, REMOVED_PURPOSE, STATUS_LABEL, withVersions } from "../../utils/consent.js";
 import { only } from "../../utils/validate.js";
@@ -21,6 +24,11 @@ function Filter({ label, children }) {
 
 export default function ConsentManagement() {
     const { query } = useOutletContext() || { query: "" };
+    const { can } = useAccess();
+    const canAudit = can(["Audit.View"]);
+    const [evidenceId, setEvidenceId] = useState("");
+    const [withdrawing, setWithdrawing] = useState(null);
+    const [flash, setFlash] = useState("");
     const [records, setRecords] = useState([]);
     const [total, setTotal] = useState(0);
     const [stats, setStats] = useState(null);
@@ -194,6 +202,7 @@ export default function ConsentManagement() {
                 </div>
             </div>
 
+            {flash && <p role="status" className="text-sm text-ok-ink">{flash}</p>}
             {error && (
                 <div role="alert" className={dkAlert}>
                     <span className="min-w-0 break-words">{error}</span>
@@ -251,7 +260,7 @@ export default function ConsentManagement() {
                     <p className="mt-1 text-xs text-ink-3">{hasFilters || query ? "Try changing or clearing the filters." : "Consent records appear here once users answer the consent popup or their My Consents page."}</p>
                 </div>
             ) : (
-                <ConsentTable rows={slice} notices={notices.list} noticesLoading={notices.loading} onOpen={(r) => setOpenId(r.id)} />
+                <ConsentTable rows={slice} notices={notices.list} noticesLoading={notices.loading} onOpen={(r) => setOpenId(r.id)} onEvidence={canAudit ? setEvidenceId : undefined} />
             )}
 
             {!loading && total > 0 && (
@@ -266,7 +275,9 @@ export default function ConsentManagement() {
                 </div>
             )}
 
-            {selected && <ConsentDetailModal record={selected} notices={notices.list} noticesLoading={notices.loading} loading={!fetched} error={fetched?.error || ""} onClose={() => setOpenId(null)} />}
+            {selected && <ConsentDetailModal record={selected} notices={notices.list} noticesLoading={notices.loading} loading={!fetched} error={fetched?.error || ""} onClose={() => setOpenId(null)} onWithdraw={can(["Consent.Manage"]) ? () => { setWithdrawing(selected); setOpenId(null); } : undefined} onEvidence={canAudit ? () => { setEvidenceId(selected.id); setOpenId(null); } : undefined} />}
+            {withdrawing && <WithdrawModal recordId={withdrawing.id} purposes={withdrawing.purposes.filter((p) => p.allowed)} onClose={() => setWithdrawing(null)} onDone={(msg) => { setFlash(msg); reload(); }} />}
+            {evidenceId && <EvidenceModal recordId={evidenceId} onClose={() => setEvidenceId("")} />}
         </div>
     );
 }
