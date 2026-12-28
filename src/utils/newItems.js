@@ -118,7 +118,7 @@ export function markFromPath(pathname) {
         markSeen(kind, decode(m[2]));
         return;
     }
-    const modules = { "/dashboard/my-tasks": "task", "/dashboard/retention": "erasure", "/dashboard/imports": "import", "/dashboard/mapping-approvals": "mapping" };
+    const modules = { "/dashboard/my-tasks": "task", "/dashboard/retention": "erasure", "/dashboard/mapping-approvals": "mapping" };
     if (modules[path]) return markKindSeen(modules[path]);
 
     const g = /^\/user\/grievance\/([^/]+)$/.exec(path);

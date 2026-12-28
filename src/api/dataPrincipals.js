@@ -132,26 +132,3 @@ export async function getDataPrincipalCount(orgUnitId = "") {
     if (!res.ok) return res;
     return { ...res, data: Number(pick(res.data, "totalCount", "TotalCount") ?? 0) };
 }
-
-export async function bulkImportDataPrincipals(rows, { onProgress } = {}) {
-    const CHUNK = 500;
-    const clean = (v) => (v && String(v).trim() ? String(v).trim() : null);
-    let imported = 0;
-    for (let i = 0; i < rows.length; i += CHUNK) {
-        const body = rows.slice(i, i + CHUNK).map((r) => ({
-            fullName: clean(r.fullName),
-            mobile: clean(r.mobile),
-            email: clean(r.email)?.toLowerCase() ?? null,
-            consumerNo: clean(r.consumerNo),
-            dateOfBirth: clean(r.dateOfBirth),
-            class: r.class || "adult",
-            preferredLocale: r.preferredLocale || "en-IN",
-            password: clean(r.password),
-        }));
-        const res = await apiFetch("/api/dataprincipal/bulk-import", { method: "POST", body });
-        if (!res.ok) return { ...res, data: { imported }, error: imported ? `${res.error || "Import stopped."} ${imported} rows were already imported.` : res.error };
-        imported += Number(pick(res.data, "importedCount", "ImportedCount") ?? body.length);
-        onProgress?.(imported);
-    }
-    return { ok: true, data: { imported } };
-}

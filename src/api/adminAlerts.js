@@ -21,10 +21,10 @@ async function getUnreadNotifications() {
 // instead of the browser loading every grievance, incident, DPIA, erasure and import every 30 seconds.
 async function getOpenItems() {
     const res = await apiFetch("/api/Alerts/admin?take=20");
-    if (!res.ok) return { grievances: null, breaches: null, dpias: null, erasures: null, imports: null };
+    if (!res.ok) return { grievances: null, breaches: null, dpias: null, erasures: null, erasureTasks: null };
     const d = res.data || {};
     const list = (s) => (s && Array.isArray(s.items) ? s.items : null);
-    return { grievances: list(d.grievances), breaches: list(d.breaches), dpias: list(d.dpias), erasures: list(d.erasures), imports: list(d.imports) };
+    return { grievances: list(d.grievances), breaches: list(d.breaches), dpias: list(d.dpias), erasures: list(d.erasures), erasureTasks: list(d.erasureTasks) };
 }
 
 export async function getAdminAlerts() {
@@ -80,8 +80,8 @@ export async function getAdminAlerts() {
             at: late ? Number.MAX_SAFE_INTEGER - 1 : time(e.at),
         });
     });
-    (open.imports || []).forEach((b) =>
-        items.push({ kind: "import", key: `i-${b.id}`, title: b.title || "Bulk import", meta: ["Bulk import", "Ready to import", day(b.at)].filter(Boolean).join(" · "), to: "/dashboard/imports", at: time(b.at) }),
+    (open.erasureTasks || []).forEach((t) =>
+        items.push({ kind: "erasure", key: `et-${t.id}`, title: t.title || "Erasure task", meta: ["Erasure task", "Waiting for action", t.reference, t.at ? day(t.at) : ""].filter(Boolean).join(" · "), to: `/dashboard/connectors?tab=tasks&task=${encodeURIComponent(t.id)}`, at: time(t.at) }),
     );
 
     const [pending, notes] = await Promise.all([

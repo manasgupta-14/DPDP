@@ -223,8 +223,10 @@ function DriftPanel({ dataSourceId, canAck, onChanged }) {
 export default function SyncTab({ sources }) {
     const canManage = canNow(["DataSource.Manage"]);
     const canAck = canNow(["Mapping.Manage"]);
-    const [sourceId, setSourceId] = useState("");
-    const [status, setStatus] = useState({ loading: false, data: null, error: "" });
+    const [chosenId, setSourceId] = useState("");
+    const sourceId = chosenId || (sources.rows.length === 1 ? sources.rows[0].id : "");
+    const [fetched, setStatus] = useState({ loading: false, data: null, error: "" });
+    const status = sourceId && !fetched.data && !fetched.error ? { ...fetched, loading: true } : fetched;
     const [modal, setModal] = useState(null);
     const [flash, setFlash] = useState("");
     const [running, setRunning] = useState(false);
@@ -237,8 +239,13 @@ export default function SyncTab({ sources }) {
         setStatus(res.ok ? { loading: false, data: res.data, error: "" } : { loading: false, data: null, error: res.error });
     }, []);
 
-    const pickSource = (id) => { setSourceId(id); setStatus({ loading: false, data: null, error: "" }); setFlash(""); if (id) loadStatus(id); };
-    useEffect(() => { if (sources.rows.length === 1 && !sourceId) pickSource(sources.rows[0].id); }, [sources.rows]);
+    const pickSource = (id) => { if (id === sourceId) return; setSourceId(id); setStatus({ loading: false, data: null, error: "" }); setFlash(""); };
+    useEffect(() => {
+        if (!sourceId) return undefined;
+        let active = true;
+        getSyncStatus(sourceId).then((res) => { if (active) setStatus(res.ok ? { loading: false, data: res.data, error: "" } : { loading: false, data: null, error: res.error }); });
+        return () => { active = false; };
+    }, [sourceId]);
 
     const syncNow = async () => {
         setRunning(true);
