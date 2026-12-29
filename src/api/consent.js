@@ -46,11 +46,6 @@ export async function recordConsent({ dataPrincipalId, decisions, language = "en
     return res.ok ? { ...res, data: { message: res.data?.message ?? "", receiptId: res.data?.receiptId ?? "" } } : res;
 }
 
-export async function withdrawConsent(recordId) {
-    const res = await apiFetch(`/api/Consent/withdraw/${encodeURIComponent(recordId)}`, { method: "POST" });
-    return res.ok ? { ...res, data: { message: res.data?.message ?? "" } } : res;
-}
-
 async function fetchHistory(dataPrincipalId, knownPurposes, { withRecordId = false } = {}) {
     const [hist, list] = await Promise.all([
         apiFetch(`/api/Consent/history/${encodeURIComponent(dataPrincipalId)}`),
@@ -153,8 +148,8 @@ export async function getProcessors() {
     return res.ok ? { ...res, data: asArray(res.data).map(normalizeProcessor) } : res;
 }
 
-export async function addProcessor({ code, legalName, relationship, country, dataLeavesIndia }) {
-    const body = { code: code.trim().replace(/\s+/g, "_"), legalName: legalName.trim(), relationship, country: country.trim().toUpperCase(), dataLeavesIndia: !!dataLeavesIndia };
+export async function addProcessor({ code, legalName, relationship, country, dataLeavesIndia, webhookUrl = "", webhookSecret = "", isWebhookActive = false, timeoutSeconds = 10 }) {
+    const body = { code: code.trim().replace(/\s+/g, "_"), legalName: legalName.trim(), relationship, country: country.trim().toUpperCase(), dataLeavesIndia: !!dataLeavesIndia, webhookUrl: webhookUrl.trim(), webhookSecret: webhookSecret.trim(), isWebhookActive: !!isWebhookActive, timeoutSeconds: Number(timeoutSeconds) || 10 };
     const res = await apiFetch("/api/Consent/processors", { method: "POST", body });
     return res.ok ? { ...res, data: { message: res.data?.message ?? "", id: res.data?.processorId ?? "" } } : res;
 }

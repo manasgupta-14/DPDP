@@ -72,7 +72,7 @@ export function CategoryModal({ item, existing, onClose, onCreated }) {
 
 export function ProcessorModal({ item, existing, onClose, onCreated }) {
     const editing = !!item;
-    const [form, setForm] = useState({ legalName: item?.name ?? "", code: item?.code ?? "", relationship: item?.relationship || RELATIONSHIPS[0], country: item?.country || "IN", dataLeavesIndia: item?.leavesIndia ?? false });
+    const [form, setForm] = useState({ legalName: item?.name ?? "", code: item?.code ?? "", relationship: item?.relationship || RELATIONSHIPS[0], country: item?.country || "IN", dataLeavesIndia: item?.leavesIndia ?? false, webhookUrl: item?.webhookUrl ?? "", webhookSecret: "", isWebhookActive: item?.webhookActive ?? false, timeoutSeconds: item?.timeoutSeconds ?? 10 });
     const [codeTouched, setCodeTouched] = useState(editing);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -87,8 +87,13 @@ export function ProcessorModal({ item, existing, onClose, onCreated }) {
         if (!code.trim() || !/^[a-z0-9_]+$/.test(code)) return setError("Code can only have lowercase letters, numbers and underscores.");
         if (!/^[A-Za-z]{2}$/.test(form.country.trim())) return setError("Country must be a 2-letter code, for example IN.");
         if (existing.some((p) => p.id !== item?.id && (norm(p.name) === norm(form.legalName) || norm(p.code) === norm(code)))) return setError("A processor with this name or code already exists.");
+        const url = form.webhookUrl.trim();
+        if (url && !/^https?:\/\/\S+$/i.test(url)) return setError("Webhook URL must start with http:// or https://.");
+        if (form.isWebhookActive && !url) return setError("Enter a webhook URL to turn the webhook on.");
+        const seconds = Number(form.timeoutSeconds);
+        if (!Number.isInteger(seconds) || seconds < 3 || seconds > 60) return setError("Timeout must be between 3 and 60 seconds.");
         setBusy(true);
-        const fields = { code, legalName: form.legalName, relationship: form.relationship, country: form.country, dataLeavesIndia: form.dataLeavesIndia };
+        const fields = { webhookUrl: url, webhookSecret: form.webhookSecret, isWebhookActive: form.isWebhookActive, timeoutSeconds: seconds, code, legalName: form.legalName, relationship: form.relationship, country: form.country, dataLeavesIndia: form.dataLeavesIndia };
         const res = editing ? await updateProcessor(item.id, fields) : await addProcessor(fields);
         setBusy(false);
         if (!res.ok) return setError(res.error);
@@ -112,6 +117,15 @@ export function ProcessorModal({ item, existing, onClose, onCreated }) {
                     <Field label="Country (2-letter code)"><input value={form.country} maxLength={2} onChange={only("country", set("country"))} disabled={busy} className={`${dkInput} uppercase`} /></Field>
                 </div>
                 <Check label="Data leaves India" checked={form.dataLeavesIndia} onChange={set("dataLeavesIndia")} disabled={busy} hint="Tick this when the processor stores or handles the data outside India." />
+                <Field label="Webhook URL (optional)"><input type="url" value={form.webhookUrl} maxLength={500} onChange={set("webhookUrl")} disabled={busy} placeholder="https://example.com/consent-events" className={dkInput} /></Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Webhook secret (optional)"><input type="password" autoComplete="new-password" value={form.webhookSecret} onChange={set("webhookSecret")} disabled={busy} placeholder={editing ? "Leave blank to keep current" : ""} className={dkInput} /></Field>
+                    <Field label="Timeout in seconds"><input type="number" min={3} max={60} value={form.timeoutSeconds} onChange={set("timeoutSeconds")} disabled={busy} className={dkInput} /></Field>
+                </div>
+                <label className="flex items-center justify-between gap-3 text-xs font-medium text-ink">
+                    Webhook active
+                    <input type="checkbox" role="switch" checked={form.isWebhookActive} onChange={set("isWebhookActive")} disabled={busy} className="relative h-5 w-9 cursor-pointer appearance-none rounded-full bg-line-strong transition before:absolute before:left-0.5 before:top-0.5 before:h-4 before:w-4 before:rounded-full before:bg-white before:transition checked:bg-brand checked:before:translate-x-4" />
+                </label>
                 <Footer busy={busy} error={error} onClose={onClose} onSubmit={submit} label={editing ? "Save changes" : "Add processor"} />
             </div>
         </Modal>

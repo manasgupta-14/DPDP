@@ -58,7 +58,7 @@ function NoticeCell({ notice, loading }) {
     );
 }
 
-export default function ConsentTable({ rows, notices, noticesLoading = false, onOpen }) {
+export default function ConsentTable({ rows, notices, noticesLoading = false, onOpen, onEvidence }) {
     return (
         <div className={`${dkCard} overflow-hidden`}>
             <div className="overflow-x-auto">
@@ -76,7 +76,11 @@ export default function ConsentTable({ rows, notices, noticesLoading = false, on
                                         <p className="mt-0.5 text-[10px] text-ink-3">Principal {shortId(r.principalId)}</p>
                                         <p className="mt-0.5 text-[10px] text-ink-3">v{r.version}{isLatest ? " · latest" : ""}</p>
                                     </td>
-                                    <td className="px-3 py-3"><ConsentStatusBadge status={r.status} /></td>
+                                    <td className="px-3 py-3"><ConsentStatusBadge status={r.status} />
+                                        {onEvidence && (r.status === "Withdrawn" || (r.status === "PartiallyGranted" && r.version > 1)) && (
+                                            <button type="button" onClick={(e) => { e.stopPropagation(); onEvidence(r.id); }} className="mt-2 block text-left text-[11px] font-semibold text-brand-ink underline">View audit evidence</button>
+                                        )}
+                                    </td>
                                     <td className="px-3 py-3"><PurposesCell purposes={r.purposes} /></td>
                                     <td className="overflow-hidden px-3 py-3"><NoticeCell notice={pickNoticeForConsent(notices, r)} loading={noticesLoading} /></td>
                                     <td className="px-3 py-3">

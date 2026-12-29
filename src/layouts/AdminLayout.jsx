@@ -55,7 +55,7 @@ export default function AdminLayout() {
                     markAllSeen(feed.items);
                     if (feed.items.some((n) => n.notificationId)) markAllNotificationsRead().then(feed.refresh);
                 },
-                emptyText: "All caught up. No open tasks, grievances, breaches, requests, DPIA reviews or mapping approvals.",
+                emptyText: "All caught up. No open tasks, grievances, breaches, requests, DPIA reviews, failed imports or mapping approvals.",
             }}
             key={profile?.email}
         />
